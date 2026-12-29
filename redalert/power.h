@@ -52,6 +52,7 @@ public:
     ** Initialization
     */
     virtual void One_Time(void); // One-time inits
+    void Adjust_Power_Position(void);
 
     virtual void Init_Clear(void); // Clears all to known state
     virtual void Draw_It(bool complete = false);
@@ -127,6 +128,7 @@ private:
     */
     static void const* PowerShape;
     static void const* PowerBarShape;
+    static void const* PowerTileShape;
 };
 
 #endif

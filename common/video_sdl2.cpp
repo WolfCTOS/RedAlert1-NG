@@ -152,6 +152,11 @@ static void Update_HWCursor_Settings()
 
         ar = std::stof(arW) / std::stof(arH);
 
+        /*
+        ** The setting is the shape of the original 320x200 screen. Other game sizes keep the same pixel shape.
+        */
+        ar *= ((float)hwcursor.GameW / hwcursor.GameH) / (320.0f / 200.0f);
+
         render_dst.w = win_w;
         render_dst.h = render_dst.w / ar;
         if (render_dst.h > win_h) {

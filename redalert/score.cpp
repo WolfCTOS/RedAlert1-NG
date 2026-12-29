@@ -402,6 +402,7 @@ void ScoreClass::Presentation(void)
 
     /* --- Now display the background animation --- */
     Hide_Mouse();
+    CenteredScreenClass centered;
     Animate_Frame(anim, *PseudoSeenBuff, 1);
     InterpolationPalette = (unsigned char*)ScorePalette.Get_Data();
     InterpolationPaletteChanged = true;
@@ -723,6 +724,7 @@ void ScoreClass::Presentation(void)
         }
     BlackPalette.Set(FADE_PALETTE_FAST, NULL);
     VisiblePage.Clear();
+    centered.Restore();
     Show_Mouse();
     //	Map_Selection();
     //	Scen.ScenVar = SCEN_VAR_A;
@@ -1682,7 +1684,7 @@ void Multi_Score_Presentation(void)
 #ifndef REMASTER_BUILD
     char remap[16];
     GraphicBufferClass* pseudoseenbuff = new GraphicBufferClass(320, 200, (void*)NULL);
-    PseudoSeenBuff = new GraphicBufferClass(SeenBuff.Get_Width(), SeenBuff.Get_Height(), (void*)NULL);
+    PseudoSeenBuff = new GraphicBufferClass(320 * RESFACTOR, 200 * RESFACTOR, (void*)NULL);
 
     int i, k;
     void* oldfont;
@@ -1696,6 +1698,7 @@ void Multi_Score_Presentation(void)
     SeenPage.Clear();
     HidPage.Clear();
     Hide_Mouse();
+    CenteredScreenClass centered;
     void* anim = Open_Animation(
         "MLTIPLYR.WSA", (WSAOpenType)(WSA_OPEN_FROM_MEM | WSA_OPEN_TO_PAGE), (unsigned char*)ScorePalette.Get_Data());
     /*
@@ -1810,6 +1813,7 @@ void Multi_Score_Presentation(void)
     Set_Font(oldfont);
     FontXSpacing = oldfontxspacing;
     ControlQ = 0;
+    centered.Restore();
     Show_Mouse();
 #endif
 }

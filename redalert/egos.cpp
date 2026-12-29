@@ -447,6 +447,12 @@ void Show_Who_Was_Responsible(void)
     creditsfile.Read(credits, creditsfile.Size());
 
     /*
+    ** The pictures have the original screen size, so show it all in the middle of the screen.
+    */
+    Hide_Mouse();
+    CenteredScreenClass centered;
+
+    /*
     ** Initialise the text printing system.
     */
     GadgetClass::Set_Color_Scheme(&ColorRemaps[PCOLOR_GREEN]);
@@ -683,8 +689,8 @@ void Show_Who_Was_Responsible(void)
     /*
     ** Clear the Seen Page since we will not be blitting to all of it.
     */
-    SeenBuff.Clear();
-    HidPage.Clear();
+    VisiblePage.Clear();
+    HiddenPage.Clear();
 
     /*
     ** Set the font palette.
@@ -733,8 +739,6 @@ void Show_Who_Was_Responsible(void)
     int frame = 0;
     int picture_frame = 0;
     int slide_number = 0;
-
-    Hide_Mouse();
 
     /*
     ** Save the priority of this process so we can change it back later
@@ -908,6 +912,7 @@ void Show_Who_Was_Responsible(void)
     // SetPriorityClass (GetCurrentProcess() , process_priority);
     SeenBuff.Clear();
 
+    centered.Restore();
     Show_Mouse();
 
     GadgetClass::Set_Color_Scheme(&ColorRemaps[PCOLOR_DIALOG_BLUE]);

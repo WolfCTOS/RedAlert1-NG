@@ -634,6 +634,13 @@ WeaponType Weapon_From_Name(char const* name);
 ArmorType Armor_From_Name(char const* name);
 
 /*
+** Hires.CPP
+*/
+void Load_Centered_Title_Screen(const char* name, unsigned char* palette);
+void Interpolate_2X_Scale_Centered(GraphicBufferClass* source, int mode);
+CELL View_Center_Offset(CELL cell, int direction);
+
+/*
 ** Egos.CPP
 */
 void Show_Who_Was_Responsible(void);

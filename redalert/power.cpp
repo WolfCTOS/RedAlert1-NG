@@ -47,6 +47,7 @@
 **	Points to the shape to use for the "desired" power level indicator.
 */
 void const* PowerClass::PowerShape;
+void const* PowerClass::PowerTileShape = NULL;
 void const* PowerClass::PowerBarShape;
 int PowerClass::POWER_Y;
 int PowerClass::POWER_HEIGHT;
@@ -133,16 +134,31 @@ void PowerClass::Init_Clear(void)
 void PowerClass::One_Time(void)
 {
     RadarClass::One_Time();
+    Adjust_Power_Position();
 
+    PowerShape = MFCD::Retrieve("POWER.SHP");
+    PowerBarShape = MFCD::Retrieve("POWERBAR.SHP");
+    PowerTileShape = MFCD::Retrieve("POWEREXT.SHP");
+}
+
+/*
+** Sets the size and position of the power bar. It is as high as the cameo strips beside it.
+*/
+void PowerClass::Adjust_Power_Position(void)
+{
     bool dosmode = (RESFACTOR == 1);
     POWER_Y = (dosmode) ? (88 + 9) : (7 + 70 + 13);
-    POWER_HEIGHT = (dosmode) ? (80) : (200 - POWER_Y);
-    PowerButton.X = POWER_X * RESFACTOR;
+    POWER_HEIGHT = ((dosmode) ? (80) : (200 - POWER_Y)) + SidebarClass::StripClass::Extra_Height();
+    PowerButton.X = LAYOUT_WIDTH - 80 * RESFACTOR;
     PowerButton.Y = POWER_Y * RESFACTOR;
     PowerButton.Width = (POWER_WIDTH * RESFACTOR) - 1;
     PowerButton.Height = POWER_HEIGHT * RESFACTOR;
-    PowerShape = MFCD::Retrieve("POWER.SHP");
-    PowerBarShape = MFCD::Retrieve("POWERBAR.SHP");
+
+    /*
+    ** The heights of the bars depend on the size, so have them worked out again.
+    */
+    RecordedPower = -1;
+    RecordedDrain = -1;
 }
 
 /***********************************************************************************************
@@ -173,6 +189,8 @@ void PowerClass::Draw_It(bool complete)
             if (Map.IsSidebarActive) {
                 IsToRedraw = false;
                 ShapeFlags_Type flags = SHAPE_NORMAL;
+                const int barx = LAYOUT_WIDTH - 80 * RESFACTOR;
+                const int extra = SidebarClass::StripClass::Extra_Height();
                 void const* remap = NULL;
 
                 if (FlashTimer > 1 && ((FlashTimer % 3) & 0x01) != 0) {
@@ -182,13 +200,8 @@ void PowerClass::Draw_It(bool complete)
 
                 //				LogicPage->Fill_Rect(POWER_X, POWER_Y, POWER_X+POWER_WIDTH-1, POWER_Y+POWER_HEIGHT-1,
                 //LTGREY);
-                CC_Draw_Shape(PowerBarShape,
-                              0,
-                              240 * RESFACTOR,
-                              88 * RESFACTOR,
-                              WINDOW_MAIN,
-                              flags | SHAPE_NORMAL | SHAPE_WIN_REL,
-                              remap);
+                CC_Draw_Shape(
+                    PowerBarShape, 0, barx, 88 * RESFACTOR, WINDOW_MAIN, flags | SHAPE_NORMAL | SHAPE_WIN_REL, remap);
                 if (!dosmode) {
                     /*
                     ** Hires power strip is too big to fit into a shape so it
@@ -196,11 +209,24 @@ void PowerClass::Draw_It(bool complete)
                     */
                     CC_Draw_Shape(PowerBarShape,
                                   1,
-                                  240 * RESFACTOR,
-                                  (88 * RESFACTOR) + (56 * RESFACTOR),
+                                  barx,
+                                  (88 + 56 + extra) * RESFACTOR,
                                   WINDOW_MAIN,
                                   flags | SHAPE_NORMAL | SHAPE_WIN_REL,
                                   remap);
+
+                    /*
+                    ** Fill the gap between the two parts when there are extra cameo rows.
+                    */
+                    for (int y = 0; y < extra; y += SidebarClass::StripClass::OBJECT_HEIGHT) {
+                        CC_Draw_Shape(PowerTileShape,
+                                      0,
+                                      barx,
+                                      (88 + 56 + y) * RESFACTOR,
+                                      WINDOW_MAIN,
+                                      flags | SHAPE_NORMAL | SHAPE_WIN_REL,
+                                      remap);
+                    }
                 }
                 /*
                 **	Determine how much the power production exceeds or falls short
@@ -215,6 +241,27 @@ void PowerClass::Draw_It(bool complete)
                                        : DrainHeight;
                 power_height = Bound(power_height, 0, POWER_HEIGHT - 2);
                 drain_height = Bound(drain_height, 0, POWER_HEIGHT - 2);
+
+                if (dosmode) {
+                    if (power_height) {
+                        bottom = (175 * RESFACTOR) + 1;
+                    }
+                } else {
+                    /*
+                    ** New power bar is in slightly different place
+                    **
+                    ** Old power bar was 107 pixels high. New bar is 153 pixels high, plus the extra object
+                    ** slots of a larger screen.
+                    **
+                    ** ST - 5/2/96 11:23AM
+                    */
+                    const int range = POWER_HEIGHT - 2;
+                    const int barheight =
+                        (range - extra) * (76 * RESFACTOR + 1) / (53 * RESFACTOR + 1) + extra * RESFACTOR;
+                    power_height = power_height * barheight / range;
+                    drain_height = drain_height * barheight / range;
+                    bottom = ((175 + extra) * RESFACTOR) + 1;
+                }
 
                 /*
                 **	Draw the power output graphic on top of the power bar framework.
@@ -232,33 +279,24 @@ void PowerClass::Draw_It(bool complete)
                         color2 = 230;
                     }
 
-                    /*
-                    ** New power bar is in slightly different place
-                    **
-                    ** Old power bar was 107 pixels high. New bar is 153 pixels high.
-                    **
-                    ** ST - 5/2/96 11:23AM
-                    */
-                    if (!dosmode) {
-                        power_height = (power_height * (76 * RESFACTOR + 1)) / (53 * RESFACTOR + 1);
-                        drain_height = (drain_height * (76 * RESFACTOR + 1)) / (53 * RESFACTOR + 1);
-                    }
-                    bottom = (175 * RESFACTOR) + 1;
-
-                    LogicPage->Fill_Rect(245 * RESFACTOR, bottom - power_height, 245 * RESFACTOR + 1, bottom, color2);
-                    LogicPage->Fill_Rect(246 * RESFACTOR, bottom - power_height, 246 * RESFACTOR + 1, bottom, color1);
+                    LogicPage->Fill_Rect(
+                        barx + 5 * RESFACTOR, bottom - power_height, barx + 5 * RESFACTOR + 1, bottom, color2);
+                    LogicPage->Fill_Rect(
+                        barx + 6 * RESFACTOR, bottom - power_height, barx + 6 * RESFACTOR + 1, bottom, color1);
                 }
 
                 /*
                 **	Draw the power drain threshold marker.
                 */
-                CC_Draw_Shape(PowerShape,
-                              0,
-                              (POWER_X * RESFACTOR) + RESFACTOR,
-                              bottom - (drain_height + (2 * RESFACTOR)),
-                              WINDOW_MAIN,
-                              flags | SHAPE_NORMAL,
-                              remap);
+                if (dosmode || PlayerPtr->Drain > 0) {
+                    CC_Draw_Shape(PowerShape,
+                                  0,
+                                  barx + RESFACTOR,
+                                  bottom - (drain_height + (2 * RESFACTOR)),
+                                  WINDOW_MAIN,
+                                  flags | SHAPE_NORMAL,
+                                  remap);
+                }
             }
             LogicPage->Unlock();
         }

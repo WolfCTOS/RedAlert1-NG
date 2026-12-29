@@ -137,7 +137,7 @@ static void Load_Prolog_Page(void)
 {
     const char* pict = (RESFACTOR == 1) ? "PROLOG.CPS" : "PROLOG.PCX";
     Hide_Mouse();
-    Load_Title_Screen(pict, &HidPage, (unsigned char*)CCPalette.Get_Data());
+    Load_Centered_Title_Screen(pict, (unsigned char*)CCPalette.Get_Data());
     HidPage.Blit(SeenPage);
     CCPalette.Set();
     Show_Mouse();
@@ -349,8 +349,8 @@ bool Init_Game(int, char*[])
 
         Hide_Mouse();
         Fancy_Text_Print(TXT_STAND_BY,
-                         160 * RESFACTOR,
-                         120 * RESFACTOR,
+                         160 * RESFACTOR + HIRES_ADJ_W,
+                         120 * RESFACTOR + HIRES_ADJ_H,
                          &ColorRemaps[PCOLOR_DIALOG_BLUE],
                          TBLACK,
                          TPF_CENTER | TPF_TEXT | TPF_DROPSHADOW);
@@ -1862,7 +1862,7 @@ void Load_Title_Page(bool visible)
 {
     const char* titlepict = RESFACTOR == 1 ? "TITLE.CPS" : "TITLE.PCX";
 
-    Load_Title_Screen((char*)titlepict, &HidPage, (unsigned char*)CCPalette.Get_Data());
+    Load_Centered_Title_Screen(titlepict, (unsigned char*)CCPalette.Get_Data());
     if (visible) {
         HidPage.Blit(SeenPage);
     }
@@ -2255,6 +2255,33 @@ static void Init_Bootstrap_Mixfiles(void)
 
     int temp = RequiredCD;
     RequiredCD = -2;
+
+#ifndef REMASTER_BUILD
+    /*
+    **	Extra data files used by the CnCNet version of the game, in the same order. The first file that
+    **	has some data takes precedence over later ones, so these come before the original files.
+    */
+    static struct
+    {
+        char const* Name;
+        bool IsCached;
+    } const _extrafiles[] = {
+        {"CAMPAIGN.MIX", true},   {"AFTERMATH.MIX", true}, {"COUNTERSTRIKE.MIX", true}, {"MOVIES-TLF.MIX", false},
+        {"MOVIES-10.MIX", false}, {"MOVIES-9.MIX", false}, {"MOVIES-8.MIX", false},     {"MOVIES-7.MIX", false},
+        {"MOVIES-6.MIX", false},  {"MOVIES-5.MIX", false}, {"MOVIES-4.MIX", false},     {"MOVIES-3.MIX", false},
+        {"MOVIES-2.MIX", false},  {"MOVIES-1.MIX", false}, {"EXPAND9.MIX", true},       {"EXPAND8.MIX", true},
+        {"EXPAND7.MIX", true},    {"EXPAND6.MIX", true},   {"EXPAND5.MIX", true},       {"EXPAND4.MIX", true},
+        {"EXPAND3.MIX", true},
+    };
+    for (auto const& extra : _extrafiles) {
+        if (CCFileClass(extra.Name).Is_Available()) {
+            new MFCD(extra.Name, &FastKey);
+            if (extra.IsCached) {
+                MFCD::Cache(extra.Name);
+            }
+        }
+    }
+#endif
 
 #ifdef WOLAPI_INTEGRATION
     CCFileClass fileWolapiMix("WOLAPI.MIX");

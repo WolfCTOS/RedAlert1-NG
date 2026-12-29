@@ -45,8 +45,8 @@
 
 #define OPTION_WIDTH  236 * 2
 #define OPTION_HEIGHT 162 * 2
-#define OPTION_X      ((640 - OPTION_WIDTH) / 2)
-#define OPTION_Y      (400 - OPTION_HEIGHT) / 2
+#define OPTION_X      ((640 - (OPTION_WIDTH)) / 2 + HIRES_ADJ_W)
+#define OPTION_Y      ((400 - (OPTION_HEIGHT)) / 2 + HIRES_ADJ_H)
 #define BUTTON_FLAG   0x8000
 
 /***********************************************************************************************
@@ -496,8 +496,8 @@ int Fetch_Difficulty(void)
 {
     int const w = 250 * RESFACTOR;
     int const h = 80 * RESFACTOR;
-    int const x = ((320 * RESFACTOR) / 2) - w / 2;
-    int const y = ((200 * RESFACTOR) / 2) - h / 2;
+    int const x = ((320 * RESFACTOR) / 2) - w / 2 + HIRES_ADJ_W;
+    int const y = ((200 * RESFACTOR) / 2) - h / 2 + HIRES_ADJ_H;
     int const bwidth = 30 * RESFACTOR;
 
     /*

@@ -542,10 +542,19 @@ short const* DisplayClass::Text_Overlap_List(char const* text, int x, int y) con
  *=============================================================================================*/
 void DisplayClass::Set_View_Dimensions(int x, int y, int width, int height)
 {
+    Set_View_Dimensions_By_Pixels(
+        x, y, (width == -1) ? -1 : width * ICON_PIXEL_W, (height == -1) ? -1 : height * ICON_PIXEL_H);
+}
+
+/*
+** The same as Set_View_Dimensions, for a view that isn't a whole number of cells wide or high.
+*/
+void DisplayClass::Set_View_Dimensions_By_Pixels(int x, int y, int width, int height)
+{
     if (width == -1) {
         TacLeptonWidth = Pixel_To_Lepton(SeenBuff.Get_Width() - x);
     } else {
-        TacLeptonWidth = width * CELL_LEPTON_W;
+        TacLeptonWidth = Pixel_To_Lepton(width);
     }
 
     // ST - 3/1/2019 12:05PM
@@ -556,7 +565,7 @@ void DisplayClass::Set_View_Dimensions(int x, int y, int width, int height)
         TacLeptonHeight = Pixel_To_Lepton(SeenBuff.Get_Height() - y);
         // height = (SeenBuff.Get_Height()-y) / CELL_PIXEL_H;
     } else {
-        TacLeptonHeight = height * CELL_LEPTON_H;
+        TacLeptonHeight = Pixel_To_Lepton(height);
     }
     // TacLeptonHeight = height * CELL_LEPTON_H;
 
@@ -2240,6 +2249,25 @@ void DisplayClass::Draw_It(bool forced)
         }
 #endif
 
+#ifndef REMASTER_BUILD
+        /*
+        **	Blacken the part of the view that is past the right and bottom edges of the map. Such cells
+        **	may not even exist, so nothing else draws there.
+        */
+        int mapright = Lepton_To_Pixel(Cell_To_Lepton(MapCellX + MapCellWidth) - Coord_X(TacticalCoord));
+        int mapbottom = Lepton_To_Pixel(Cell_To_Lepton(MapCellY + MapCellHeight) - Coord_Y(TacticalCoord));
+        int viewright = Lepton_To_Pixel(TacLeptonWidth);
+        int viewbottom = Lepton_To_Pixel(TacLeptonHeight);
+        if (mapright >= 0 && mapright < viewright) {
+            LogicPage->Fill_Rect(
+                TacPixelX + mapright, TacPixelY, TacPixelX + viewright - 1, TacPixelY + viewbottom - 1, BLACK);
+        }
+        if (mapbottom >= 0 && mapbottom < viewbottom) {
+            LogicPage->Fill_Rect(
+                TacPixelX, TacPixelY + mapbottom, TacPixelX + viewright - 1, TacPixelY + viewbottom - 1, BLACK);
+        }
+#endif
+
         /*
         **	Draw the rubber band over the top of it all.
         */
@@ -3308,6 +3336,18 @@ int DisplayClass::TacticalClass::Selection_At_Mouse(unsigned flags, KeyNumType& 
         if (x == 0 || y == 199 || x == 319)
             edge = true;
     }
+#ifndef REMASTER_BUILD
+    /*
+    **	Past the edge of a map that is smaller than the view, act on the last cell of the map.
+    */
+    if (!Debug_Map && Map.MapCellWidth > 0 && Map.MapCellHeight > 0) {
+        int mapright = Lepton_To_Pixel(Cell_To_Lepton(Map.MapCellX + Map.MapCellWidth) - Coord_X(Map.TacticalCoord));
+        int mapbottom = Lepton_To_Pixel(Cell_To_Lepton(Map.MapCellY + Map.MapCellHeight) - Coord_Y(Map.TacticalCoord));
+        x = min(x, Map.TacPixelX + mapright - 1);
+        y = min(y, Map.TacPixelY + mapbottom - 1);
+    }
+#endif
+
     COORDINATE coord = Map.Pixel_To_Coord(x, y);
     CELL cell = Coord_Cell(coord);
 
@@ -4211,6 +4251,12 @@ void DisplayClass::Set_Tactical_Position(COORDINATE coord)
 
     Confine_Rect(
         &xx, &yy, TacLeptonWidth, TacLeptonHeight, Cell_To_Lepton(MapCellWidth), Cell_To_Lepton(MapCellHeight));
+
+    /*
+    **	A map that is smaller than the view starts at the upper left corner of the view.
+    */
+    xx = max(xx, 0);
+    yy = max(yy, 0);
 #endif
     coord = XY_Coord(xx + Cell_To_Lepton(MapCellX), yy + Cell_To_Lepton(MapCellY));
 
@@ -4771,7 +4817,7 @@ void DisplayClass::Read_INI(CCINIClass& ini)
     }
 
     Scen.Views[0] = Scen.Views[1] = Scen.Views[2] = Scen.Views[3] = Scen.Waypoint[WAYPT_HOME];
-    Set_Tactical_Position(Cell_Coord((Scen.Waypoint[WAYPT_HOME] - (MAP_CELL_W * 4 * RESFACTOR)) - (5 * RESFACTOR)));
+    Set_Tactical_Position(Cell_Coord(View_Center_Offset(Scen.Waypoint[WAYPT_HOME], -1)));
 
     /*
     **	Loop through all CellTrigger entries.

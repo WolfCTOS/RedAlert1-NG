@@ -337,6 +337,12 @@ int main(int argc, char* argv[])
             RESFACTOR = 1;
             ScreenWidth = 320;
             ScreenHeight = 200;
+        } else {
+            /*
+            ** The view has to stay smaller than the 128x128 cell map.
+            */
+            ScreenWidth = Bound(Settings.Video.GameWidth, 640, 3040) & ~7;
+            ScreenHeight = Bound(Settings.Video.GameHeight, 400, 2880) & ~1;
         }
 #endif
         Set_Resfactor_Globals(RESFACTOR);

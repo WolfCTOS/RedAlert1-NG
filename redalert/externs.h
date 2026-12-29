@@ -140,6 +140,39 @@ extern GraphicViewPortClass SeenBuff;
 extern GraphicBufferClass SysMemPage;
 extern int ScreenWidth;
 extern int ScreenHeight;
+
+/*
+** Size of the area the game interface is laid out in. The remaster draws its own interface around a
+** much larger buffer, so there it stays at the original size.
+*/
+#ifdef REMASTER_BUILD
+#define LAYOUT_WIDTH  (320 * RESFACTOR)
+#define LAYOUT_HEIGHT (200 * RESFACTOR)
+#else
+#define LAYOUT_WIDTH  ScreenWidth
+#define LAYOUT_HEIGHT ScreenHeight
+#endif
+
+/*
+** Offset that centers something made for the original screen size.
+*/
+#define HIRES_ADJ_W ((LAYOUT_WIDTH - 320 * RESFACTOR) / 2)
+#define HIRES_ADJ_H ((LAYOUT_HEIGHT - 200 * RESFACTOR) / 2)
+
+/*
+** Limits drawing to the centered part of the screen that has the original screen size, for screens
+** that can't be larger. The mouse has to be hidden, since it uses the same view ports.
+*/
+class CenteredScreenClass
+{
+public:
+    CenteredScreenClass();
+    ~CenteredScreenClass();
+    void Restore();
+
+private:
+    bool Active;
+};
 extern GraphicBufferClass ModeXBuff;
 
 /*

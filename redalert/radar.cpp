@@ -144,6 +144,15 @@ RadarClass::RadarClass(void)
  *=============================================================================================*/
 void RadarClass::One_Time(void)
 {
+    Adjust_Radar_Position();
+    DisplayClass::One_Time();
+}
+
+/*
+** Sets the position of the radar for the current resolution.
+*/
+void RadarClass::Adjust_Radar_Position(void)
+{
     RadWidth = 80 * RESFACTOR;
     RadHeight = 70 * RESFACTOR;
     RadX = SeenBuff.Get_Width() - RadWidth;
@@ -155,7 +164,6 @@ void RadarClass::One_Time(void)
     RadIWidth = (64 + 9) * RESFACTOR;  //************
     RadIHeight = (64 + 1) * RESFACTOR; //************
 
-    DisplayClass::One_Time();
 #ifdef OBSOLETE
     RadarButton.X = RadX + RadOffX;
     RadarButton.Y = RadY + RadOffY;
@@ -1430,8 +1438,10 @@ void RadarClass::Radar_Cursor(int forced)
         int last_cell_y = Cell_Y(_last_pos);
 
         Cell_XY_To_Radar_Pixel(last_cell_x, last_cell_y, x1, y1);
-        Cell_XY_To_Radar_Pixel(
-            last_cell_x + Lepton_To_Cell(TacLeptonWidth), last_cell_y + Lepton_To_Cell(TacLeptonHeight), x2, y2);
+        Cell_XY_To_Radar_Pixel(last_cell_x + min((int)Lepton_To_Cell(TacLeptonWidth), MapCellWidth),
+                               last_cell_y + min((int)Lepton_To_Cell(TacLeptonHeight), MapCellHeight),
+                               x2,
+                               y2);
         x2--;
         y2--;
 
@@ -1456,8 +1466,10 @@ void RadarClass::Radar_Cursor(int forced)
     ** of where they should.
     */
     Cell_XY_To_Radar_Pixel(tac_cell_x, tac_cell_y, x1, y1);
-    Cell_XY_To_Radar_Pixel(
-        tac_cell_x + Lepton_To_Cell(TacLeptonWidth), tac_cell_y + Lepton_To_Cell(TacLeptonHeight), x2, y2);
+    Cell_XY_To_Radar_Pixel(tac_cell_x + min((int)Lepton_To_Cell(TacLeptonWidth), MapCellWidth),
+                           tac_cell_y + min((int)Lepton_To_Cell(TacLeptonHeight), MapCellHeight),
+                           x2,
+                           y2);
     x2--;
     y2--;
 

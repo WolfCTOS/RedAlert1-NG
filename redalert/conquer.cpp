@@ -3196,12 +3196,12 @@ int VQ_Call_Back(unsigned char*, int)
     Check_VQ_Palette_Set();
 #ifdef MOVIE640
     if (IsVQ640) {
-        VQ640.Blit(SeenBuff);
+        VQ640.Blit(SeenBuff, HIRES_ADJ_W, HIRES_ADJ_H);
     } else {
-        Interpolate_2X_Scale(&SysMemPage, &SeenBuff, NULL, Settings.Video.InterpolationMode);
+        Interpolate_2X_Scale_Centered(&SysMemPage, Settings.Video.InterpolationMode);
     }
 #else
-    Interpolate_2X_Scale(&SysMemPage, &SeenBuff, NULL);
+    Interpolate_2X_Scale_Centered(&SysMemPage, Settings.Video.InterpolationMode);
 #endif
     Frame_Limiter();
 
@@ -3551,15 +3551,14 @@ void Handle_View(int view, int action)
     if ((unsigned)view < ARRAY_SIZE(Scen.Views)) {
         if (action == 0) {
 
-            Map.Set_Tactical_Position(
-                Coord_Whole(Cell_Coord(Scen.Views[view] - (MAP_CELL_W * 4 * RESFACTOR) - (5 * RESFACTOR))));
+            Map.Set_Tactical_Position(Coord_Whole(Cell_Coord(View_Center_Offset(Scen.Views[view], -1))));
 
             /*
             ** Win95 scrolling logic cant handle just jumps in screen position so redraw the lot.
             */
             Map.Flag_To_Redraw(true);
         } else {
-            Scen.Views[view] = Coord_Cell(Map.TacticalCoord) + (MAP_CELL_W * 4 * RESFACTOR) + (5 * RESFACTOR);
+            Scen.Views[view] = View_Center_Offset(Coord_Cell(Map.TacticalCoord), 1);
         }
     }
 }
@@ -4512,13 +4511,13 @@ void Shake_The_Screen(int shakes, HousesType house)
         } while (newyoff == oldyoff);
         switch (newyoff) {
         case -1:
-            HidPage.Blit(SeenPage, 0, 2, 0, 0, 640, 398);
+            HidPage.Blit(SeenPage, 0, 2, 0, 0, SeenPage.Get_Width(), SeenPage.Get_Height() - 2);
             break;
         case 0:
             HidPage.Blit(SeenPage);
             break;
         case 1:
-            HidPage.Blit(SeenPage, 0, 0, 0, 2, 640, 398);
+            HidPage.Blit(SeenPage, 0, 0, 0, 2, SeenPage.Get_Width(), SeenPage.Get_Height() - 2);
             break;
         }
         Frame_Limiter();

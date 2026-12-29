@@ -59,6 +59,7 @@ set(REDALERT_SRC
     hdata.cpp
     heap.cpp
     help.cpp
+    hires.cpp
     house.cpp
     iconlist.cpp
     iconset.cpp

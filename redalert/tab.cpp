@@ -142,21 +142,27 @@ void TabClass::Draw_Credits_Tab(void)
     if (Options.ToggleSidebar) {
         CC_Draw_Shape(TabShape,
                       Map.MoneyFlashTimer > 1 ? 5 : 2,
-                      (320 - (EVA_WIDTH * 2)) * RESFACTOR,
+                      LAYOUT_WIDTH - (EVA_WIDTH * 2) * RESFACTOR,
                       0,
                       WINDOW_MAIN,
                       SHAPE_NORMAL);
     } else {
-        CC_Draw_Shape(
-            TabShape, Map.MoneyFlashTimer > 1 ? 8 : 6, (320 - EVA_WIDTH) * RESFACTOR, 0, WINDOW_MAIN, SHAPE_NORMAL);
+        CC_Draw_Shape(TabShape,
+                      Map.MoneyFlashTimer > 1 ? 8 : 6,
+                      LAYOUT_WIDTH - EVA_WIDTH * RESFACTOR,
+                      0,
+                      WINDOW_MAIN,
+                      SHAPE_NORMAL);
     }
 
     if (Scen.MissionTimer.Is_Active()) {
         bool light = ((int)Scen.MissionTimer < TICKS_PER_MINUTE * Rule.TimerWarning) || Map.FlasherTimer > 0;
         if (Options.ToggleSidebar) {
-            CC_Draw_Shape(TabShape, light ? 4 : 2, (320 - (EVA_WIDTH * 3)) * RESFACTOR, 0, WINDOW_MAIN, SHAPE_NORMAL);
+            CC_Draw_Shape(
+                TabShape, light ? 4 : 2, LAYOUT_WIDTH - (EVA_WIDTH * 3) * RESFACTOR, 0, WINDOW_MAIN, SHAPE_NORMAL);
         } else {
-            CC_Draw_Shape(TabShape, light ? 4 : 2, (320 - (EVA_WIDTH * 2)) * RESFACTOR, 0, WINDOW_MAIN, SHAPE_NORMAL);
+            CC_Draw_Shape(
+                TabShape, light ? 4 : 2, LAYOUT_WIDTH - (EVA_WIDTH * 2) * RESFACTOR, 0, WINDOW_MAIN, SHAPE_NORMAL);
         }
     }
 }
@@ -168,9 +174,9 @@ void TabClass::Hilite_Tab(int tab)
     int textx = (EVA_WIDTH / 2) * RESFACTOR;
 
     if (tab) {
-        xpos = (320 - EVA_WIDTH) * RESFACTOR;
+        xpos = LAYOUT_WIDTH - EVA_WIDTH * RESFACTOR;
         text = TXT_TAB_SIDEBAR;
-        textx = (320 - (EVA_WIDTH / 2)) * RESFACTOR;
+        textx = LAYOUT_WIDTH - (EVA_WIDTH / 2) * RESFACTOR;
     }
 
     /*
@@ -178,12 +184,7 @@ void TabClass::Hilite_Tab(int tab)
     */
     CC_Draw_Shape(TabShape, 1, xpos, 0, WINDOW_MAIN, SHAPE_NORMAL);
     MetalScheme.Color = 128 + 6;
-    Fancy_Text_Print(TXT_TAB_BUTTON_CONTROLS,
-                     (EVA_WIDTH / 2) * RESFACTOR,
-                     0,
-                     &MetalScheme,
-                     TBLACK,
-                     TPF_METAL12 | TPF_CENTER | TPF_USE_GRAD_PAL);
+    Fancy_Text_Print(text, textx, 0, &MetalScheme, TBLACK, TPF_METAL12 | TPF_CENTER | TPF_USE_GRAD_PAL);
     MetalScheme.Color = 128;
 }
 
@@ -229,7 +230,7 @@ void TabClass::AI(KeyNumType& input, int x, int y)
                 if (x < EVA_WIDTH * RESFACTOR)
                     sel = 0;
                 if (Options.ToggleSidebar) {
-                    if (x > (320 - 80) * RESFACTOR)
+                    if (x > LAYOUT_WIDTH - 80 * RESFACTOR)
                         sel = 1;
                 }
                 if (sel >= 0) {

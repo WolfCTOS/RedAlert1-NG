@@ -64,6 +64,7 @@ public:
     /*
     ** Initialization
     */
+    void Adjust_Radar_Position(void);
     virtual void One_Time(void);   // One-time inits
     virtual void Init_Clear(void); // Clears all to known state
 

@@ -120,6 +120,20 @@ While it is possible to use the game data from the Remastered Collection, The Ul
 Any repackaged version that you may already have from any unofficial source is _not_ supported.
 If you encounter a bug that may be data related like invisible things or crashing when using a certain unit please retest with the retail data first before submitting a bug report.
 
+#### Higher resolutions in VanillaRA
+
+`GameWidth` and `GameHeight` in the `[Video]` section of `redalert.ini` set the resolution the game itself runs at, so that more of the map is visible. The default is 640x400, and the largest is 3040x2880:
+
+```ini
+[Video]
+GameWidth=1280
+GameHeight=720
+```
+
+`Width`, `Height`, `WindowWidth` and `WindowHeight` still set the size this is scaled to. Menus, movies and score screens keep their original size in the middle of the screen.
+
+The sidebar gets more rows on a higher screen if the art for it is present, for example in the `EXPAND3.MIX` of the CnCNet version. Like that version, VanillaRA loads `EXPAND3.MIX` to `EXPAND9.MIX`, `MOVIES-1.MIX` to `MOVIES-10.MIX`, `MOVIES-TLF.MIX`, `CAMPAIGN.MIX`, `AFTERMATH.MIX` and `COUNTERSTRIKE.MIX` when they exist.
+
 ### Remastered
 
 The build process will produce _Vanilla_TD_ and _Vanilla_RA_ directories in your build directory if you enable them with `-DBUILD_REMASTERTD=ON` and `-DBUILD_REMASTERRA=ON`.

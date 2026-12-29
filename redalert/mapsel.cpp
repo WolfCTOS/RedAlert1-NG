@@ -157,14 +157,14 @@ char const* Map_Selection(void)
         for (int x = 0; x < 256; x++)
             memset(&InterpolationTable->PaletteInterpolationTable[x][0], x, 256);
     }
-    Interpolate_2X_Scale(pseudoseenbuff, &SeenBuff, NULL, 1);
+    Interpolate_2X_Scale_Centered(pseudoseenbuff, 1);
 
     int frame = 1;
     StreamLowImpact = true;
     Play_Sample(appear1, 255, Options.Normalize_Volume(170));
     while (frame < Get_Animation_Frame_Count(anim)) {
         Animate_Frame(anim, *pseudoseenbuff, frame++);
-        Interpolate_2X_Scale(pseudoseenbuff, &SeenBuff, NULL, 1);
+        Interpolate_2X_Scale_Centered(pseudoseenbuff, 1);
         Call_Back_Delay(2);
         switch (frame) {
         case 16:
@@ -196,7 +196,7 @@ char const* Map_Selection(void)
         */
         if (AllSurfaces.SurfacesRestored) {
             AllSurfaces.SurfacesRestored = false;
-            Interpolate_2X_Scale(pseudoseenbuff, &SeenBuff, NULL, 1);
+            Interpolate_2X_Scale_Centered(pseudoseenbuff, 1);
         }
         Cycle_Call_Back_Delay(1, mappalette);
         int choice = Mouse_Over_Spot(house, scenario);
@@ -239,8 +239,8 @@ char const* Map_Selection(void)
     //	SeenPage.Clear();
 
     Fancy_Text_Print(TXT_STAND_BY,
-                     160 * RESFACTOR,
-                     190 * RESFACTOR,
+                     160 * RESFACTOR + HIRES_ADJ_W,
+                     190 * RESFACTOR + HIRES_ADJ_H,
                      GadgetClass::Get_Color_Scheme(),
                      TBLACK,
                      TPF_CENTER | TPF_6PT_GRAD | TPF_DROPSHADOW);
@@ -278,8 +278,8 @@ int Mouse_Over_Spot(int house, int scenario)
 {
     int retval = -1;
     for (int selection = 0; selection < 3 && MapCoords[house][scenario][selection].x != -1; selection++) {
-        int mousex = Get_Mouse_X() / RESFACTOR;
-        int mousey = Get_Mouse_Y() / RESFACTOR;
+        int mousex = (Get_Mouse_X() - HIRES_ADJ_W) / RESFACTOR;
+        int mousey = (Get_Mouse_Y() - HIRES_ADJ_H) / RESFACTOR;
         if (mousex >= MapCoords[house][scenario][selection].x && mousey >= MapCoords[house][scenario][selection].y
             && mousex <= MapCoords[house][scenario][selection].x + 11
             && mousey <= MapCoords[house][scenario][selection].y + 9) {

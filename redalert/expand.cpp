@@ -231,8 +231,8 @@ const char* XlatNames[] = {
 #else
 #define OPTION_HEIGHT 300
 #endif
-#define OPTION_X ((640 - OPTION_WIDTH) / 2)
-#define OPTION_Y (400 - OPTION_HEIGHT) / 2
+#define OPTION_X ((640 - OPTION_WIDTH) / 2 + HIRES_ADJ_W)
+#define OPTION_Y ((400 - OPTION_HEIGHT) / 2 + HIRES_ADJ_H)
 
 struct EObjectClass
 {

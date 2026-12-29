@@ -606,8 +606,7 @@ void Fill_In_Data(void)
         Map.SidebarClass::Activate(1);
         //		if (Session.Type == GAME_NORMAL) {
         Scen.Views[0] = Scen.Views[1] = Scen.Views[2] = Scen.Views[3] = Scen.Waypoint[WAYPT_HOME];
-        Map.Set_Tactical_Position(
-            Cell_Coord((Scen.Waypoint[WAYPT_HOME] - (MAP_CELL_W * 4 * RESFACTOR)) - (5 * RESFACTOR)));
+        Map.Set_Tactical_Position(Cell_Coord(View_Center_Offset(Scen.Waypoint[WAYPT_HOME], -1)));
         //		}
     }
 
@@ -732,6 +731,15 @@ void Post_Load_Game(int load_multi)
     }
     Scen.BridgeCount = Map.Intact_Bridge_Count();
     Map.Zone_Reset(MZONEF_ALL);
+
+#ifndef REMASTER_BUILD
+    /*
+    **	The positions of the interface are saved with the map, so set them again in case the game was
+    **	saved at another resolution.
+    */
+    Map.Adjust_Radar_Position();
+    Map.Adjust_Sidebar_Position();
+#endif
 }
 
 /***********************************************************************************************
@@ -900,7 +908,7 @@ void Do_Win(void)
         Map.Render();
         Fancy_Text_Print(TXT_SCENARIO_WON,
                          x,
-                         90 * RESFACTOR,
+                         90 * RESFACTOR + HIRES_ADJ_H,
                          &ColorRemaps[PCOLOR_RED],
                          TBLACK,
                          TPF_CENTER | TPF_VCR | TPF_USE_GRAD_PAL | TPF_DROPSHADOW);
@@ -1168,7 +1176,7 @@ void Do_Lose(void)
     Set_Logic_Page(SeenBuff);
     Fancy_Text_Print(TXT_SCENARIO_LOST,
                      x,
-                     90 * RESFACTOR,
+                     90 * RESFACTOR + HIRES_ADJ_H,
                      &ColorRemaps[PCOLOR_RED],
                      TBLACK,
                      TPF_CENTER | TPF_VCR | TPF_USE_GRAD_PAL | TPF_DROPSHADOW);
@@ -1264,7 +1272,7 @@ void Do_Draw(void)
     Set_Logic_Page(SeenBuff);
     Fancy_Text_Print(TXT_WOL_DRAW,
                      x,
-                     90 * RESFACTOR,
+                     90 * RESFACTOR + HIRES_ADJ_H,
                      &ColorRemaps[PCOLOR_RED],
                      TBLACK,
                      TPF_CENTER | TPF_VCR | TPF_USE_GRAD_PAL | TPF_DROPSHADOW);
@@ -1586,7 +1594,7 @@ int BGMessageBox(char const* msg, int btn1, int btn2)
     if (PlayerPtr->Class->House != HOUSE_USSR && PlayerPtr->Class->House != HOUSE_UKRAINE) {
         filename = (dosmode) ? "ALIPAPER.CPS" : "ALIPAPER.PCX";
     }
-    Load_Title_Screen(filename, &HidPage, (unsigned char*)temp.Get_Data());
+    Load_Centered_Title_Screen(filename, (unsigned char*)temp.Get_Data());
     HidPage.Blit(SeenPage);
 
     VisiblePage.Blit(seen_buff_save);

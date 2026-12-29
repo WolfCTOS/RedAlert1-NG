@@ -101,6 +101,12 @@ public:
     static void* SidebarMiddleShape; // Only used in Win95 version
     static void* SidebarBottomShape; // Only used in Win95 version
 
+    /*
+    **	Art for the extra object slots on a larger screen. The original game doesn't have it.
+    */
+    static void* SidebarExtraShape;
+    static void* StripExtraShape;
+
     SidebarClass(void);
     SidebarClass(NoInitClass const& x);
     virtual ~SidebarClass()
@@ -114,6 +120,7 @@ public:
     virtual void Init_Clear(void);                  // Clears all to known state
     virtual void Init_IO(void);                     // Inits button list
     virtual void Init_Theater(TheaterType theater); // Theater-specific inits
+    void Adjust_Sidebar_Position(void);
     void Reload_Sidebar(void);                      // Loads house-specific sidebar art
 
     virtual void AI(KeyNumType& input, int x, int y);
@@ -169,6 +176,16 @@ public:
         void One_Time(int id);
         void Init_Clear(void);
         void Init_IO(int id);
+        void Adjust_Strip_Position(int id);
+
+        /*
+        **	Height of the object slots that don't exist on the original screen size, before scaling by
+        **	RESFACTOR.
+        */
+        static int Extra_Height(void)
+        {
+            return (VisibleCount - MIN_VISIBLE) * OBJECT_HEIGHT;
+        }
         void Init_Theater(TheaterType theater);
         void Reload_LogoShapes(void);
         bool Recalc(void);
@@ -192,22 +209,21 @@ public:
             BUTTON_UP = 200,
             BUTTON_DOWN = 210,
             BUTTON_SELECT = 220,
-            MAX_BUILDABLES = 75, // Maximum number of object types in sidebar.
-            OBJECT_HEIGHT = 24,  // Pixel height of each buildable object.
-            OBJECT_WIDTH = 32,   // Pixel width of each buildable object.
-            STRIP_WIDTH = 35,    // Width of strip (not counting border lines).
-            MAX_VISIBLE = 4,     // Number of object slots visible at any one time.
-            SCROLL_RATE = 12,    // The pixel jump while scrolling (larger is faster).
-            UP_X_OFFSET = 2,     // Scroll up arrow coordinates.
-            UP_Y_OFFSET = int(MAX_VISIBLE) * int(OBJECT_HEIGHT) + 1,
-            DOWN_X_OFFSET = 18,          // Scroll down arrow coordinates.
-            DOWN_Y_OFFSET = UP_Y_OFFSET, // BGint(MAX_VISIBLE)*int(OBJECT_HEIGHT)+1,
-            SBUTTON_WIDTH = 16,          // Width of the mini-scroll button.
-            SBUTTON_HEIGHT = 12,         // Height of the mini-scroll button.
-            LEFT_EDGE_OFFSET = 2,        // Offset from left edge for building shapes.
-            TEXT_X_OFFSET = 18,          // X offset to print "ready" text.
-            TEXT_Y_OFFSET = 15,          // Y offset to print "ready" text.
-            TEXT_COLOR = 255             // Color to use for the "Ready" text.
+            MAX_BUILDABLES = 75,  // Maximum number of object types in sidebar.
+            OBJECT_HEIGHT = 24,   // Pixel height of each buildable object.
+            OBJECT_WIDTH = 32,    // Pixel width of each buildable object.
+            STRIP_WIDTH = 35,     // Width of strip (not counting border lines).
+            MIN_VISIBLE = 4,      // Number of object slots visible on the original screen size.
+            MAX_VISIBLE = 60,     // Most object slots there can be on a larger screen.
+            SCROLL_RATE = 12,     // The pixel jump while scrolling (larger is faster).
+            UP_X_OFFSET = 2,      // Scroll up arrow coordinates.
+            DOWN_X_OFFSET = 18,   // Scroll down arrow coordinates.
+            SBUTTON_WIDTH = 16,   // Width of the mini-scroll button.
+            SBUTTON_HEIGHT = 12,  // Height of the mini-scroll button.
+            LEFT_EDGE_OFFSET = 2, // Offset from left edge for building shapes.
+            TEXT_X_OFFSET = 18,   // X offset to print "ready" text.
+            TEXT_Y_OFFSET = 15,   // Y offset to print "ready" text.
+            TEXT_COLOR = 255      // Color to use for the "Ready" text.
         };
 
         /*
@@ -340,6 +356,11 @@ public:
         static ShapeButtonClass UpButton[COLUMNS];
         static ShapeButtonClass DownButton[COLUMNS];
         static SelectClass SelectButton[COLUMNS][MAX_VISIBLE];
+
+        /*
+        **	Number of object slots visible at any one time with the current screen size.
+        */
+        static int VisibleCount;
 
         /*
         **	This points to the shapes that are used for the clock overlay. This displays
