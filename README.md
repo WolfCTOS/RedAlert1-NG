@@ -134,6 +134,17 @@ GameHeight=720
 
 The sidebar gets more rows on a higher screen if the art for it is present, for example in the `EXPAND3.MIX` of the CnCNet version. Like that version, VanillaRA loads `EXPAND3.MIX` to `EXPAND9.MIX`, `MOVIES-1.MIX` to `MOVIES-10.MIX`, `MOVIES-TLF.MIX`, `CAMPAIGN.MIX`, `AFTERMATH.MIX` and `COUNTERSTRIKE.MIX` when they exist.
 
+#### Replays in VanillaRA
+
+Every campaign, skirmish and multiplayer game that is started from the menu is recorded to a `game-<date>-<time>.replay` file in the directory of the save games. To play one back, choose _Load Game/Replay_ in the main menu. Each mission or restart gets its own file, and a recording ends when a saved game is loaded.
+
+Replays only work with the version of the game that recorded them. To turn off recording, set `AutoSaveReplays` in `redalert.ini`:
+
+```ini
+[Options]
+AutoSaveReplays=no
+```
+
 ### Starting Red Alert from a client
 
 `vanillara.exe -SPAWN` starts the game that is described in `spawn.ini`, without showing the menu. The file has the format that the CnCNet 5 client writes. The game exits when the match is over.
