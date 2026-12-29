@@ -35,6 +35,12 @@ SettingsClass::SettingsClass()
     Video.Scaler = "nearest";
     Video.Driver = "default";
     Video.PixelFormat = "default";
+
+    /*
+    ** Command line settings
+    */
+    Startup.Minimized = false;
+    Startup.NoAudio = false;
 }
 
 void SettingsClass::Load(INIClass& ini)

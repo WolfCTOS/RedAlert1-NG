@@ -5,6 +5,7 @@
 #include "file.h"
 #include "audio.h"
 #include "misc.h"
+#include "settings.h"
 #include <algorithm>
 #include <math.h>
 #include <stdint.h>
@@ -668,6 +669,11 @@ bool Audio_Init(int bits_per_sample, bool stereo, int rate, bool reverse_channel
     FileStreamBuffer = nullptr;
     memset(LockedData.SampleTracker, 0, sizeof(LockedData.SampleTracker));
 
+    if (Settings.Startup.NoAudio) {
+        AudioDone = true;
+        return false;
+    }
+
     // Audio already init'ed.
     if (SoundObject != nullptr) {
         return true;
@@ -815,6 +821,10 @@ bool Audio_Init(int bits_per_sample, bool stereo, int rate, bool reverse_channel
 
 void Sound_End()
 {
+    if (AudioDone) {
+        return;
+    }
+
     if (SoundObject != nullptr && PrimaryBufferPtr != nullptr) {
         for (int i = 0; i < MAX_SAMPLE_TRACKERS; ++i) {
             if (LockedData.SampleTracker[i].PlayBuffer != nullptr) {

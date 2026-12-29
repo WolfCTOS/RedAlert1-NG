@@ -58,6 +58,7 @@
 
 #include "function.h"
 #include "spawner.h"
+#include "settings.h"
 #include "language.h"
 #include "msgbox.h"
 #include "loaddlg.h"
@@ -1489,6 +1490,22 @@ bool Parse_Command_Line(int argc, char* argv[])
         */
         if (stricmp(string, "-SPAWN") == 0) {
             Spawner.IsRequested = true;
+            continue;
+        }
+
+        /*
+        **	Start minimized and keep running without the focus
+        */
+        if (stricmp(string, "-MINIMIZED") == 0) {
+            Settings.Startup.Minimized = true;
+            continue;
+        }
+
+        /*
+        **	Run without opening an audio device
+        */
+        if (stricmp(string, "-NOAUDIO") == 0) {
+            Settings.Startup.NoAudio = true;
             continue;
         }
 

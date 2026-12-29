@@ -50,6 +50,8 @@
     "  -STEALTH  = Hide multiplayer names (\"Boss mode\")\r\n"                                                         \
     "  -MESSAGES = Allow messages from outside this game.\r\n"                                                         \
     "  -SPAWN    = Start the game described in SPAWN.INI.\r\n"                                                         \
+    "  -MINIMIZED = Start minimized and keep running in the background.\r\n"                                           \
+    "  -NOAUDIO  = Run without sound.\r\n"                                                                             \
     "\r\n"
 #endif
 
@@ -89,6 +91,8 @@
     "  -SOCKET   = Kennung des Netzwerk-Sockets (0 - 16383)\n"                                                         \
     "  -STEALTH  = Namen im Mehrspieler-Modus verstecken (\"Boss-Modus\")\r\n"                                         \
     "  -MESSAGES = Mitteilungen von ausserhalb des Spiels zulassen\r\n"                                                \
+    "  -MINIMIZED = Minimiert starten und im Hintergrund weiterlaufen.\r\n"                                            \
+    "  -NOAUDIO  = Ohne Ton ausführen.\r\n"                                                                            \
     "\r\n"
 #endif
 
@@ -129,5 +133,7 @@
     "  -SOCKET   = ID Socket r‚seau (0  16383)\r\n"                                                                   \
     "  -STEALTH  = Cacher les noms en mode multijoueurs (\"Mode Boss\")\r\n"                                           \
     "  -MESSAGES = Autorise les messages ext‚rieurs … ce jeu.\r\n"                                                     \
+    "  -MINIMIZED = Démarrer réduit et continuer en arrière-plan.\r\n"                                                 \
+    "  -NOAUDIO  = Jouer sans le son.\r\n"                                                                             \
     "\r\n"
 #endif
