@@ -77,6 +77,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawner.h"
 #include "vortex.h"
 
 /*
@@ -2425,7 +2426,7 @@ bool CellClass::Goodie_Check(FootClass* object)
         /*
         ** Keep track of the number of each type of crate found
         */
-        if (Session.Type == GAME_INTERNET) {
+        if (Session.Type == GAME_INTERNET || Spawner.Is_Tracking_Statistics()) {
             object->House->TotalCrates.Increment_Unit_Total(powerup);
         }
 

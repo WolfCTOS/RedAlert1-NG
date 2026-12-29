@@ -92,6 +92,7 @@
 //	Warning - Most disgusting cpp file of all time. ajw
 
 #include "function.h"
+#include "spawner.h"
 #include "common/framelimit.h"
 #include "colrlist.h"
 #include "cheklist.h"
@@ -481,6 +482,10 @@ void Destroy_Connection(int id, int error)
     housep = HouseClass::As_Pointer((HousesType)id);
     if (!housep || !housep->IsHuman)
         return;
+
+    if (error != 0) {
+        Spawner.On_Connection_Lost((HousesType)id);
+    }
 
     //------------------------------------------------------------------------
     //	Create a message to display to the user

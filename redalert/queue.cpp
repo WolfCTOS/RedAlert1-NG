@@ -75,6 +75,7 @@
  *   Check_Mirror -- Checks mirror memory                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 #include "function.h"
+#include "spawner.h"
 #include "msgbox.h"
 #include "common/paths.h"
 #include "common/framelimit.h"
@@ -709,6 +710,13 @@ static void Queue_AI_Multiplayer(void)
         // deceptively large values).
         //.....................................................................
         net->Reset_Response_Time();
+
+        //.....................................................................
+        // The match only starts now, so don't count the time spent waiting.
+        //.....................................................................
+        if (Spawner.Is_Tracking_Statistics()) {
+            Register_Game_Start_Time();
+        }
 
         //.....................................................................
         // Initialize the frame timers
@@ -2159,6 +2167,12 @@ static int Process_Reconnect_Dialog(CDTimerClass<SystemTimerClass>* timeout_time
     //........................................................................
     if (Keyboard->Check()) {
         if (Keyboard->Get() == KN_ESC) {
+            /*
+            ** Giving up counts as resigning, unless the match never started.
+            */
+            if (Spawner.IsActive && Frame != 0) {
+                PlayerPtr->IsResigner = true;
+            }
             return (1);
         }
     }
@@ -3297,6 +3311,7 @@ static int Execute_DoList(int max_houses,
                         index = ((DoList[j].Frame - DoList[j].Data.FrameInfo.Delay) & 0x001f);
                         if (CRC[index] != DoList[j].Data.FrameInfo.CRC) {
                             Print_CRCs(&DoList[j]);
+                            Spawner.On_Out_Of_Sync();
 
 #ifdef NETWORKING
                             if (WWMessageBox().Process(TXT_OUT_OF_SYNC, TXT_CONTINUE, TXT_STOP) == 0) {

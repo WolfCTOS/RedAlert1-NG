@@ -120,6 +120,16 @@ While it is possible to use the game data from the Remastered Collection, The Ul
 Any repackaged version that you may already have from any unofficial source is _not_ supported.
 If you encounter a bug that may be data related like invisible things or crashing when using a certain unit please retest with the retail data first before submitting a bug report.
 
+### Starting Red Alert from a client
+
+`vanillara.exe -SPAWN` starts the game that is described in `spawn.ini`, without showing the menu. The file has the format that the CnCNet 5 client writes. The game exits when the match is over.
+
+- Skirmish games, network games with up to eight players and computer players, and single player missions are supported, as are starting positions, handicaps, teams and spectators.
+- The rules come from `spawn.xdp` and `spawnam.xdp` if those files exist, instead of `rules.ini` and `aftrmath.ini`.
+- Network games connect directly, or through a CnCNet tunnel if the `[Tunnel]` section has an address. All players need this version of the game. It can't play together with the original game.
+- The results of a multiplayer game are written to `stats.dmp`.
+- Cooperative missions, recordings, and saved multiplayer games are not supported.
+
 ### Remastered
 
 The build process will produce _Vanilla_TD_ and _Vanilla_RA_ directories in your build directory if you enable them with `-DBUILD_REMASTERTD=ON` and `-DBUILD_REMASTERRA=ON`.

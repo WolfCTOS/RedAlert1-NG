@@ -194,7 +194,7 @@ bool UDPInterfaceClass::Open_Socket(SOCKET)
     ** Bind our UDP socket to our UDP port number
     */
     addr.sin_family = AF_INET;
-    addr.sin_port = (unsigned short)hton16((unsigned short)PlanetWestwoodPortNumber);
+    addr.sin_port = hton16(Local_Port());
     addr.sin_addr.s_addr = hton32(INADDR_ANY);
 
     if (bind(Socket, (sockaddr*)&addr, sizeof(addr)) == SOCKET_ERROR) {
@@ -290,6 +290,63 @@ bool UDPInterfaceClass::Open_Socket(SOCKET)
     WinsockInterfaceClass::Set_Socket_Options();
 
     return (true);
+}
+
+/*
+** Local port to bind the socket to.
+*/
+unsigned short UDPInterfaceClass::Local_Port(void) const
+{
+    return PlanetWestwoodPortNumber;
+}
+
+/*
+** Packets go out unchanged to the IP address they are queued for, on the port that everybody uses.
+*/
+int UDPInterfaceClass::Encode_Packet(const WinsockBufferType& packet, unsigned char* datagram, sockaddr_in& to) const
+{
+    memset(&to, 0, sizeof(to));
+    to.sin_family = AF_INET;
+    to.sin_port = hton16(PlanetWestwoodPortNumber);
+    memcpy(&to.sin_addr.s_addr, packet.Address + 4, 4);
+
+    memcpy(datagram, packet.Buffer, packet.BufferLen);
+    return packet.BufferLen;
+}
+
+/*
+** Packets are known by the IP address they came from. Our own broadcasts are ignored.
+*/
+int UDPInterfaceClass::Decode_Packet(unsigned char*, int length, const sockaddr_in& from, unsigned char* address)
+{
+    for (int i = 0; i < LocalAddresses.Count(); i++) {
+        if (!memcmp(LocalAddresses[i], &from.sin_addr.s_addr, 4)) {
+            return 0;
+        }
+    }
+
+    memcpy(address + 4, &from.sin_addr.s_addr, 4);
+    return length;
+}
+
+/*
+** Queues the datagram that is in the receive buffer for the game to read.
+*/
+void UDPInterfaceClass::Receive_Datagram(int length, const sockaddr_in& from)
+{
+    WinsockBufferType* packet = new WinsockBufferType;
+
+    memset(packet->Address, 0, sizeof(packet->Address));
+    packet->IsBroadcast = false;
+    packet->BufferLen = Decode_Packet(ReceiveBuffer, length, from, packet->Address);
+
+    if (packet->BufferLen <= 0) {
+        delete packet;
+        return;
+    }
+
+    memcpy(packet->Buffer, ReceiveBuffer, packet->BufferLen);
+    InBuffers.Add(packet);
 }
 
 /***********************************************************************************************
@@ -414,23 +471,7 @@ int UDPInterfaceClass::Message_Handler(HWND, UINT message, UINT, LONG lParam)
         */
         if (rc) {
 
-            /*
-            ** Make sure this packet didn't come from us. If it did then throw it away.
-            */
-            for (int i = 0; i < LocalAddresses.Count(); i++) {
-                if (!memcmp(LocalAddresses[i], &addr.sin_addr.s_addr, 4))
-                    return (0);
-            }
-
-            /*
-            ** Create a new buffer and store this packet in it.
-            */
-            packet = new WinsockBufferType;
-            packet->BufferLen = rc;
-            memcpy(packet->Buffer, ReceiveBuffer, rc);
-            memset(packet->Address, 0, sizeof(packet->Address));
-            memcpy(packet->Address + 4, &addr.sin_addr.s_addr, 4);
-            InBuffers.Add(packet);
+            Receive_Datagram(rc, addr);
         }
         return (0);
 
@@ -464,9 +505,17 @@ int UDPInterfaceClass::Message_Handler(HWND, UINT message, UINT, LONG lParam)
         /*
         ** Set up the address structure of the outgoing packet
         */
-        addr.sin_family = AF_INET;
-        addr.sin_port = (unsigned short)hton16((unsigned short)PlanetWestwoodPortNumber);
-        memcpy(&addr.sin_addr.s_addr, packet->Address + 4, 4);
+        unsigned char datagram[sizeof(packet->Buffer) + MAX_PACKET_HEADER];
+        int length = Encode_Packet(*packet, datagram, addr);
+
+        /*
+        ** Drop packets that have nowhere to go.
+        */
+        if (length == 0) {
+            OutBuffers.Delete(packetnum);
+            delete packet;
+            return (0);
+        }
 
         /*
         ** Send it.
@@ -474,7 +523,7 @@ int UDPInterfaceClass::Message_Handler(HWND, UINT message, UINT, LONG lParam)
         ** at this time. In this case, we clear the socket error and just exit. Winsock will
         ** send us another WRITE message when it is ready to receive more data.
         */
-        rc = sendto(Socket, (const char*)packet->Buffer, packet->BufferLen, 0, (sockaddr*)&addr, sizeof(addr));
+        rc = sendto(Socket, (const char*)datagram, length, 0, (sockaddr*)&addr, sizeof(addr));
 
         if (rc == SOCKET_ERROR) {
             if (LastSocketError != WSAEWOULDBLOCK) {
@@ -528,29 +577,7 @@ int UDPInterfaceClass::Message_Handler()
 
                     break;
                 } else {
-                    bool remote = true;
-
-                    /*
-                    ** Make sure this packet didn't come from us. If it did then throw it away.
-                    */
-                    for (int i = 0; i < LocalAddresses.Count(); i++) {
-                        if (!memcmp(LocalAddresses[i], &addr.sin_addr.s_addr, 4)) {
-                            remote = false;
-                            break;
-                        }
-                    }
-
-                    if (remote) {
-                        /*
-                        ** Create a new buffer and store this packet in it.
-                        */
-                        packet = new WinsockBufferType;
-                        packet->BufferLen = rc;
-                        memcpy(packet->Buffer, ReceiveBuffer, rc);
-                        memset(packet->Address, 0, sizeof(packet->Address));
-                        memcpy(packet->Address + 4, &addr.sin_addr.s_addr, 4);
-                        InBuffers.Add(packet);
-                    }
+                    Receive_Datagram(rc, addr);
                 }
             }
         }
@@ -570,17 +597,24 @@ int UDPInterfaceClass::Message_Handler()
                 /*
                 ** Set up the address structure of the outgoing packet
                 */
-                memset(&addr, 0, sizeof(addr));
-                addr.sin_family = AF_INET;
-                addr.sin_port = hton16(PlanetWestwoodPortNumber);
-                memcpy(&addr.sin_addr.s_addr, packet->Address + 4, 4);
+                unsigned char datagram[sizeof(packet->Buffer) + MAX_PACKET_HEADER];
+                int length = Encode_Packet(*packet, datagram, addr);
+
+                /*
+                ** Drop packets that have nowhere to go.
+                */
+                if (length == 0) {
+                    OutBuffers.Delete(packetnum);
+                    delete packet;
+                    continue;
+                }
 
                 /*
                 ** Send it.
                 ** If we get a WSAWOULDBLOCK error it means that Winsock is unable to accept the packet
                 ** at this time. In this case, we clear the socket error and just exit. 
                 */
-                rc = sendto(Socket, (const char*)packet->Buffer, packet->BufferLen, 0, (sockaddr*)&addr, sizeof(addr));
+                rc = sendto(Socket, (const char*)datagram, length, 0, (sockaddr*)&addr, sizeof(addr));
 
                 if (rc == SOCKET_ERROR) {
                     if (LastSocketError != WSAEWOULDBLOCK) {

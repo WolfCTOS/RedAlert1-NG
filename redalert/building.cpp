@@ -105,6 +105,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawner.h"
 #include "utracker.h"
 #include "event.h"
 #include "rules.h"
@@ -3278,7 +3279,7 @@ bool BuildingClass::Captured(HouseClass* newowner)
         /*
         ** Add this building to the list of buildings captured this game. For internet stats purposes.
         */
-        if (Session.Type == GAME_INTERNET) {
+        if (Session.Type == GAME_INTERNET || Spawner.Is_Tracking_Statistics()) {
             newowner->CapturedBuildings.Increment_Unit_Total(Class->Type);
         }
 

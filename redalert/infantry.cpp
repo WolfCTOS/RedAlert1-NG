@@ -82,6 +82,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawner.h"
 
 /*
 ** New sidebar for GlyphX multiplayer. ST - 8/7/2019 10:10AM
@@ -2358,6 +2359,13 @@ BulletClass* InfantryClass::Fire_At(TARGET target, int which)
     Mark(MARK_OVERLAP_UP);
     IsFiring = false;
     Mark(MARK_OVERLAP_DOWN);
+
+    /*
+    ** The target can have moved out of range since the firing animation started.
+    */
+    if (Spawner.IsFixRangeExploit && Can_Fire(target, which) != FIRE_OK) {
+        return (NULL);
+    }
 
     BulletClass* bullet = FootClass::Fire_At(target, which);
     if (bullet != NULL && !IsInLimbo) {

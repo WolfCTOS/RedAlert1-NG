@@ -45,6 +45,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawner.h"
 #include "msgbox.h"
 #include "event.h"
 
@@ -486,11 +487,21 @@ void EventClass::Execute(void)
     **	Make or break alliance.
     */
     case ALLY:
+        if (Spawner.IsForcedAlliances) {
+            break;
+        }
         house = Houses.Raw_Ptr(Data.General.Value);
         if (Houses.Raw_Ptr(ID)->Is_Ally(house)) {
             Houses.Raw_Ptr(ID)->Make_Enemy((HousesType)Data.General.Value);
         } else {
             Houses.Raw_Ptr(ID)->Make_Ally((HousesType)Data.General.Value);
+
+            /*
+            ** Computer players accept every alliance.
+            */
+            if (Spawner.Can_Ally_With_Computer() && !house->IsHuman && Houses.Raw_Ptr(ID)->Is_Ally(house)) {
+                house->Make_Ally(Houses.Raw_Ptr(ID)->Class->House);
+            }
         }
         break;
 
@@ -498,6 +509,7 @@ void EventClass::Execute(void)
     **	Special self destruct action requested. This is active in the multiplayer mode.
     */
     case DESTRUCT:
+        Houses.Raw_Ptr(ID)->IsResigner = true;
         Houses.Raw_Ptr(ID)->Flag_To_Die();
         break;
 

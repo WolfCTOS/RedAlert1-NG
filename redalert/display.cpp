@@ -86,6 +86,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawner.h"
 #include "vortex.h"
 #include "xpipe.h"
 #include "common/fading.h"
@@ -750,7 +751,7 @@ bool DisplayClass::Passes_Proximity_Check(ObjectTypeClass const* object,
                 }
 
                 // we've found a building...
-                if (base != NULL && base->House->Class->House == house && base->Class->IsBase) {
+                if (base != NULL && Spawner.Can_Build_Off(house, base->House) && base->Class->IsBase) {
                     retval = true;
                     break;
                 }
@@ -780,7 +781,8 @@ bool DisplayClass::Passes_Proximity_Check(ObjectTypeClass const* object,
 
                     // we've found a building...
                     if (newbase != NULL && newbase->What_Am_I() == RTTI_BUILDING
-                        && newbase->House->Class->House == house && ((BuildingClass const*)newbase)->Class->IsBase) {
+                        && Spawner.Can_Build_Off(house, newbase->House)
+                        && ((BuildingClass const*)newbase)->Class->IsBase) {
                         retval = true;
                         break;
                     }
@@ -809,7 +811,7 @@ bool DisplayClass::Passes_Proximity_Check(ObjectTypeClass const* object,
         if (building->Adjacent > 1) {
             for (int index = 0; index < Buildings.Count(); index++) {
                 BuildingClass* obj = Buildings.Ptr(index);
-                if (obj != NULL && !obj->IsInLimbo && obj->House->Class->House == house && obj->Class->IsBase) {
+                if (obj != NULL && !obj->IsInLimbo && Spawner.Can_Build_Off(house, obj->House) && obj->Class->IsBase) {
                     int centdist = ::Distance(obj->Center_Coord(), Cell_Coord(cell));
                     centdist /= CELL_LEPTON_W;
                     centdist -= (obj->Class->Width() + obj->Class->Height()) / 2;
@@ -1566,7 +1568,7 @@ bool DisplayClass::Map_Cell(CELL cell, HouseClass* house, bool check_radar_spied
         if (house && house != PlayerPtr) {
             if (house->RadarSpied & (1 << (PlayerPtr->Class->House)))
                 house = PlayerPtr;
-            if (Session.Type == GAME_NORMAL && house->Is_Ally(PlayerPtr))
+            if ((Session.Type == GAME_NORMAL || Spawner.IsAllyReveal) && house->Is_Ally(PlayerPtr))
                 house = PlayerPtr;
         }
     } else {

@@ -66,6 +66,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawner.h"
 #include "msgbox.h"
 #include "keyframe.h"
 #include "language.h"
@@ -227,6 +228,10 @@ void Main_Game(int argc, char* argv[])
 
         Set_Video_Cursor_Clip(true);
 
+        if (Spawner.Is_Tracking_Statistics()) {
+            Register_Game_Start_Time();
+        }
+
 #ifdef SCENARIO_EDITOR
         /*
         **	Scenario-editor version of main-loop processing
@@ -377,6 +382,8 @@ void Main_Game(int argc, char* argv[])
 #endif
 
         Set_Video_Cursor_Clip(false);
+
+        Spawner.Write_Statistics();
 
         /*
         **	Scenario is done; fade palette to black
@@ -1431,6 +1438,12 @@ void IPX_Call_Back(void)
                             }
                         }
 
+#ifdef NETWORKING
+                        if (Spawner_Is_Muted(Session.GAddress)) {
+                            msg_ok = false;
+                        }
+#endif
+
                         if (msg_ok) {
                             if (!Session.Messages.Concat_Message(Session.GPacket.Name,
                                                                  Session.GPacket.Message.Color,
@@ -1860,6 +1873,13 @@ bool Main_Loop()
     Score.ElapsedTime += TIMER_SECOND / TICKS_PER_SECOND;
 
     Call_Back();
+
+    /*
+    ** Write the statistics before the score screen, in case the player closes the game there.
+    */
+    if (PlayerWins || PlayerLoses) {
+        Spawner.Write_Statistics();
+    }
 
     /*
     **	Check for player wins or loses according to global event flag.
@@ -4488,6 +4508,10 @@ int Owner_From_Name(char const* text)
  *=============================================================================================*/
 void Shake_The_Screen(int shakes, HousesType house)
 {
+    if (Spawner.IsNoScreenShake) {
+        return;
+    }
+
 #ifdef REMASTER_BUILD
     for (char h = HOUSE_FIRST; h < HOUSE_COUNT; ++h) {
         if ((house != HOUSE_NONE) && (h != house)) {

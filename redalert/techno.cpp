@@ -131,6 +131,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawner.h"
 #include "utracker.h"
 
 /***************************************************************************
@@ -4229,6 +4230,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
             Map.IsTargettingMode = SPC_NONE;
         }
 #endif
+        bool track_totals = Session.Type == GAME_INTERNET || Spawner.Is_Tracking_Statistics();
         switch (What_Am_I()) {
         case RTTI_BUILDING: {
             StructType bldg = *(BuildingClass*)this;
@@ -4238,7 +4240,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
                 }
 
                 if (source != NULL) {
-                    if (Session.Type == GAME_INTERNET) {
+                    if (track_totals) {
                         source->House->DestroyedBuildings.Increment_Unit_Total(((BuildingClass*)this)->Class->Type);
                     }
                     source->House->BuildingsKilled[Owner()]++;
@@ -4255,26 +4257,26 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         } break;
 
         case RTTI_AIRCRAFT:
-            if (source != NULL && Session.Type == GAME_INTERNET) {
+            if (source != NULL && track_totals) {
                 source->House->DestroyedAircraft.Increment_Unit_Total(((AircraftClass*)this)->Class->Type);
                 total_recorded++;
             }
             // Fall through.....
         case RTTI_INFANTRY:
-            if (source != NULL && !total_recorded && Session.Type == GAME_INTERNET) {
+            if (source != NULL && !total_recorded && track_totals) {
                 source->House->DestroyedInfantry.Increment_Unit_Total(((InfantryClass*)this)->Class->Type);
                 total_recorded++;
             }
             // Fall through.....
         case RTTI_UNIT:
-            if (source != NULL && !total_recorded && Session.Type == GAME_INTERNET) {
+            if (source != NULL && !total_recorded && track_totals) {
                 source->House->DestroyedUnits.Increment_Unit_Total(((UnitClass*)this)->Class->Type);
                 total_recorded++;
             }
             // Fall through.....
         case RTTI_VESSEL:
-            if (source != NULL && !total_recorded && Session.Type == GAME_INTERNET) {
-                source->House->DestroyedUnits.Increment_Unit_Total(((VesselClass*)this)->Class->Type);
+            if (source != NULL && !total_recorded && track_totals) {
+                source->House->DestroyedVessels.Increment_Unit_Total(((VesselClass*)this)->Class->Type);
             }
             House->UnitsLost++;
             if (source != NULL)
@@ -6835,7 +6837,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
             // Hack: allow the multiple-factory bonus, but only up to two factories if
             //			this is an AM<->AM game.
-            if (NewUnitsEnabled) {
+            if (NewUnitsEnabled && !Spawner.IsAftermathFastBuild) {
                 time /= min(divisor, 2);
             } else {
                 time /= divisor;

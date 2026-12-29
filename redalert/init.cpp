@@ -57,6 +57,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawner.h"
 #include "language.h"
 #include "msgbox.h"
 #include "loaddlg.h"
@@ -277,7 +278,8 @@ bool Init_Game(int, char*[])
     /*
     **	Find and process any rules for this game.
     */
-    CCFileClass rulesIniFile("RULES.INI");
+    Spawner.Init();
+    CCFileClass rulesIniFile(Spawner.Rules_Filename());
     if (RuleINI.Load(rulesIniFile, false)) {
         Rule.Process(RuleINI);
     }
@@ -285,7 +287,7 @@ bool Init_Game(int, char*[])
     //  Aftermath runtime change 9/29/98
     //	This is safe to do, as only rules for aftermath units are included in this ini.
     if (Is_Aftermath_Installed() == true) {
-        CCFileClass aftermathIniFile("AFTRMATH.INI");
+        CCFileClass aftermathIniFile(Spawner.Aftermath_Rules_Filename());
         if (AftermathINI.Load(aftermathIniFile, false)) {
             Rule.Process(AftermathINI);
         }
@@ -317,7 +319,9 @@ bool Init_Game(int, char*[])
     if (!Special.IsFromInstall) {
         VisiblePage.Clear();
         //		Mono_Printf("Playing Intro\n");
-        Play_Intro();
+        if (!Spawner.IsActive) {
+            Play_Intro();
+        }
         memset(CurrentPalette, 0x01, 768);
         WhitePalette.Set();
     } else {
@@ -546,9 +550,20 @@ bool Select_Game(bool fade)
     if (!Debug_Map) {
 
         /*
-        **	Menu selection processing loop
+        ** The spawner replaces the menu.
         */
-        Theme.Queue_Song(THEME_CRUS);
+        if (Spawner.IsActive) {
+            if (!Spawner.Start(gameloaded)) {
+                return (false);
+            }
+            process = false;
+        } else {
+
+            /*
+            **	Menu selection processing loop
+            */
+            Theme.Queue_Song(THEME_CRUS);
+        }
 
         /*
         ** If we're playing back a recording, load all pertinent values & skip
@@ -1153,7 +1168,7 @@ bool Select_Game(bool fade)
     /*
     ** If this isnt an internet game that set the unit build rate to its default value
     */
-    if (Session.Type != GAME_INTERNET) {
+    if (Session.Type != GAME_INTERNET && !Spawner.IsActive) {
         UnitBuildPenalty = 100;
     }
 
@@ -1466,6 +1481,14 @@ bool Parse_Command_Line(int argc, char* argv[])
         */
         if (strstr(string, "-MESSAGES")) {
             Session.NetProtect = false;
+            continue;
+        }
+
+        /*
+        ** Start the game that is described in SPAWN.INI.
+        */
+        if (stricmp(string, "-SPAWN") == 0) {
+            Spawner.IsRequested = true;
             continue;
         }
 
