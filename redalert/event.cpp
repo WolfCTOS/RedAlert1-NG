@@ -495,7 +495,7 @@ void EventClass::Execute(void)
             /*
             **	A computer player accepts the alliance.
             */
-            if (Rule.IsFixAIAlly && !house->IsHuman && Houses.Raw_Ptr(ID)->Is_Ally(house)) {
+            if (Can_Ally_Computer() && !house->IsHuman && Houses.Raw_Ptr(ID)->Is_Ally(house)) {
                 house->Make_Ally(Houses.Raw_Ptr(ID)->Class->House);
             }
         }

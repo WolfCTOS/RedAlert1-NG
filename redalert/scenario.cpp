@@ -753,6 +753,31 @@ bool In_Coop_Mode(void)
 }
 
 /***********************************************************************************************
+ * Can_Ally_Computer -- Can players ally with computer players in this game?                   *
+ *                                                                                             *
+ *    This is always allowed in a skirmish, and in a network game if the FixAIAlly rule is on. *
+ *    The map sets the alliances of a cooperative mission, so it is not allowed there.         *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  bool; Are alliances with computer players allowed?                                 *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+bool Can_Ally_Computer(void)
+{
+    if (In_Coop_Mode()) {
+        return (false);
+    }
+#ifndef REMASTER_BUILD
+    if (Session.Type == GAME_SKIRMISH) {
+        return (true);
+    }
+#endif
+    return (Rule.IsFixAIAlly);
+}
+
+/***********************************************************************************************
  * Uses_Solo_Logic -- Do the computer houses and triggers follow the single player rules?      *
  *                                                                                             *
  *    This is the case for single player missions and for cooperative missions.                *
@@ -3094,7 +3119,7 @@ static void Ally_Start_Waypoints(CCINIClass& ini)
 
     for (int index = 0; index < count; index++) {
         for (int other = 0; other < count; other++) {
-            if (Session.Type != GAME_SKIRMISH && !Rule.IsFixAIAlly && !houses[other]->IsHuman) {
+            if (!Can_Ally_Computer() && !houses[other]->IsHuman) {
                 continue;
             }
             if (index != other && house_team[index] != '\0' && house_team[index] == house_team[other]) {

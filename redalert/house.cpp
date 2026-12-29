@@ -7794,7 +7794,7 @@ bool HouseClass::Is_Allowed_To_Ally(HousesType house) const
 
 #ifdef FIXIT_VERSION_3
     // Fix to prevent ally with computer.
-    if (!Rule.IsFixAIAlly && !HouseClass::As_Pointer(house)->IsHuman) {
+    if (!Can_Ally_Computer() && !HouseClass::As_Pointer(house)->IsHuman) {
         return (false);
     }
 #else //	FIXIT_VERSION_3

@@ -60,7 +60,8 @@ human player forms a new alliance.
 
 ## Alliances with computer players
 
-Add this to a multiplayer map, or to `rules.ini` for all maps:
+In a skirmish, players can always ally computer players. To allow it in network games too,
+add this to the map, or to `rules.ini` for all maps:
 
 ```ini
 [AI]
@@ -71,7 +72,9 @@ FixAIAlly=yes
 - Players can ally a computer player during the game with the alliance key. The computer
   player always accepts, and breaking the alliance ends it for both.
 
-The default is `no`. The setting is `Rule.IsFixAIAlly`. A map's value ends with that game.
+The default is `no`. The setting is `Rule.IsFixAIAlly`, and `Can_Ally_Computer()` in
+`redalert/scenario.cpp` is the test for both cases. A map's value ends with that game.
+Neither case applies in co-op, where the map sets the alliances.
 In a network game, all players need the same value, so set it in the map. Add `Paranoid=no`
 to keep these alliances when a computer player is defeated or two human players ally.
 
@@ -166,8 +169,10 @@ Globals used by the hooks:
   they can, in network games.
 - The patch reads `FixAIAlly` from `rules.ini`, then from the launcher's `spawn.ini`,
   which wins. Here it is a normal rule, so the map can set it.
-- The patch always lets players ally computer players in a skirmish. Here that also needs
-  `FixAIAlly=yes`, except for start alliances.
+- The patch also lets players ally computer players in co-op, including the enemy of the
+  mission. Here co-op does not allow it.
+- The patch turns `Computer_Paranoid` off in every skirmish. Here a skirmish still follows
+  the `Paranoid` rule when a computer player is defeated.
 - A human player who allies a computer player does not make computer players paranoid. In
   the patch that depends on `FixAIParanoid`, and without it the alliance breaks at once.
 - If `[AutoAllyWaypoints]` puts every player on the same team, no alliances are made.
