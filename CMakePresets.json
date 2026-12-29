@@ -22,6 +22,16 @@
             }
         },
         {
+            "name": "sdl3",
+            "inherits": "release",
+            "displayName": "Vanilla SDL3 build",
+            "cacheVariables": {
+                "SDL2": "OFF",
+                "SDL3": "ON",
+                "OPENAL": "OFF"
+            }
+        },
+        {
             "name": "remaster",
             "inherits": "release",
             "displayName": "Vanilla Remaster build",
@@ -88,6 +98,13 @@
         }
     ],
     "buildPresets": [
+        {
+            "name": "sdl3",
+            "configurePreset": "sdl3",
+            "displayName": "Vanilla Game Build",
+            "description": "Vanilla Game Build",
+            "configuration": "Release"
+        },
         {
             "name": "remaster",
             "configurePreset": "remaster",

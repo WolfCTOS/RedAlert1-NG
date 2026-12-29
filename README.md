@@ -91,6 +91,17 @@ This will build Vanilla Conquer executables in the build directory.
 
 To create a portable bundle for macOS we run [macdylibbundler](https://github.com/auriamg/macdylibbundler) in our CI builds as an extra step to add the SDL2 and OpenAL libraries to the bundle. If you wish to create a portable bundle yourself, you will need to do this step manually as CMake will not currently do it for you.
 
+### SDL3
+
+SDL3 can be used in place of SDL2 for video and input. With OpenAL turned off it also plays the audio, so OpenAL isn't needed:
+
+```sh
+cmake -DSDL3=ON -DOPENAL=OFF -DCMAKE_PREFIX_PATH=/path/to/SDL3 -B build .
+cmake --build build
+```
+
+There is also a `sdl3` CMake preset. On Windows copy `SDL3.dll` instead of `SDL2.dll` and `OpenAL32.dll` to your game directory.
+
 ### Icons
 
 CMake will attempt to generate icons in an appropriate format for Windows and macOS if ImageMagick is found in the system PATH. Otherwise you will end up with generic "program" icons.

@@ -40,7 +40,11 @@
 
 #ifdef SDL_BUILD
 #define SDL_MAIN_HANDLED
+#ifdef SDL3_BUILD
+#include <SDL3/SDL.h>
+#else
 #include <SDL.h>
+#endif
 #endif
 
 typedef enum
@@ -161,9 +165,11 @@ typedef enum
 #define VK_NONE_DD         SDLK_RIGHTBRACKET
 #define VK_NONE_DE         SDLK_UNKNOWN //APOSTROPHE
 
-#elif defined(SDL2_BUILD)
+#elif defined(SDL2_BUILD) || defined(SDL3_BUILD)
 
+#ifdef SDL2_BUILD
 #include <SDL_scancode.h>
+#endif
 
 #define VK_NONE SDL_SCANCODE_UNKNOWN
 
@@ -792,7 +798,7 @@ typedef enum KeyNumType : unsigned short
     KN_PRNTSCRN = VK_PRINT,
     KN_Q = VK_Q,
     KN_R = VK_R,
-#ifdef SDL2_BUILD
+#if defined(SDL2_BUILD) || defined(SDL3_BUILD)
     KN_RALT = SDL_SCANCODE_RALT,
 #elif defined(SDL1_BUILD)
     KN_RALT = SDLK_RALT,
@@ -800,7 +806,7 @@ typedef enum KeyNumType : unsigned short
     KN_RALT = VK_MENU,
 #endif
     KN_RBRACKET = VK_NONE_DD,
-#ifdef SDL2_BUILD
+#if defined(SDL2_BUILD) || defined(SDL3_BUILD)
     KN_RCTRL = SDL_SCANCODE_RCTRL,
 #elif defined(SDL1_BUILD)
     KN_RCTRL = SDLK_RCTRL,
@@ -810,7 +816,7 @@ typedef enum KeyNumType : unsigned short
     KN_RETURN = VK_RETURN,
     KN_RIGHT = VK_RIGHT,
     KN_RMOUSE = VK_RBUTTON,
-#ifdef SDL2_BUILD
+#if defined(SDL2_BUILD) || defined(SDL3_BUILD)
     KN_RSHIFT = SDL_SCANCODE_RSHIFT,
 #elif defined(SDL1_BUILD)
     KN_RSHIFT = SDLK_RSHIFT,

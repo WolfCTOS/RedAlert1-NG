@@ -48,7 +48,11 @@ void Print_Error_Exit(char* string);
 
 #ifdef SDL_BUILD
 #define SDL_MAIN_HANDLED
+#ifdef SDL3_BUILD
+#include <SDL3/SDL.h>
+#else
 #include <SDL.h>
+#endif
 #endif
 
 #ifdef _WIN32
@@ -696,8 +700,12 @@ void Emergency_Exit(int code)
     ** Post a message to our message handler to tell it to clean up.
     */
 #ifdef SDL_BUILD
-    SDL_Event sdlevent;
+    SDL_Event sdlevent = {};
+#ifdef SDL3_BUILD
+    sdlevent.type = SDL_EVENT_QUIT;
+#else
     sdlevent.type = SDL_QUIT;
+#endif
     SDL_PushEvent(&sdlevent);
 #elif defined _WIN32
     PostMessage(MainWindow, WM_DESTROY, 0, 0);

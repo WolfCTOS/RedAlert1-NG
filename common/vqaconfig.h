@@ -14,7 +14,7 @@
 
 #include <stdint.h>
 
-#if defined _WIN32 && !defined OPENAL_BUILD
+#ifdef DSOUND_BUILD
 #include <windows.h>
 #include <dsound.h>
 #endif
@@ -68,7 +68,7 @@ typedef struct _VQAConfig
     int OptionFlags; // VQAOptionEnum
     int NumFrameBufs;
     int NumCBBufs;
-#if defined _WIN32 && !defined OPENAL_BUILD
+#ifdef DSOUND_BUILD
     LPDIRECTSOUND SoundObject;
     LPDIRECTSOUNDBUFFER PrimaryBufferPtr;
 #endif

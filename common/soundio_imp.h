@@ -3,6 +3,10 @@
 
 struct SampleTrackerTypeImp;
 
+// SDL3 plays mono sounds at full volume on both speakers, OpenAL Soft at about 60%. Use the same level, it also leaves room
+// for mixing many sounds without clipping.
+#define SDL3_MIX_GAIN 0.6f
+
 void SoundImp_Buffer_Sample_Data(SampleTrackerTypeImp* st, const void* data, size_t datalen);
 int SoundImp_Get_Sample_Free_Buffer_Count(SampleTrackerTypeImp* st);
 bool SoundImp_Init(int bits_per_sample, bool stereo, int rate, bool reverse_channels);

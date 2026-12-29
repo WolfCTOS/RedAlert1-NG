@@ -17,7 +17,7 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#ifndef OPENAL_BUILD
+#ifdef DSOUND_BUILD
 #include <dsound.h>
 #endif
 #endif
@@ -79,7 +79,7 @@ typedef struct
     MMRESULT SoundTimerHandle;
 #endif
     int field_7C;
-#if defined _WIN32 && !defined OPENAL_BUILD
+#ifdef DSOUND_BUILD
     LPDIRECTSOUNDBUFFER PrimaryBufferPtr;
     WAVEFORMATEX BuffFormat;
     DSBUFFERDESC BufferDesc;
