@@ -81,6 +81,9 @@ extern bool UseGlyphXStartLocations;    // ST - 3/31/2020 9:54AM
 
 static void Remove_AI_Players(void);
 static void Create_Units(bool official);
+#ifndef REMASTER_BUILD
+static void Ally_Start_Waypoints(CCINIClass& ini);
+#endif
 static CELL Clip_Scatter(CELL cell, int maxdist);
 static CELL Clip_Move(CELL cell, FacingType facing, int dist);
 
@@ -2642,6 +2645,9 @@ bool Read_Scenario_INI(char* fname, bool)
             ScenarioInit = 0;
             Create_Units(ini.Get_Bool("Basic", "Official", false));
             ScenarioInit = save_init; // turn ScenarioInit back on
+#ifndef REMASTER_BUILD
+            Ally_Start_Waypoints(ini);
+#endif
         }
 
         /*
@@ -3009,6 +3015,81 @@ static void Remove_AI_Players(void)
 
 #ifdef REMASTER_BUILD
 #define USE_GLYPHX_START_LOCATIONS 1
+#endif
+
+#ifndef REMASTER_BUILD
+/***********************************************************************************************
+ * Ally_Start_Waypoints -- Allies players according to the waypoints they start on.            *
+ *                                                                                             *
+ *    The map's [AutoAllyWaypoints] section gives start waypoints 0-7 a team letter. Players    *
+ *    that start on waypoints with the same letter begin the game allied. Create_Units must    *
+ *    have run, since it sets the center of each house to its start waypoint.                  *
+ *                                                                                             *
+ *    This must be called with ScenarioInit on. Make_Ally then allows alliances with computer  *
+ *    players and does not make them paranoid.                                                 *
+ *                                                                                             *
+ * INPUT:   ini   -- The scenario INI.                                                         *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   Does nothing if it would leave no opposing players.                             *
+ *=============================================================================================*/
+static void Ally_Start_Waypoints(CCINIClass& ini)
+{
+    const int WAYPOINT_COUNT = 8;
+    char teams[WAYPOINT_COUNT];
+    for (int index = 0; index < WAYPOINT_COUNT; index++) {
+        char entry[4];
+        char team[4];
+        sprintf(entry, "%d", index);
+        ini.Get_String("AutoAllyWaypoints", entry, "", team, sizeof(team));
+        teams[index] = team[0];
+    }
+
+    /*
+    **	Find the team of each house from the waypoint it starts on.
+    */
+    HouseClass* houses[HOUSE_COUNT];
+    char house_team[HOUSE_COUNT];
+    int count = 0;
+    for (HousesType house = HOUSE_MULTI1; house < HOUSE_COUNT; house++) {
+        HouseClass* hptr = HouseClass::As_Pointer(house);
+        if (hptr == NULL || !hptr->IsActive) {
+            continue;
+        }
+
+        houses[count] = hptr;
+        house_team[count] = '\0';
+        for (int index = 0; index < WAYPOINT_COUNT; index++) {
+            if (Scen.Waypoint[index] != -1 && Scen.Waypoint[index] == Coord_Cell(hptr->Center)) {
+                house_team[count] = teams[index];
+                break;
+            }
+        }
+        count++;
+    }
+
+    /*
+    **	Leave the players as enemies if they are all on the same team.
+    */
+    bool opposed = false;
+    for (int index = 0; index < count; index++) {
+        if (house_team[index] == '\0' || house_team[index] != house_team[0]) {
+            opposed = true;
+        }
+    }
+    if (!opposed) {
+        return;
+    }
+
+    for (int index = 0; index < count; index++) {
+        for (int other = 0; other < count; other++) {
+            if (index != other && house_team[index] != '\0' && house_team[index] == house_team[other]) {
+                houses[index]->Make_Ally(houses[other]->Class->House);
+            }
+        }
+    }
+}
 #endif
 
 /***********************************************************************************************

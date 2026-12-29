@@ -25,6 +25,33 @@ It has no effect in a single player game or in the Remastered DLL. In a co-op ma
   house is not defeated by losing all of its objects.
 - Reinforcements for players who are not in the game are skipped.
 
+## Allying players by start waypoint
+
+`[AutoAllyWaypoints]` is for normal multiplayer maps. It has no effect in co-op, where
+players do not start on waypoints, or in the Remastered DLL. Give each start waypoint, 0
+to 7, a team letter:
+
+```ini
+[AutoAllyWaypoints]
+0=A
+1=B
+2=A
+3=B
+```
+
+Players that start on waypoints with the same letter begin the game allied. Only the first
+character counts, and case matters. A waypoint without an entry has no team.
+`Ally_Start_Waypoints` in `redalert/scenario.cpp` does this. It is a port of
+`src/auto_ally.c`, which the patch calls from the `0053DDEB` hook.
+
+Two existing rules can affect the teams:
+
+- If the map has fewer than eight start waypoints and is not marked `Official=yes`, the
+  game adds random start positions. A player that starts on one of those has no team.
+- With `Paranoid=yes` in the `[AI]` section of the rules, which is the default, computer
+  players drop their alliances with human players when a computer player is defeated or a
+  human player forms a new alliance.
+
 ## How it works
 
 `In_Coop_Mode()` and `Uses_Solo_Logic()` in `redalert/scenario.cpp` are the only
@@ -99,7 +126,11 @@ Globals used by the hooks:
 - `Computer_Paranoid` does nothing in co-op, so a player who disconnects is taken over
   by the computer without turning on the others. `ai_fixes.asm` disables it by default
   for all games.
-- The `[AutoAllyWaypoints]` setting is a separate feature and is not ported.
-
-As in the patch, infantry and vessels of computer houses ignore the mission set in the
-map and start in their idle mode. Only units use it.
+- Infantry and vessels of computer houses start on the mission set in the map, as units
+  do. The patch only changes `UnitClass::Read_INI`, so there they start in their idle
+  mode. The changes are in `InfantryClass::Read_INI` and `VesselClass::Read_INI`.
+- `[AutoAllyWaypoints]` alliances always go both ways, and a human player can be allied
+  with a computer player. The patch makes them under the rules for alliances during a
+  game, which can leave them one-sided. It also shows a message for each alliance, which
+  is not done here.
+- If `[AutoAllyWaypoints]` puts every player on the same team, no alliances are made.
