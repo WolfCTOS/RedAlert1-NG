@@ -320,7 +320,7 @@ bool Init_Game(int, char*[])
     if (!Special.IsFromInstall) {
         VisiblePage.Clear();
         //		Mono_Printf("Playing Intro\n");
-        if (!Spawner.IsActive) {
+        if (!Spawner.IsActive && !Settings.Startup.NoIntro) {
             Play_Intro();
         }
         memset(CurrentPalette, 0x01, 768);
@@ -1506,6 +1506,14 @@ bool Parse_Command_Line(int argc, char* argv[])
         */
         if (stricmp(string, "-NOAUDIO") == 0) {
             Settings.Startup.NoAudio = true;
+            continue;
+        }
+
+        /*
+        **	Go to the main menu without playing the startup movie
+        */
+        if (stricmp(string, "-NOINTRO") == 0) {
+            Settings.Startup.NoIntro = true;
             continue;
         }
 

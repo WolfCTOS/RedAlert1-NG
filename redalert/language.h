@@ -52,6 +52,7 @@
     "  -SPAWN    = Start the game described in SPAWN.INI.\r\n"                                                         \
     "  -MINIMIZED = Start minimized and keep running in the background.\r\n"                                           \
     "  -NOAUDIO  = Run without sound.\r\n"                                                                             \
+    "  -NOINTRO  = Skip the startup movie.\r\n"                                                                        \
     "\r\n"
 #endif
 
@@ -92,7 +93,8 @@
     "  -STEALTH  = Namen im Mehrspieler-Modus verstecken (\"Boss-Modus\")\r\n"                                         \
     "  -MESSAGES = Mitteilungen von ausserhalb des Spiels zulassen\r\n"                                                \
     "  -MINIMIZED = Minimiert starten und im Hintergrund weiterlaufen.\r\n"                                            \
-    "  -NOAUDIO  = Ohne Ton ausführen.\r\n"                                                                            \
+    "  -NOAUDIO  = Kein Ton.\r\n"                                                                                      \
+    "  -NOINTRO  = Startfilm nicht abspielen.\r\n"                                                                     \
     "\r\n"
 #endif
 
@@ -133,7 +135,8 @@
     "  -SOCKET   = ID Socket r‚seau (0  16383)\r\n"                                                                   \
     "  -STEALTH  = Cacher les noms en mode multijoueurs (\"Mode Boss\")\r\n"                                           \
     "  -MESSAGES = Autorise les messages ext‚rieurs … ce jeu.\r\n"                                                     \
-    "  -MINIMIZED = Démarrer réduit et continuer en arrière-plan.\r\n"                                                 \
+    "  -MINIMIZED = D‚marrer r‚duit et continuer en arriŠre-plan.\r\n"                                                 \
     "  -NOAUDIO  = Jouer sans le son.\r\n"                                                                             \
+    "  -NOINTRO  = Passer le film de d‚marrage.\r\n"                                                                   \
     "\r\n"
 #endif

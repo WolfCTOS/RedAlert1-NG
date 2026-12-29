@@ -41,6 +41,7 @@ SettingsClass::SettingsClass()
     */
     Startup.Minimized = false;
     Startup.NoAudio = false;
+    Startup.NoIntro = false;
 }
 
 void SettingsClass::Load(INIClass& ini)

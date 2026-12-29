@@ -53,6 +53,7 @@ public:
     {
         bool Minimized;
         bool NoAudio;
+        bool NoIntro;
     } Startup;
 };
 

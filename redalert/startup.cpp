@@ -468,9 +468,10 @@ int main(int argc, char* argv[])
 
         /*
         **	Check for forced intro movie run disabling. If the conquer
-        **	configuration file says "no", then don't run the intro.
+        **	configuration file says "no", then don't run the intro. The first run also
+        **	starts the first mission, so -NOINTRO has to prevent that as well.
         */
-        if (!Special.IsFromInstall) {
+        if (!Special.IsFromInstall && !Settings.Startup.NoIntro) {
             Special.IsFromInstall = ini.Get_Bool("Intro", "PlayIntro", true);
         }
         SlowPalette = ini.Get_Bool("Options", "SlowPalette", false);
