@@ -474,6 +474,7 @@ bool Queue_Mission(TargetClass whom,
                    TARGET destination,
                    SpeedType speed,
                    MPHType maxspeed);
+void Exit_Session(void);
 bool Queue_Options(void);
 bool Queue_Exit(void);
 void Queue_AI(void);

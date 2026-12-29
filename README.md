@@ -134,6 +134,17 @@ GameHeight=720
 
 The sidebar gets more rows on a higher screen if the art for it is present, for example in the `EXPAND3.MIX` of the CnCNet version. Like that version, VanillaRA loads `EXPAND3.MIX` to `EXPAND9.MIX`, `MOVIES-1.MIX` to `MOVIES-10.MIX`, `MOVIES-TLF.MIX`, `CAMPAIGN.MIX`, `AFTERMATH.MIX` and `COUNTERSTRIKE.MIX` when they exist.
 
+#### Replays in VanillaRA
+
+Every campaign, skirmish and multiplayer game is recorded to a `game-<date>-<time>.replay` file in the directory of the save games. To play one back, choose _Load Game/Replay_ in the main menu. Each mission or restart gets its own file, and a recording ends when a saved game is loaded.
+
+Replays only work with the version of the game that recorded them. To turn off recording, set `AutoSaveReplays` in `redalert.ini`:
+
+```ini
+[Options]
+AutoSaveReplays=no
+```
+
 ### Remastered
 
 The build process will produce _Vanilla_TD_ and _Vanilla_RA_ directories in your build directory if you enable them with `-DBUILD_REMASTERTD=ON` and `-DBUILD_REMASTERRA=ON`.

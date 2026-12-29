@@ -75,6 +75,7 @@
  *   Check_Mirror -- Checks mirror memory                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 #include "function.h"
+#include "replay.h"
 #include "msgbox.h"
 #include "common/paths.h"
 #include "common/framelimit.h"
@@ -290,6 +291,29 @@ bool Queue_Mission(TargetClass whom,
 }
 
 /***************************************************************************
+ * Exit_Session -- Gives a parting message and ends the game.              *
+ *                                                                         *
+ * INPUT:                                                                  *
+ *		none.																						*
+ *                                                                         *
+ * OUTPUT:                                                                 *
+ *		none.																						*
+ *                                                                         *
+ * WARNINGS:                                                               *
+ *		none.																						*
+ *=========================================================================*/
+void Exit_Session(void)
+{
+    Theme.Queue_Song(THEME_NONE);
+    Stop_Speaking();
+    Speak(VOX_CONTROL_EXIT);
+    while (Is_Speaking()) {
+        Call_Back();
+    }
+    GameActive = false;
+}
+
+/***************************************************************************
  * Queue_Options -- Queue the options event.                               *
  *                                                                         *
  * INPUT:                                                                  *
@@ -306,6 +330,14 @@ bool Queue_Mission(TargetClass whom,
  *=========================================================================*/
 bool Queue_Options(void)
 {
+    //------------------------------------------------------------------------
+    //	The user's events are dropped when playing back, so open the menu here.
+    //------------------------------------------------------------------------
+    if (Session.Play) {
+        SpecialDialog = SDLG_OPTIONS;
+        return (true);
+    }
+
     if (!OutList.Add(EventClass(EventClass::OPTIONS))) {
         return (false);
     } else {
@@ -331,6 +363,11 @@ bool Queue_Options(void)
  *=========================================================================*/
 bool Queue_Exit(void)
 {
+    if (Session.Play) {
+        Exit_Session();
+        return (true);
+    }
+
     if (!OutList.Add(EventClass(EventClass::EXIT))) {
         return (false);
     } else {
@@ -3405,26 +3442,31 @@ static void Clean_DoList(ConnManClass* net)
  *=========================================================================*/
 static void Queue_Record(void)
 {
-    int i, j;
+    int i;
+    ReplayFrameType frame;
+
+    Compute_Game_CRC();
+    frame.Frame = Frame;
+    frame.CRC = GameCRC;
+    frame.TacticalCoord = Map.DesiredTacticalCoord;
 
     //------------------------------------------------------------------------
     //	Compute # of events to save this frame
     //------------------------------------------------------------------------
-    j = 0;
+    frame.EventCount = 0;
     for (i = 0; i < DoList.Count; i++) {
-        if (Frame == DoList[i].Frame && !DoList[i].IsExecuted) {
-            j++;
+        if ((unsigned)Frame >= DoList[i].Frame && !DoList[i].IsExecuted) {
+            frame.EventCount++;
         }
     }
 
     //------------------------------------------------------------------------
-    //	Save the # of events, then all events.
+    //	Save the frame, then all events.
     //------------------------------------------------------------------------
-    Session.RecordFile.Write(&j, sizeof(j));
+    Session.RecordFile.Write(&frame, sizeof(frame));
     for (i = 0; i < DoList.Count; i++) {
-        if (Frame == DoList[i].Frame && !DoList[i].IsExecuted) {
+        if ((unsigned)Frame >= DoList[i].Frame && !DoList[i].IsExecuted) {
             Session.RecordFile.Write(&DoList[i], sizeof(EventClass));
-            j--;
         }
     }
 
@@ -3437,7 +3479,7 @@ static void Queue_Record(void)
  * it then executes the DoList just like the network version does.  The		*
  * result is that the game "plays back" like a recording.						*
  *																									*
- * This routine detects mouse motion and stops playback, so it can work		*
+ * In "attract" mode it detects mouse motion and stops playback, so it works		*
  * like an "attract" mode, showing a demo of the game itself.					*
  *                                                                         *
  * INPUT:                                                                  *
@@ -3454,103 +3496,75 @@ static void Queue_Record(void)
  *=========================================================================*/
 static void Queue_Playback(void)
 {
-    int numevents;
     EventClass event;
     int i;
-    int ok;
     static int mx, my;
     int max_houses;
     HousesType base_house;
-    int key;
-    int testframe;
 
     //------------------------------------------------------------------------
-    //	If the user hits ESC, stop the playback
+    // If we're in "Attract" mode, stop the playback if the user presses a key
+    // or moves the mouse.
     //------------------------------------------------------------------------
-    if (Keyboard->Check()) {
-        key = Keyboard->Get();
-        if (key == KN_ESC || Session.Attract) {
+    if (Session.Attract) {
+        if (Keyboard->Check() || (Frame > 0 && (mx != Get_Mouse_X() || my != Get_Mouse_Y()))) {
+            Keyboard->Clear();
             GameActive = false;
             return;
         }
+        mx = Get_Mouse_X();
+        my = Get_Mouse_Y();
     }
 
     //------------------------------------------------------------------------
-    // If we're in "Attract" mode, and the user moves the mouse, stop the
-    // playback.
+    //	Drop any orders the user gave; what was recorded can't be changed.
     //------------------------------------------------------------------------
-    if (Session.Attract && Frame > 0 && (mx != Get_Mouse_X() || my != Get_Mouse_Y())) {
-        GameActive = false;
-        return;
-    }
-    mx = Get_Mouse_X();
-    my = Get_Mouse_Y();
+    OutList.Init();
 
     //------------------------------------------------------------------------
     //	Compute the Game's CRC
     //------------------------------------------------------------------------
     Compute_Game_CRC();
     CRC[Frame & 0x001f] = GameCRC;
-#if 0 // This whole block is potentially the cause of playback desyncs, so wall it off for now.
-    //------------------------------------------------------------------------
-    // If we've reached the CRC print frame, do so & exit
-    //------------------------------------------------------------------------
-    if (Frame >= Session.TrapPrintCRC) {
-        Print_CRCs(NULL);
-        Prog_End("Queue_Playback reached CRC print frame", true);
-        Emergency_Exit(0);
-    }
 
     //------------------------------------------------------------------------
-    //	Don't read anything the first time through (since the Queue_AI_Network
-    //	routine didn't write anything the first time through); do this after the
-    //	CRC is computed, since we'll still need a CRC for Frame 0.
+    //	The network version doesn't process events, and so doesn't record, in
+    // every frame.
     //------------------------------------------------------------------------
-    if (Frame == 0 && Session.Type != GAME_NORMAL) {
-        return;
-    }
-
-    //------------------------------------------------------------------------
-    // Only process every 'FrameSendRate' frames
-    //------------------------------------------------------------------------
-    testframe = ((Frame + (Session.FrameSendRate - 1)) / Session.FrameSendRate) * Session.FrameSendRate;
-    if ((Session.Type != GAME_NORMAL && Session.Type != GAME_SKIRMISH)
-        && Session.CommProtocol == COMM_PROTOCOL_MULTI_E_COMP) {
-        if (Frame != testframe) {
-            return;
-        }
-    }
-#endif
-    //------------------------------------------------------------------------
-    //	Read the DoList from disk
-    //------------------------------------------------------------------------
-    ok = 1;
-    if (Session.RecordFile.Read(&numevents, sizeof(numevents)) == sizeof(numevents)) {
-        for (i = 0; i < numevents; i++) {
-            if (Session.RecordFile.Read(&event, sizeof(EventClass)) == sizeof(EventClass)) {
-                event.IsExecuted = 0;
-                DoList.Add(event);
-#ifdef MIRROR_QUEUE
-                MirrorList.Add(event);
-#endif
-            } else {
-                ok = 0;
-                break;
-            }
-        }
-    } else {
-        ok = 0;
-    }
-
-    if (!ok) {
+    ReplayFrameType const* frame = Next_Playback_Frame();
+    if (frame == NULL) {
         GameActive = false;
         return;
     }
+    if (frame->Frame > Frame) {
+        return;
+    }
+    Check_Playback_Sync(GameCRC);
+
+    if (Session.Attract && frame->TacticalCoord != Map.DesiredTacticalCoord) {
+        Map.Set_Tactical_Position(frame->TacticalCoord);
+    }
+
+    //------------------------------------------------------------------------
+    //	Read the DoList from disk
+    //------------------------------------------------------------------------
+    for (i = 0; i < frame->EventCount; i++) {
+        if (Session.RecordFile.Read(&event, sizeof(EventClass)) != sizeof(EventClass)) {
+            GameActive = false;
+            return;
+        }
+        event.IsExecuted = 0;
+        DoList.Add(event);
+#ifdef MIRROR_QUEUE
+        MirrorList.Add(event);
+#endif
+    }
+    Finish_Playback_Frame();
 
     //------------------------------------------------------------------------
     // Execute the DoList; if an error occurs, bail out.
     //------------------------------------------------------------------------
-    if (Session.Type == GAME_NORMAL) {
+    if (Session.Type == GAME_NORMAL || Session.Type == GAME_SKIRMISH) {
         max_houses = 1;
         base_house = PlayerPtr->Class->House;
     } else {

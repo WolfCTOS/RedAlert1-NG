@@ -45,13 +45,11 @@
  *   Init_One_Time_Systems -- Initialize internal pointers to the bulk data.                   *
  *   Init_Random -- Initializes the random-number generator                                    *
  *   Init_Secondary_Mixfiles -- Register and cache secondary mixfiles.                         *
- *   Load_Recording_Values -- Loads recording values from recording file                       *
  *   Load_Title_Page -- Load the background art for the title page.                            *
  *   Obfuscate -- Sufficiently transform parameter to thwart casual hackers.                   *
  *   Parse_Command_Line -- Parses the command line parameters.                                 *
  *   Parse_INI_File -- Parses CONQUER.INI for special options                                  *
  *   Play_Intro -- plays the introduction & logo movies                                        *
- *   Save_Recording_Values -- Saves recording values to a recording file                       *
  *   Select_Game -- The game's main menu                                                       *
  *   Load_Prolog_Page -- Loads the special pre-prolog "please wait" page.                      *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
@@ -60,6 +58,7 @@
 #include "language.h"
 #include "msgbox.h"
 #include "loaddlg.h"
+#include "replay.h"
 
 #ifdef NETWORKING
 #include "wsproto.h"
@@ -107,8 +106,6 @@ void Init_Random(void);
 
 #define ATTRACT_MODE_TIMEOUT 3600 // timeout for attract mode
 
-bool Load_Recording_Values(CCFileClass& file);
-bool Save_Recording_Values(CCFileClass& file);
 
 #ifdef FIXIT_VERSION_3
 bool Expansion_Dialog(bool bCounterstrike);
@@ -554,13 +551,9 @@ bool Select_Game(bool fade)
         ** If we're playing back a recording, load all pertinent values & skip
         ** the menu loop.  Hide the now-useless mouse pointer.
         */
-        if (Session.Play && Session.RecordFile.Is_Available()) {
-            if (Session.RecordFile.Open(READ)) {
-                Load_Recording_Values(Session.RecordFile);
-                process = false;
-                Theme.Fade_Out();
-            } else
-                Session.Play = false;
+        if (Session.Play && Start_Playback()) {
+            process = false;
+            Theme.Fade_Out();
         }
 
         while (process) {
@@ -809,11 +802,32 @@ bool Select_Game(bool fade)
             **	Load a saved game.
             */
             case SEL_LOAD_MISSION:
-                if (LoadOptionsClass(LoadOptionsClass::LOAD).Process()) {
-                    Theme.Queue_Song(THEME_FIRST);
-                    process = false;
-                    gameloaded = true;
-                } else {
+                switch (Select_Load_Menu_Type()) {
+                case SELECT_LOAD_SAVEGAME:
+                    if (LoadOptionsClass(LoadOptionsClass::LOAD).Process()) {
+                        Theme.Queue_Song(THEME_FIRST);
+                        process = false;
+                        gameloaded = true;
+                    }
+                    break;
+
+                case SELECT_LOAD_REPLAY:
+                    if (Select_Replay()) {
+                        if (Start_Playback()) {
+                            Session.Attract = false;
+                            process = false;
+                            Theme.Fade_Out();
+                        } else {
+                            WWMessageBox().Process("The replay could not be loaded.");
+                        }
+                    }
+                    break;
+
+                default:
+                    break;
+                }
+
+                if (process) {
                     display = true;
                     selection = SEL_NONE;
                 }
@@ -1016,16 +1030,9 @@ bool Select_Game(bool fade)
                 break;
 
             case SEL_TIMEOUT:
-                if (Session.Attract && Session.RecordFile.Is_Available()) {
-                    Session.Play = true;
-                    if (Session.RecordFile.Open(READ)) {
-                        Load_Recording_Values(Session.RecordFile);
-                        process = false;
-                        Theme.Fade_Out();
-                    } else {
-                        Session.Play = false;
-                        selection = SEL_NONE;
-                    }
+                if (Session.Attract && Start_Playback()) {
+                    process = false;
+                    Theme.Fade_Out();
                 } else {
                     selection = SEL_NONE;
                 }
@@ -1056,12 +1063,8 @@ bool Select_Game(bool fade)
     /*
     ** Save initialization values if we're recording this game.
     */
-    if (Session.Record) {
-        if (Session.RecordFile.Open(WRITE)) {
-            Save_Recording_Values(Session.RecordFile);
-        } else {
-            Session.Record = false;
-        }
+    if (!gameloaded && !Session.LoadGame) {
+        Start_Recording(false);
     }
 
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
@@ -1123,6 +1126,10 @@ bool Select_Game(bool fade)
         // Mono_Printf("About to call Start Scenario with %s\n", Scen.ScenarioName);
         if (!Start_Scenario(Scen.ScenarioName)) {
             return (false);
+        }
+        if (Is_Playback_Continued() && Scen.IsInheritTimer) {
+            Scen.MissionTimer = Scen.CarryOverTimer;
+            Scen.MissionTimer.Start();
         }
         if (Special.IsFromInstall)
             Show_Mouse();
@@ -1796,12 +1803,11 @@ void Init_Random(void)
     }
 
     //
-    // If we're playing a recording, the Seed is loaded in
-    // Load_Recording_Values().  Just init the random # and return.
+    // If we're playing a recording, the Seed and the state of the
+    // random # class are loaded in Start_Playback().
     //
     if (Session.Play) {
         RandNumb = Seed;
-        Scen.RandomNumber = Seed;
         return;
     }
 #else
@@ -2742,73 +2748,6 @@ static void Init_Keys(void)
 #ifdef SCENARIO_EDITOR
     SlowKey = ini.Get_PKey(false);
 #endif
-}
-
-/***************************************************************************
- * Save_Recording_Values -- Saves multiplayer-specific values              *
- *                                                                         *
- * This routine saves multiplayer values that need to be restored for a		*
- * save game.  In addition to saving the random # seed for this scenario, 	*
- * it saves the contents of the actual random number generator; this 		*
- * ensures that the random # sequencer will pick up where it left off when	*
- * the game was saved.																		*
- * This routine also saves the header for a Recording file, so it must 		*
- * save some data not needed specifically by a save-game file (ie Seed).	*
- *                                                                         *
- * INPUT:                                                                  *
- *		file		file to save to															*
- *                                                                         *
- * OUTPUT:                                                                 *
- *		true = success, false = failure													*
- *                                                                         *
- * WARNINGS:                                                               *
- *		none.																						*
- *                                                                         *
- * HISTORY:                                                                *
- *   09/28/1995 BRR : Created.                                             *
- *=========================================================================*/
-bool Save_Recording_Values(CCFileClass& file)
-{
-    Session.Save(file);
-    file.Write(&BuildLevel, sizeof(BuildLevel));
-    file.Write(&Debug_Unshroud, sizeof(Debug_Unshroud));
-    file.Write(&Seed, sizeof(Seed));
-    file.Write(&Scen.Scenario, sizeof(Scen.Scenario));
-    file.Write(Scen.ScenarioName, sizeof(Scen.ScenarioName));
-    file.Write(&Whom, sizeof(Whom));
-    file.Write(&Special, sizeof(SpecialClass));
-    file.Write(&Options, sizeof(GameOptionsClass));
-
-    return (true);
-}
-
-/***************************************************************************
- * Load_Recording_Values -- Loads multiplayer-specific values              *
- *                                                                         *
- * INPUT:                                                                  *
- *		file			file to load from														*
- *                                                                         *
- * OUTPUT:                                                                 *
- *		true = success, false = failure													*
- *                                                                         *
- * WARNINGS:                                                               *
- *		none.																						*
- *                                                                         *
- * HISTORY:                                                                *
- *   09/28/1995 BRR : Created.                                             *
- *=========================================================================*/
-bool Load_Recording_Values(CCFileClass& file)
-{
-    Session.Load(file);
-    file.Read(&BuildLevel, sizeof(BuildLevel));
-    file.Read(&Debug_Unshroud, sizeof(Debug_Unshroud));
-    file.Read(&Seed, sizeof(Seed));
-    file.Read(&Scen.Scenario, sizeof(Scen.Scenario));
-    file.Read(Scen.ScenarioName, sizeof(Scen.ScenarioName));
-    file.Read(&Whom, sizeof(Whom));
-    file.Read(&Special, sizeof(SpecialClass));
-    file.Read(&Options, sizeof(GameOptionsClass));
-    return (true);
 }
 
 void __PRO(void)

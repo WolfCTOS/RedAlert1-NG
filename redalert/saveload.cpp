@@ -45,6 +45,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "replay.h"
 #include "factory.h"
 #include "xpipe.h"
 #include "blowpipe.h"
@@ -624,6 +625,7 @@ bool Load_Game(const char* file_name)
     **	- The map's Layers & Logic Layer are cleared to empty
     **	- The list of currently-selected objects is cleared
     */
+    Stop_Recording();
     Clear_Scenario();
 
     /*
