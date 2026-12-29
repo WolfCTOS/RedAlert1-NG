@@ -144,6 +144,18 @@ The sidebar gets more rows on a higher screen if the art for it is present, for 
 - The results of a multiplayer game are written to `stats.dmp`.
 - Cooperative missions, recordings, and saved multiplayer games are not supported.
 
+#### Running VanillaRA in the background
+
+Three command line switches let VanillaRA run without getting in the way, for example during automated testing:
+
+- `-MINIMIZED` starts the game in a minimized window without taking the focus, and keeps the game running while it is minimized or another window has the focus. It overrides fullscreen for that run without changing `redalert.ini`. It needs an SDL3 build.
+- `-NOAUDIO` runs the game without sound and without opening an audio device.
+- `-NOINTRO` skips the startup movie and goes straight to the main menu. On a first run, when `PlayIntro` in `redalert.ini` is not `no` yet, it also skips the automatic start of the first mission and leaves `PlayIntro` as it is. Mission movies still play.
+
+```sh
+vanillara -MINIMIZED -NOAUDIO -NOINTRO
+```
+
 ### Remastered
 
 The build process will produce _Vanilla_TD_ and _Vanilla_RA_ directories in your build directory if you enable them with `-DBUILD_REMASTERTD=ON` and `-DBUILD_REMASTERRA=ON`.

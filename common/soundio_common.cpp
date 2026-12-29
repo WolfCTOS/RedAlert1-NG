@@ -14,6 +14,7 @@
 #include "endianness.h"
 #include "file.h"
 #include "memflag.h"
+#include "settings.h"
 #include "soscomp.h"
 #include "sound.h"
 #include "soundio_imp.h"
@@ -744,6 +745,11 @@ void Free_Sample(const void* sample)
 bool Audio_Init(int bits_per_sample, bool stereo, int rate, bool reverse_channels)
 {
     Init_Locked_Data();
+
+    if (Settings.Startup.NoAudio) {
+        AudioDone = true;
+        return false;
+    }
 
     if (!SoundImp_Init(bits_per_sample, stereo, rate, reverse_channels)) {
         return false;

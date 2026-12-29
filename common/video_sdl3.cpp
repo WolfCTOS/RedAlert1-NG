@@ -298,7 +298,16 @@ bool Set_Video_Mode(int w, int h, int bits_per_pixel)
         Settings.Video.WindowHeight = win_h;
     }
 
-    window = SDL_CreateWindow("Vanilla Conquer", win_w, win_h, 0);
+    SDL_WindowFlags win_flags = 0;
+    if (Settings.Startup.Minimized) {
+        /*
+        ** Without the hint the window takes the focus from the active application before it is minimized.
+        */
+        SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
+        win_flags |= SDL_WINDOW_MINIMIZED;
+    }
+
+    window = SDL_CreateWindow("Vanilla Conquer", win_w, win_h, win_flags);
     if (window == nullptr) {
         DBG_ERROR("SDL_CreateWindow failed: %s", SDL_GetError());
         Reset_Video_Mode();
@@ -480,6 +489,16 @@ void Move_Video_Mouse(float xrel, float yrel)
 
 void Get_Video_Mouse(int& x, int& y)
 {
+    /*
+    ** The mouse is never over a minimized window. SDL would report the last known position, which starts out in the top
+    ** left corner and scrolls the map.
+    */
+    if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) {
+        x = hwcursor.GameW / 2;
+        y = hwcursor.GameH / 2;
+        return;
+    }
+
     if (Keyboard->Is_Gamepad_Active() || (Settings.Mouse.RawInput && (hwcursor.Clip || !Settings.Video.Windowed))) {
         x = hwcursor.X;
         y = hwcursor.Y;

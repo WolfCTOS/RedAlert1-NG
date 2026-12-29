@@ -45,6 +45,16 @@ public:
     {
         bool MouseWheelScrolling;
     } Options;
+
+    /*
+    ** Set by command line switches, these are never read from or written to the ini file.
+    */
+    struct
+    {
+        bool Minimized;
+        bool NoAudio;
+        bool NoIntro;
+    } Startup;
 };
 
 extern SettingsClass Settings;

@@ -6,8 +6,16 @@ if(ImageMagick_magick_EXECUTABLE)
 else()
     find_program(ImageMagick_convert_EXECUTABLE convert)
 
+    # Windows has its own convert.exe that converts FAT volumes to NTFS.
     if(ImageMagick_convert_EXECUTABLE)
-        set(ImageMagick_convert_FOUND TRUE)
+        execute_process(
+            COMMAND ${ImageMagick_convert_EXECUTABLE} -version
+            OUTPUT_VARIABLE ImageMagick_convert_VERSION
+            ERROR_QUIET
+        )
+        if(ImageMagick_convert_VERSION MATCHES "ImageMagick")
+            set(ImageMagick_convert_FOUND TRUE)
+        endif()
     endif()
 endif()
 
