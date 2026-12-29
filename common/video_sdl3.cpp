@@ -150,13 +150,10 @@ static SDL_ScaleMode SettingsScaleMode()
 static bool Enter_Fullscreen()
 {
     SDL_DisplayMode mode;
-    bool exclusive = Settings.Video.Width != 0 && Settings.Video.Height != 0
-                     && SDL_GetClosestFullscreenDisplayMode(SDL_GetDisplayForWindow(window),
-                                                            Settings.Video.Width,
-                                                            Settings.Video.Height,
-                                                            0.0f,
-                                                            false,
-                                                            &mode);
+    bool exclusive =
+        Settings.Video.Width != 0 && Settings.Video.Height != 0
+        && SDL_GetClosestFullscreenDisplayMode(
+            SDL_GetDisplayForWindow(window), Settings.Video.Width, Settings.Video.Height, 0.0f, false, &mode);
 
     SDL_SetWindowFullscreenMode(window, exclusive ? &mode : nullptr);
     bool result = SDL_SetWindowFullscreen(window, true);

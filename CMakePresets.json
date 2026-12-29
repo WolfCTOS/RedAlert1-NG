@@ -17,18 +17,19 @@
                 "CMAKE_FIND_FRAMEWORK": "LAST",
                 "DSOUND": "OFF",
                 "DDRAW": "OFF",
-                "SDL2": "ON",
-                "OPENAL": "ON"
-            }
-        },
-        {
-            "name": "sdl3",
-            "inherits": "release",
-            "displayName": "Vanilla SDL3 build",
-            "cacheVariables": {
                 "SDL2": "OFF",
                 "SDL3": "ON",
                 "OPENAL": "OFF"
+            }
+        },
+        {
+            "name": "sdl2",
+            "inherits": "release",
+            "displayName": "Vanilla SDL2 and OpenAL build",
+            "cacheVariables": {
+                "SDL2": "ON",
+                "SDL3": "OFF",
+                "OPENAL": "ON"
             }
         },
         {
@@ -99,8 +100,8 @@
     ],
     "buildPresets": [
         {
-            "name": "sdl3",
-            "configurePreset": "sdl3",
+            "name": "sdl2",
+            "configurePreset": "sdl2",
             "displayName": "Vanilla Game Build",
             "description": "Vanilla Game Build",
             "configuration": "Release"

@@ -19,6 +19,14 @@ All of these rooms are bridged together so people can choose their preferred ser
 
 We support wide variety of compilers and platforms to target. Vanilla Conquer is known to compile with recent enough gcc, MSVC, mingw-w64 or clang and known to run on Windows, Linux, macOS and BSDs.
 
+### Getting the source
+
+SDL3 is included as a git submodule, so clone with `--recurse-submodules` or run this in an existing clone:
+
+```sh
+git submodule update --init
+```
+
 ### Presets
 
 A [CMakePresets.json](CMakePresets.json) file is provided that contains presets for common build configurations and is used by our CI scripts to build the release builds. These presets require the [Ninja](https://ninja-build.org/) build tool to be available in the system PATH in order to be used.
@@ -36,17 +44,13 @@ The following components are needed to build Vanilla Conquer executables:
  - [MSVC v142 C++ x86/x64 build tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
  - Windows 10 SDK
  - CMake (installable from MSVC build tools)
- - [SDL1 or SDL2 development libraries, Visual C++](https://libsdl.org/download-2.0.php)
- - [OpenAL Core SDK](https://www.openal.org/downloads/)
-
-Extract SDL2 and OpenAL somewhere you know. If you are building only Remastered dlls you can skip installing SDL2 and OpenAL.
 
 #### Building
 
 In a VS command line window in the Vanilla Conquer source directory:
 
 ```sh
-cmake -DSDL2_ROOT_DIR=C:\path\to\SDL2 -DOPENAL_ROOT=C:\path\to\OpenAL -B build .
+cmake -B build .
 cmake --build build
 ```
 
@@ -58,25 +62,18 @@ This will build Vanilla Conquer executables in the build directory. If you are b
 
 - GNU C++ Compiler (g++) or Clang
 - CMake
-- SDL1 or SDL2
-- OpenAL
+- On Linux and BSD, the development files of the display and audio systems SDL3 should support
 
 On Debian/Ubuntu you can install the build requirements as follows:
 
 ```sh
 sudo apt update
-sudo apt install g++ cmake libsdl2-dev libopenal-dev
-or
-sudo apt install g++ cmake libsdl1.2-dev libopenal-dev
+sudo apt install g++ cmake pkg-config libasound2-dev libpulse-dev libpipewire-0.3-dev libx11-dev libxext-dev \
+    libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev \
+    libdecor-0-dev libdrm-dev libgbm-dev libgl1-mesa-dev libgles2-mesa-dev libegl1-mesa-dev libdbus-1-dev libudev-dev
 ```
 
-On Fedora/RedHat based system you can install the build requirements as follows:
-
-```sh
-sudo dnf install gcc-c++ cmake SDL2-devel openal-soft-devel
-or
-sudo dnf install gcc-c++ cmake SDL-devel openal-soft-devel
-```
+For other distributions see [the SDL3 documentation](thirdparty/SDL/docs/README-linux.md).
 
 #### Building
 
@@ -87,23 +84,17 @@ cmake --build build
 
 This will build Vanilla Conquer executables in the build directory.
 
-#### macOS considerations
+### Other SDL versions and OpenAL
 
-To create a portable bundle for macOS we run [macdylibbundler](https://github.com/auriamg/macdylibbundler) in our CI builds as an extra step to add the SDL2 and OpenAL libraries to the bundle. If you wish to create a portable bundle yourself, you will need to do this step manually as CMake will not currently do it for you.
+SDL3 is built from the `thirdparty/SDL` submodule and linked into the executables. To use an installed SDL3 instead, add `-DSDL3_SYSTEM=ON` and, if it isn't found, `-DCMAKE_PREFIX_PATH=/path/to/SDL3`.
 
-### SDL3
-
-SDL3 can be used in place of SDL2 for video and input. With OpenAL turned off it also plays the audio, so OpenAL isn't needed:
+SDL2 with OpenAL can still be used, which needs the development files of both:
 
 ```sh
-git submodule update --init
-cmake -DSDL3=ON -DOPENAL=OFF -B build .
-cmake --build build
+cmake -DSDL3=OFF -DSDL2=ON -DSDL2_ROOT_DIR=/path/to/SDL2 -DOPENAL_ROOT=/path/to/OpenAL -B build .
 ```
 
-There is also a `sdl3` CMake preset. SDL3 is built from the `thirdparty/SDL` submodule and linked into the executables, so there are no DLLs to copy.
-
-To use an installed SDL3 instead, add `-DSDL3_SYSTEM=ON` and, if it isn't found, `-DCMAKE_PREFIX_PATH=/path/to/SDL3`.
+There is also a `sdl2` preset. Use `-DSDL1=ON` in place of `-DSDL2=ON` for SDL1. On Windows copy `SDL2.dll` and `OpenAL32.dll` to your game directory, on macOS a portable bundle needs [macdylibbundler](https://github.com/auriamg/macdylibbundler) to add the libraries.
 
 ### Icons
 
@@ -117,7 +108,7 @@ Binary releases of the latest commit are available from [here](https://github.co
 
 ### VanillaTD and VanillaRA
 
-Copy the Vanilla executable (`vanillatd.exe` or `vanillara.exe`) to your legacy game directory, on Windows also copy `SDL2.dll` and `OpenAL32.dll`.
+Copy the Vanilla executable (`vanillatd.exe` or `vanillara.exe`) to your legacy game directory, no other files are needed for SDL3 builds.
 
 For Tiberian Dawn the final freeware Gold CD release ([GDI](https://www.moddb.com/games/cc-gold/downloads/command-conquer-gold-free-game-gdi-iso), [NOD](https://www.moddb.com/games/cc-gold/downloads/command-conquer-gold-free-game-nod-iso)) works fine.
 
