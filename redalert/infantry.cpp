@@ -3569,7 +3569,7 @@ void InfantryClass::Read_INI(CCINIClass& ini)
                                 infantry->Strength = infantry->Class->MaxStrength;
                             //						infantry->Strength = Fixed_To_Cardinal(infantry->Class_Of().MaxStrength,
                             //strength);
-                            if (Session.Type == GAME_NORMAL || infantry->House->IsHuman) {
+                            if (Uses_Solo_Logic() || infantry->House->IsHuman) {
                                 infantry->Assign_Mission(mission);
                                 infantry->Commence();
                             } else {
