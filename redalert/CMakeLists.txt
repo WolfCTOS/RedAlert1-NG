@@ -114,6 +114,8 @@ set(REDALERT_SRC
     slider.cpp
     smudge.cpp
     sounddlg.cpp
+    spawner.cpp
+    spawnstats.cpp
     special.cpp
     startup.cpp
     statbtn.cpp

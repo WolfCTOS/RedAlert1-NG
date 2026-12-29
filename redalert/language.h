@@ -49,6 +49,7 @@
     "  -SOCKET   = Network Socket ID (0 - 16383)\n"                                                                    \
     "  -STEALTH  = Hide multiplayer names (\"Boss mode\")\r\n"                                                         \
     "  -MESSAGES = Allow messages from outside this game.\r\n"                                                         \
+    "  -SPAWN    = Start the game described in SPAWN.INI.\r\n"                                                         \
     "\r\n"
 #endif
 

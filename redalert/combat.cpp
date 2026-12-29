@@ -37,6 +37,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawner.h"
 
 /***********************************************************************************************
  * Modify_Damage -- Adjusts damage to reflect the nature of the target.                        *
@@ -234,6 +235,35 @@ void Explosion_Damage(COORDINATE coord, int strength, TechnoClass* source, Warhe
                 distance = 0;
             } else {
                 distance = Distance(coord, object->Center_Coord());
+
+                /*
+                ** The target can be infantry that stands on a small building. The building should still take the
+                ** full damage of a shot at its own cell.
+                */
+                if (Spawner.IsSuperTeslaFix && object->What_Am_I() == RTTI_BUILDING) {
+                    switch (((BuildingClass*)object)->Class->Type) {
+                    /*
+                    ** The tesla coil graphic is two cells high, but it only occupies the bottom one.
+                    */
+                    case STRUCT_TESLA:
+                        distance = Distance(coord, object->Target_Coord());
+                        // fall through
+                    case STRUCT_PILLBOX:
+                    case STRUCT_CAMOPILLBOX:
+                    case STRUCT_TURRET:
+                    case STRUCT_AAGUN:
+                    case STRUCT_FLAME_TURRET:
+                    case STRUCT_STORAGE:
+                    case STRUCT_KENNEL:
+                        if (distance < 110) {
+                            distance = 0;
+                        }
+                        break;
+
+                    default:
+                        break;
+                    }
+                }
             }
             if (object->IsDown && !object->IsInLimbo && distance < range) {
                 int damage = strength;

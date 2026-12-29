@@ -60,6 +60,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawner.h"
 #include "msgbox.h"
 #include "textbtn.h"
 #include "factory.h"
@@ -508,6 +509,13 @@ bool Read_Scenario(char* name)
             }
 #endif
             break;
+        }
+
+        /*
+        ** The rules files of the spawner already have the multiplayer changes.
+        */
+        if (Spawner.IsActive) {
+            readini = false;
         }
         if (readini) {
             /*
@@ -2175,7 +2183,12 @@ bool Read_Scenario_INI(char* fname, bool)
             WWMessageBox().Process(TXT_SCENARIO_ERROR, TXT_OK);
 #endif
 #ifdef RELEASE_VERSION
-            return (false);
+            /*
+            ** Clients can change the map before the game starts, so a spawned game doesn't check the digest.
+            */
+            if (!Spawner.IsActive) {
+                return (false);
+            }
 #endif
         }
         //		}
@@ -2272,6 +2285,15 @@ bool Read_Scenario_INI(char* fname, bool)
         Rule.IsTGrowth = Special.IsTGrowth;
         Rule.IsTSpread = Special.IsTSpread;
     }
+
+#ifdef FIXIT_CSII
+    /*
+    ** The Aftermath rules enable the new units, so set them to what the spawner asked for. The map can still enable them.
+    */
+    if (Spawner.IsActive && Session.Type != GAME_NORMAL) {
+        NewUnitsEnabled = Spawner.IsAftermath || ini.Get_Int("Aftermath", "NewUnitsEnabled", 0) != 0;
+    }
+#endif
 
     /*
     ** Init the Scenario CRC value
@@ -2611,6 +2633,7 @@ bool Read_Scenario_INI(char* fname, bool)
             ScenarioInit = 0;
             Create_Units(ini.Get_Bool("Basic", "Official", false));
             ScenarioInit = save_init; // turn ScenarioInit back on
+            Spawner.Setup_Auto_Allies(ini);
         }
 
         /*
@@ -2632,6 +2655,14 @@ bool Read_Scenario_INI(char* fname, bool)
         int start_x = 0;
         int start_y = 0;
         Map.Compute_Start_Pos(start_x, start_y);
+
+        /*
+        ** Spectators own nothing, so they start in the center of the map.
+        */
+        if (Spawner.Is_Spectator(PlayerPtr->Class->House)) {
+            start_x = Map.MapCellX + Map.MapCellWidth / 2;
+            start_y = Map.MapCellY + Map.MapCellHeight / 2;
+        }
         for (int i = 0; i < ARRAY_SIZE(Scen.Views); ++i) {
             Scen.Views[i] = XY_Cell(start_x, start_y);
         }
@@ -2654,7 +2685,7 @@ bool Read_Scenario_INI(char* fname, bool)
             bAftermathMultiplayer = NewUnitsEnabled = OverrideNewUnitsEnabled;
         }
 #else
-        if (Session.Type == GAME_SKIRMISH) {
+        if (Session.Type == GAME_SKIRMISH && !Spawner.IsActive) {
             bAftermathMultiplayer = NewUnitsEnabled = true;
         }
 #endif
@@ -2812,7 +2843,12 @@ void Assign_Houses(void)
             if (assigned[j]) {
                 continue;
             }
-            if (Session.Players[j]->Player.Color < lowest_color) {
+            // Players can only share a color in a spawned game. Their names then
+            // decide, because the order of the list differs for each player.
+            //..................................................................
+            if (Session.Players[j]->Player.Color < lowest_color
+                || (Session.Players[j]->Player.Color == lowest_color
+                    && stricmp(Session.Players[j]->Name, Session.Players[index]->Name) < 0)) {
                 lowest_color = Session.Players[j]->Player.Color;
                 index = j;
             }
@@ -2917,6 +2953,8 @@ void Assign_Houses(void)
             housep->IsDefeated = true;
         }
     }
+
+    Spawner.Setup_Houses();
 }
 
 /***********************************************************************************************
@@ -3136,8 +3174,8 @@ static void Create_Units(bool official)
     const unsigned int MAX_STORED_WAYPOINTS = 8;
 #endif
 
-    bool taken[MAX_STORED_WAYPOINTS];
-    CELL waypts[MAX_STORED_WAYPOINTS];
+    bool taken[MAX_STORED_WAYPOINTS + MAX_PLAYERS];
+    CELL waypts[MAX_STORED_WAYPOINTS + MAX_PLAYERS];
     assert(Rule.MaxPlayers <= ARRAY_SIZE(waypts));
     int num_waypts = 0;
 
@@ -3202,6 +3240,32 @@ static void Create_Units(bool official)
     **	AI logic.)
     */
     int numtaken = 0;
+
+    /*
+    ** Reserve the starting points that the spawner assigned, so that the other houses stay away from them.
+    */
+    int assigned[MAX_PLAYERS];
+    for (i = 0; i < MAX_PLAYERS; i++) {
+        HousesType house = (HousesType)(HOUSE_MULTI1 + i);
+        int waypoint = Spawner.Is_Spectator(house) ? -1 : Spawner.Start_Waypoint(house);
+
+        assigned[i] = -1;
+        if (waypoint == -1) {
+            continue;
+        }
+        for (j = 0; j < num_waypts; j++) {
+            if (waypts[j] == Scen.Waypoint[waypoint]) {
+                break;
+            }
+        }
+        if (j == num_waypts) {
+            waypts[num_waypts++] = Scen.Waypoint[waypoint];
+        }
+        assigned[i] = j;
+        taken[j] = true;
+        numtaken++;
+    }
+
     for (HousesType house = HOUSE_MULTI1; house < (HOUSE_MULTI1 + Session.MaxPlayers); house++) {
 
         /*
@@ -3213,6 +3277,13 @@ static void Create_Units(bool official)
         }
 
         /*
+        ** Spectators don't take part in the game, so they get nothing.
+        */
+        if (Spawner.Is_Spectator(house)) {
+            continue;
+        }
+
+        /*
         **	Pick the starting location for this house. The first house just picks
         **	one of the valid locations at random. The other houses pick the furthest
         **	wapoint from the existing houses.
@@ -3220,7 +3291,10 @@ static void Create_Units(bool official)
 #ifdef REMASTER_BUILD
         if (!UseGlyphXStartLocations) {
 #endif
-            if (numtaken == 0) {
+            if (assigned[house - HOUSE_MULTI1] != -1) {
+                hptr->StartLocationOverride = assigned[house - HOUSE_MULTI1];
+                centroid = waypts[hptr->StartLocationOverride];
+            } else if (numtaken == 0) {
                 int pick = Random_Pick(0, num_waypts - 1);
                 centroid = waypts[pick];
                 hptr->StartLocationOverride = pick;
@@ -3232,7 +3306,7 @@ static void Create_Units(bool official)
                 **	Set all waypoints to have a score of zero in preparation for giving
                 **	a distance score to all waypoints.
                 */
-                int score[26];
+                int score[ARRAY_SIZE(waypts)];
                 memset(score, '\0', sizeof(score));
 
                 /*

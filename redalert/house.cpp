@@ -131,6 +131,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawner.h"
 #include "vortex.h"
 #include "rules.h"
 #include "utracker.h"
@@ -1319,10 +1320,15 @@ void HouseClass::AI(void)
 #endif
 
         /*
+        ** Players that only watch the game see the radar map as if they have a GPS satellite.
+        */
+        bool gps = IsGPSActive || Spawner.Has_Observer_Radar(this);
+
+        /*
         ** Find if there are any radar facilities, and if they're jammed or not
         */
 
-        if (IsGPSActive) {
+        if (gps) {
             jammed = false;
         } else {
             for (int index = 0; index < Buildings.Count(); index++) {
@@ -1352,18 +1358,18 @@ void HouseClass::AI(void)
         // Need to add in here where we activate it when only GPS is active.
         if (Map.Is_Radar_Active()) {
             if (ActiveBScan & STRUCTF_RADAR) {
-                if (Power_Fraction() < 1 && !IsGPSActive) {
+                if (Power_Fraction() < 1 && !gps) {
                     Map.Radar_Activate(0);
                 }
             } else {
-                if (!IsGPSActive) {
+                if (!gps) {
                     Map.Radar_Activate(0);
                 }
             }
 
         } else {
-            if (IsGPSActive || (ActiveBScan & STRUCTF_RADAR)) {
-                if (Power_Fraction() >= 1 || IsGPSActive) {
+            if (gps || (ActiveBScan & STRUCTF_RADAR)) {
+                if (Power_Fraction() >= 1 || gps) {
                     Map.Radar_Activate(1);
                 }
             } else {
@@ -1372,7 +1378,7 @@ void HouseClass::AI(void)
                 }
             }
         }
-        if (!IsGPSActive && !(ActiveBScan & STRUCTF_RADAR)) {
+        if (!gps && !(ActiveBScan & STRUCTF_RADAR)) {
             Radar = RADAR_NONE;
         } else {
             Radar = (Map.Is_Radar_Active() || Map.Is_Radar_Activating()) ? RADAR_ON : RADAR_OFF;
@@ -1851,7 +1857,7 @@ void HouseClass::Super_Weapon_Handler(void)
         }
     } else {
         if ((ActiveBScan & STRUCTF_AIRSTRIP) != 0 && Control.TechLevel >= Rule.ParaBombTechLevel
-            && Session.Type == GAME_NORMAL) {
+            && (Session.Type == GAME_NORMAL || Spawner.IsParabombsInMultiplayer)) {
             SuperWeapon[SPC_PARA_BOMB].Enable(false, this == PlayerPtr, false);
             // Add to Glyphx multiplayer sidebar. ST - 8/7/2019 10:13AM
             if (Session.Type == GAME_GLYPHX_MULTIPLAYER) {
@@ -3953,13 +3959,14 @@ void HouseClass::MPlayer_Defeated(void)
     }
 
     /*
-    **	If there's only one human player left or no humans left, the game is over:
+    **	If there's only one human player left or no humans left, the game is over. Computer players
+    **	fight on when a spectator is watching them.
     **	- Determine whether this player wins or loses, based on the state of the
     **	  player's IsDefeated flag
     **	- Find all players' indices in the Session.Score array
     **	- Tally up scores for this game
     */
-    if (num_alive == 1 || num_humans == 0) {
+    if (num_alive == 1 || (num_humans == 0 && !Spawner.Has_Spectators())) {
         if (PlayerPtr->IsDefeated) {
             PlayerLoses = true;
         } else {
@@ -6733,7 +6740,7 @@ void HouseClass::Tracking_Add(TechnoClass const* techno)
         building = ((BuildingTypeClass const&)techno->Class_Of()).Type;
         BQuantity[building]++;
         BScan |= (1L << building);
-        if (Session.Type == GAME_INTERNET) {
+        if (Session.Type == GAME_INTERNET || Spawner.Is_Tracking_Statistics()) {
             BuildingTotals.Increment_Unit_Total(techno->Class_Of().ID);
         }
         break;
@@ -6743,7 +6750,7 @@ void HouseClass::Tracking_Add(TechnoClass const* techno)
         aircraft = ((AircraftTypeClass const&)techno->Class_Of()).Type;
         AQuantity[aircraft]++;
         AScan |= (1L << aircraft);
-        if (Session.Type == GAME_INTERNET) {
+        if (Session.Type == GAME_INTERNET || Spawner.Is_Tracking_Statistics()) {
             AircraftTotals.Increment_Unit_Total(techno->Class_Of().ID);
         }
         break;
@@ -6760,7 +6767,8 @@ void HouseClass::Tracking_Add(TechnoClass const* techno)
 #else
             IQuantity[infantry]++;
 #endif
-            if (!((InfantryTypeClass const&)techno->Class_Of()).IsCivilian && Session.Type == GAME_INTERNET) {
+            if (!((InfantryTypeClass const&)techno->Class_Of()).IsCivilian
+                && (Session.Type == GAME_INTERNET || Spawner.Is_Tracking_Statistics())) {
                 InfantryTotals.Increment_Unit_Total(techno->Class_Of().ID);
             }
             IScan |= (1L << infantry);
@@ -6779,11 +6787,9 @@ void HouseClass::Tracking_Add(TechnoClass const* techno)
         UQuantity[unit]++;
 #endif
         UScan |= (1L << unit);
-#ifdef REMASTER_BUILD
-        if (Session.Type == GAME_INTERNET) {
+        if (Session.Type == GAME_INTERNET || Spawner.Is_Tracking_Statistics()) {
             UnitTotals.Increment_Unit_Total(techno->Class_Of().ID);
         }
-#endif
         break;
 
     case RTTI_VESSEL:
@@ -6798,7 +6804,7 @@ void HouseClass::Tracking_Add(TechnoClass const* techno)
         VQuantity[vessel]++;
 #endif
         VScan |= (1L << vessel);
-        if (Session.Type == GAME_INTERNET) {
+        if (Session.Type == GAME_INTERNET || Spawner.Is_Tracking_Statistics()) {
             VesselTotals.Increment_Unit_Total(techno->Class_Of().ID);
         }
         break;
@@ -7754,7 +7760,7 @@ bool HouseClass::Is_Allowed_To_Ally(HousesType house) const
 
 #ifdef FIXIT_VERSION_3
     // Fix to prevent ally with computer.
-    if (!HouseClass::As_Pointer(house)->IsHuman) {
+    if (!HouseClass::As_Pointer(house)->IsHuman && !Spawner.Can_Ally_With_Computer()) {
         return (false);
     }
 #else //	FIXIT_VERSION_3
@@ -7811,6 +7817,10 @@ bool HouseClass::Is_Allowed_To_Ally(HousesType house) const
  *=============================================================================================*/
 void HouseClass::Computer_Paranoid(void)
 {
+    if (Spawner.Is_Paranoia_Disabled()) {
+        return;
+    }
+
     if (Session.Type != GAME_GLYPHX_MULTIPLAYER) { // Re-enable this for multiplayer if we support classic team/ally
                                                    // mode. ST - 10/29/2019
 

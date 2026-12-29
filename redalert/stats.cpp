@@ -38,6 +38,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawner.h"
 #include "utracker.h"
 #include "common/packet.h"
 #include "common/endianness.h"
@@ -182,6 +183,13 @@ extern bool bReconnectDialogCancelled;
 void Send_Statistics_Packet(void)
 {
 #if !defined REMASTER_BUILD && defined NETWORKING
+    /*
+    ** The spawner writes its own statistics, because these only support two players.
+    */
+    if (Spawner.IsActive) {
+        return;
+    }
+
 //	debugprint( "Stats: Send_Statistics_Packet() called.\n" );
 #ifndef INTERNET_OFF // Denzil 5/4/98
 

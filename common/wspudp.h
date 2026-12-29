@@ -67,7 +67,36 @@ public:
         return (WM_UDPASYNCEVENT);
     };
 
+protected:
+    /*
+    ** Local port to bind the socket to. Zero lets the system pick a free one.
+    */
+    virtual unsigned short Local_Port(void) const;
+
+    /*
+    ** Turns a queued packet into the datagram to send and the socket address to send it to. Returns the length of the
+    ** datagram, or zero if the packet has no valid destination and should be dropped.
+    */
+    virtual int Encode_Packet(const WinsockBufferType& packet, unsigned char* datagram, struct sockaddr_in& to) const;
+
+    /*
+    ** Turns a received datagram into a packet, in place, and fills in the 64 byte address the game knows the sender by.
+    ** Returns the length of the packet, or zero if the datagram should be ignored.
+    */
+    virtual int
+    Decode_Packet(unsigned char* datagram, int length, const struct sockaddr_in& from, unsigned char* address);
+
+    /*
+    ** Largest number of bytes that Encode_Packet can add to a packet.
+    */
+    enum
+    {
+        MAX_PACKET_HEADER = 16
+    };
+
 private:
+    void Receive_Datagram(int length, const struct sockaddr_in& from);
+
     /*
     ** Address to use when broadcasting a packet.
     */
