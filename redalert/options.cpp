@@ -59,6 +59,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "replay.h"
 #include "hsv.h"
 #include "options.h"
 
@@ -98,6 +99,7 @@ OptionsClass::OptionsClass(void)
     , Tint(1, 2)
     , Saturation(1, 2)
     , Contrast(1, 2)
+    , AutoSaveReplays(true)
     , AutoScroll(true)
     , IsScoreRepeat(false)
     , IsScoreShuffle(false)
@@ -575,6 +577,7 @@ void OptionsClass::Load_Settings(void)
     Set_Contrast(ini.Get_Fixed(OPTIONS, "Contrast", Contrast));
     Set_Saturation(ini.Get_Fixed(OPTIONS, "Color", Saturation));
     Set_Tint(ini.Get_Fixed(OPTIONS, "Tint", Tint));
+    AutoSaveReplays = ini.Get_Bool(OPTIONS, "AutoSaveReplays", AutoSaveReplays);
     AutoScroll = ini.Get_Bool(OPTIONS, "AutoScroll", AutoScroll);
     Set_Repeat(ini.Get_Bool(OPTIONS, "IsScoreRepeat", IsScoreRepeat));
     Set_Shuffle(ini.Get_Bool(OPTIONS, "IsScoreShuffle", IsScoreShuffle));
@@ -721,7 +724,7 @@ void OptionsClass::Save_Settings(void)
     **	Save Options settings
     */
     static char const* const OPTIONS = "Options";
-    ini.Put_Int(OPTIONS, "GameSpeed", GameSpeed);
+    ini.Put_Int(OPTIONS, "GameSpeed", User_Game_Speed());
     ini.Put_Int(OPTIONS, "ScrollRate", ScrollRate);
     ini.Put_Fixed(OPTIONS, "Brightness", Brightness);
     ini.Put_Fixed(OPTIONS, "Volume", Volume);
@@ -737,6 +740,7 @@ void OptionsClass::Save_Settings(void)
     ini.Put_Fixed(OPTIONS, "Contrast", Contrast);
     ini.Put_Fixed(OPTIONS, "Color", Saturation);
     ini.Put_Fixed(OPTIONS, "Tint", Tint);
+    ini.Put_Bool(OPTIONS, "AutoSaveReplays", AutoSaveReplays);
     ini.Put_Bool(OPTIONS, "AutoScroll", AutoScroll);
     ini.Put_Bool(OPTIONS, "IsScoreRepeat", IsScoreRepeat);
     ini.Put_Bool(OPTIONS, "IsScoreShuffle", IsScoreShuffle);

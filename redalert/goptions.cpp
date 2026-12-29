@@ -133,6 +133,13 @@ void GameOptionsClass::Process(void)
             continue;
         }
 
+        /*
+        ** A replay can't be saved or changed.
+        */
+        if (Session.Play && (text == TXT_LOAD_MISSION || text == TXT_SAVE_MISSION || text == TXT_DELETE_MISSION)) {
+            continue;
+        }
+
         if ((Session.Type == GAME_SKIRMISH || Session.Type == GAME_INTERNET) && text == TXT_SAVE_MISSION) {
             continue;
         }
@@ -490,7 +497,10 @@ void GameOptionsClass::Process(void)
                 break;
 
             case (BUTTON_QUIT):
-                if (Session.Type == GAME_NORMAL) {
+                if (Session.Play) {
+                    process = false;
+                    Queue_Exit();
+                } else if (Session.Type == GAME_NORMAL) {
                     switch (WWMessageBox().Process(TXT_CONFIRM_EXIT, TXT_ABORT, TXT_CANCEL, TXT_RESTART)) {
                     case 1:
                         display = true;

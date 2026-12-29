@@ -393,18 +393,13 @@ void GameControlsClass::Process(void)
 
             /*
             ** Save the settings in such a way that the GameSpeed is only set during
-            ** the save process; restore it when we're done, so multiplayer games don't
-            ** go out of sync.
+            ** the save process; restore it when we're done. The queued event sets the
+            ** new speed, so that multiplayer games and replays don't go out of sync.
             */
-            if (Session.Type == GAME_NORMAL) {
-                Options.GameSpeed = gamespeed;
-                Options.Save_Settings(); // save new value
-            } else {
-                int old = Options.GameSpeed; // save orig value
-                Options.GameSpeed = gamespeed;
-                Options.Save_Settings(); // save new value
-                Options.GameSpeed = old; // restore old value
-            }
+            int old = Options.GameSpeed; // save orig value
+            Options.GameSpeed = gamespeed;
+            Options.Save_Settings(); // save new value
+            Options.GameSpeed = old; // restore old value
 
             /*
             **	Possibly launch into another dialog if so directed.

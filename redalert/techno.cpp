@@ -3112,9 +3112,6 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         } else {
             source = Fire_Coord(which);
         }
-        if (What_Am_I() == RTTI_BUILDING) {
-            ((BuildingClass*)this)->IsCharging = false;
-        }
         bool gonnadraw = false;
 
         if (SpecialDialog == SDLG_NONE) {
@@ -3385,8 +3382,11 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
             Set_Stage(0);
             Set_Rate(0);
 #endif
-                if (Ammo <= 1 && What_Am_I() == RTTI_BUILDING) {
-                    ((BuildingClass*)this)->IsCharged = false;
+                if (What_Am_I() == RTTI_BUILDING) {
+                    ((BuildingClass*)this)->IsCharging = false;
+                    if (Ammo <= 1) {
+                        ((BuildingClass*)this)->IsCharged = false;
+                    }
                 }
 
                 TechnoClass* tech = As_Techno(target);

@@ -60,6 +60,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "replay.h"
 #include "spawner.h"
 #include "msgbox.h"
 #include "textbtn.h"
@@ -318,7 +319,7 @@ bool ScenarioClass::Set_Global_To(int global, bool value)
  *=============================================================================================*/
 bool Start_Scenario(char* name, bool briefing)
 {
-    if (Session.Type != GAME_NORMAL) {
+    if (Session.Type != GAME_NORMAL || Session.Play) {
         briefing = false;
     }
 
@@ -396,7 +397,8 @@ bool Start_Scenario(char* name, bool briefing)
     if (Scen.BriefMovie != VQ_NONE) {
         sprintf(buffer, "%s.VQA", VQName[Scen.BriefMovie]);
     }
-    if (Session.Type == GAME_NORMAL && (Scen.BriefMovie == VQ_NONE || !CCFileClass(buffer).Is_Available())) {
+    if (Session.Type == GAME_NORMAL && !Session.Play
+        && (Scen.BriefMovie == VQ_NONE || !CCFileClass(buffer).Is_Available())) {
         /*
         ** Make sure the mouse is visible before showing the restatement.
         */
@@ -1008,6 +1010,15 @@ void Do_Win(void)
         return;
     }
 
+    /*
+    ** A replay ends with its scenario.
+    */
+    if (Session.Play) {
+        GameActive = false;
+        Show_Mouse();
+        return;
+    }
+
     Hide_Mouse();
     VisiblePage.Clear();
     Show_Mouse();
@@ -1185,6 +1196,7 @@ void Do_Win(void)
     ** Generate a new scenario filename
     */
     //	Scen.Set_Scenario_Name(Scen.Scenario, Scen.ScenPlayer, Scen.ScenDir, Scen.ScenVar);
+    Start_Recording(true);
     Start_Scenario(Scen.ScenarioName);
 
     /*
@@ -1275,6 +1287,15 @@ void Do_Lose(void)
         return;
     }
 
+    /*
+    ** A replay ends with its scenario.
+    */
+    if (Session.Play) {
+        GameActive = false;
+        Show_Mouse();
+        return;
+    }
+
     Hide_Mouse();
     VisiblePage.Clear();
     Show_Mouse();
@@ -1291,6 +1312,7 @@ void Do_Lose(void)
     if (!Session.Play && !WWMessageBox().Process(TXT_TO_REPLAY, TXT_YES, TXT_NO)) {
         Hide_Mouse();
         Keyboard->Clear();
+        Start_Recording(true);
         Start_Scenario(Scen.ScenarioName, false);
 
         /*
@@ -1398,6 +1420,7 @@ void Do_Restart(void)
 
     Map.Set_Default_Mouse(MOUSE_NORMAL);
     Keyboard->Clear();
+    Start_Recording(true);
     Start_Scenario(Scen.ScenarioName, false);
 
     /*
