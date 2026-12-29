@@ -1146,6 +1146,12 @@ bool Select_Game(bool fade)
                           MAX_MESSAGE_LENGTH - 14,              //    max for trimming overflow
                           Lepton_To_Pixel(Map.TacLeptonWidth)); // Width in pixels of buffer
 
+#ifndef REMASTER_BUILD
+    if (!gameloaded && !Session.LoadGame) {
+        Announce_Start_Allies();
+    }
+#endif
+
     if (Session.Type != GAME_NORMAL && Session.Type != GAME_SKIRMISH && !Session.Play) {
         Session.Create_Connections();
     }

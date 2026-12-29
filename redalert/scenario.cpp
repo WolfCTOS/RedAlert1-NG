@@ -3025,8 +3025,11 @@ static void Remove_AI_Players(void)
  *    that start on waypoints with the same letter begin the game allied. Create_Units must    *
  *    have run, since it sets the center of each house to its start waypoint.                  *
  *                                                                                             *
- *    This must be called with ScenarioInit on. Make_Ally then allows alliances with computer  *
- *    players and does not make them paranoid.                                                 *
+ *    This must be called with ScenarioInit on. Make_Ally then does not make the computer      *
+ *    players paranoid.                                                                        *
+ *                                                                                             *
+ *    As in CnCNet's patch, only a skirmish allows alliances with a computer player. In a      *
+ *    network game a computer player allies its human team mates, but they do not ally it.     *
  *                                                                                             *
  * INPUT:   ini   -- The scenario INI.                                                         *
  *                                                                                             *
@@ -3084,10 +3087,48 @@ static void Ally_Start_Waypoints(CCINIClass& ini)
 
     for (int index = 0; index < count; index++) {
         for (int other = 0; other < count; other++) {
+            if (Session.Type != GAME_SKIRMISH && !houses[other]->IsHuman) {
+                continue;
+            }
             if (index != other && house_team[index] != '\0' && house_team[index] == house_team[other]) {
                 houses[index]->Make_Ally(houses[other]->Class->House);
             }
         }
+    }
+}
+
+/***********************************************************************************************
+ * Announce_Start_Allies -- Shows a message for each player this player starts allied with.    *
+ *                                                                                             *
+ *    This is separate from Ally_Start_Waypoints because the message list is initialized       *
+ *    after the scenario is loaded, which removes earlier messages.                            *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+void Announce_Start_Allies(void)
+{
+    if (Session.Type == GAME_NORMAL || In_Coop_Mode() || PlayerPtr == NULL) {
+        return;
+    }
+
+    for (HousesType house = HOUSE_MULTI1; house < HOUSE_COUNT; house++) {
+        HouseClass* hptr = HouseClass::As_Pointer(house);
+        if (hptr == NULL || !hptr->IsActive || hptr == PlayerPtr || !PlayerPtr->Is_Ally(house)) {
+            continue;
+        }
+
+        char buffer[80];
+        snprintf(buffer, sizeof(buffer), Text_String(TXT_HAS_ALLIED), PlayerPtr->IniName, hptr->IniName);
+        Session.Messages.Add_Message(NULL,
+                                     0,
+                                     buffer,
+                                     PlayerPtr->RemapColor,
+                                     TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW,
+                                     TICKS_PER_MINUTE * Rule.MessageDelay);
     }
 }
 #endif
@@ -3301,8 +3342,13 @@ static void Create_Units(bool official)
     **	If there are insufficient waypoints to account for all players, then randomly assign
     **	starting points until there is enough.
     */
+#ifdef REMASTER_BUILD
     int deficiency = look_for - num_waypts;
-    //	int deficiency = (Session.Players.Count() + Session.Options.AIPlayers) - num_waypts;
+#else
+    // The original added random locations up to look_for on unofficial maps, so players could start away from
+    // the map's waypoints even when there were enough of them.
+    int deficiency = (Session.Players.Count() + Session.Options.AIPlayers) - num_waypts;
+#endif
     if (deficiency > 0) {
         for (int index = 0; index < deficiency; index++) {
             CELL trycell = XY_Cell(Map.MapCellX + Random_Pick(0, Map.MapCellWidth - 1),

@@ -341,6 +341,7 @@ public:
 };
 
 bool In_Coop_Mode(void);
+void Announce_Start_Allies(void);
 bool Uses_Solo_Logic(void);
 
 #endif

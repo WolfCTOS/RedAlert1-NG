@@ -44,13 +44,18 @@ character counts, and case matters. A waypoint without an entry has no team.
 `Ally_Start_Waypoints` in `redalert/scenario.cpp` does this. It is a port of
 `src/auto_ally.c`, which the patch calls from the `0053DDEB` hook.
 
-Two existing rules can affect the teams:
+In a skirmish all alliances go both ways. In a network game a computer player allies the
+human players on its team, but they do not ally it, and computer players do not ally each
+other. This matches the patch.
 
-- If the map has fewer than eight start waypoints and is not marked `Official=yes`, the
-  game adds random start positions. A player that starts on one of those has no team.
-- With `Paranoid=yes` in the `[AI]` section of the rules, which is the default, computer
-  players drop their alliances with human players when a computer player is defeated or a
-  human player forms a new alliance.
+Players start on random positions only if the map has fewer start waypoints than there
+are players. The original game also added random positions on any map with fewer than
+eight waypoints that is not marked `Official=yes`. A player on a random position has no
+team.
+
+With `Paranoid=yes` in the `[AI]` section of the rules, which is the default, computer
+players drop their alliances with human players when a computer player is defeated or a
+human player forms a new alliance.
 
 ## How it works
 
@@ -129,8 +134,11 @@ Globals used by the hooks:
 - Infantry and vessels of computer houses start on the mission set in the map, as units
   do. The patch only changes `UnitClass::Read_INI`, so there they start in their idle
   mode. The changes are in `InfantryClass::Read_INI` and `VesselClass::Read_INI`.
-- `[AutoAllyWaypoints]` alliances always go both ways, and a human player can be allied
-  with a computer player. The patch makes them under the rules for alliances during a
-  game, which can leave them one-sided. It also shows a message for each alliance, which
-  is not done here.
+- The patch adds a message for each `[AutoAllyWaypoints]` alliance, but the game clears
+  the message list after loading, so they are never seen. Here `Announce_Start_Allies`
+  shows them afterwards, and only for the local player's own alliances.
+- `[AutoAllyWaypoints]` alliances do not make computer players paranoid. In the patch
+  they can, in network games.
+- The `FixAIAlly` setting, which lets human players ally computer players in network
+  games, is not ported.
 - If `[AutoAllyWaypoints]` puts every player on the same team, no alliances are made.
