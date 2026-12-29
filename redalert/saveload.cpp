@@ -933,6 +933,12 @@ bool Load_Game(const char* file_name)
     /*
     **	Reset the rules values to their initial settings.
     */
+    /*
+    **	The rules files normally do not have this setting, so clear the value of the
+    **	previous scenario.
+    */
+    Rule.IsFixAIAlly = false;
+
     Rule.General(RuleINI);
     Rule.Recharge(RuleINI);
     Rule.AI(RuleINI);

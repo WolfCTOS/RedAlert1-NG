@@ -491,6 +491,13 @@ void EventClass::Execute(void)
             Houses.Raw_Ptr(ID)->Make_Enemy((HousesType)Data.General.Value);
         } else {
             Houses.Raw_Ptr(ID)->Make_Ally((HousesType)Data.General.Value);
+
+            /*
+            **	A computer player accepts the alliance.
+            */
+            if (Rule.IsFixAIAlly && !house->IsHuman && Houses.Raw_Ptr(ID)->Is_Ally(house)) {
+                house->Make_Ally(Houses.Raw_Ptr(ID)->Class->House);
+            }
         }
         break;
 

@@ -46,7 +46,8 @@ character counts, and case matters. A waypoint without an entry has no team.
 
 In a skirmish all alliances go both ways. In a network game a computer player allies the
 human players on its team, but they do not ally it, and computer players do not ally each
-other. This matches the patch.
+other. This matches the patch. The `FixAIAlly` setting below makes them go both ways there
+too.
 
 Players start on random positions only if the map has fewer start waypoints than there
 are players. The original game also added random positions on any map with fewer than
@@ -56,6 +57,30 @@ team.
 With `Paranoid=yes` in the `[AI]` section of the rules, which is the default, computer
 players drop their alliances with human players when a computer player is defeated or a
 human player forms a new alliance.
+
+## Alliances with computer players
+
+Add this to a multiplayer map, or to `rules.ini` for all maps:
+
+```ini
+[AI]
+FixAIAlly=yes
+```
+
+- Start alliances from `[AutoAllyWaypoints]` go both ways in network games.
+- Players can ally a computer player during the game with the alliance key. The computer
+  player always accepts, and breaking the alliance ends it for both.
+
+The default is `no`. The setting is `Rule.IsFixAIAlly`. A map's value ends with that game.
+In a network game, all players need the same value, so set it in the map. Add `Paranoid=no`
+to keep these alliances when a computer player is defeated or two human players ally.
+
+The patch does this in `src/ai_fixes.asm`:
+
+| Address | Function | File here | Effect |
+| --- | --- | --- | --- |
+| `004DE5D2` | `HouseClass::Is_Allowed_To_Ally` | `house.cpp` | Allows a computer player as an ally |
+| `004BD1DD` | `EventClass::Execute` | `event.cpp` | The computer player allies the player in return |
 
 ## How it works
 
@@ -139,6 +164,10 @@ Globals used by the hooks:
   shows them afterwards, and only for the local player's own alliances.
 - `[AutoAllyWaypoints]` alliances do not make computer players paranoid. In the patch
   they can, in network games.
-- The `FixAIAlly` setting, which lets human players ally computer players in network
-  games, is not ported.
+- The patch reads `FixAIAlly` from `rules.ini`, then from the launcher's `spawn.ini`,
+  which wins. Here it is a normal rule, so the map can set it.
+- The patch always lets players ally computer players in a skirmish. Here that also needs
+  `FixAIAlly=yes`, except for start alliances.
+- A human player who allies a computer player does not make computer players paranoid. In
+  the patch that depends on `FixAIParanoid`, and without it the alliance breaks at once.
 - If `[AutoAllyWaypoints]` puts every player on the same team, no alliances are made.

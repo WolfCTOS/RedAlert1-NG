@@ -2296,7 +2296,7 @@ void HouseClass::Make_Ally(HousesType house)
             **	An alliance with another human player will cause the computer
             **	players (if present) to become paranoid.
             */
-            if (hptr != NULL && IsHuman && Rule.IsComputerParanoid) {
+            if (hptr != NULL && IsHuman && hptr->IsHuman && Rule.IsComputerParanoid) {
                 //			if (hptr != NULL && hptr->IsHuman) {
                 //				if (!hptr->IsHuman) {
                 //					hptr->Make_Ally(Class->House);
@@ -7794,7 +7794,7 @@ bool HouseClass::Is_Allowed_To_Ally(HousesType house) const
 
 #ifdef FIXIT_VERSION_3
     // Fix to prevent ally with computer.
-    if (!HouseClass::As_Pointer(house)->IsHuman) {
+    if (!Rule.IsFixAIAlly && !HouseClass::As_Pointer(house)->IsHuman) {
         return (false);
     }
 #else //	FIXIT_VERSION_3

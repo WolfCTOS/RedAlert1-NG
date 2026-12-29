@@ -2246,6 +2246,12 @@ bool Read_Scenario_INI(char* fname, bool)
     BuildingTypeClass::As_Reference(STRUCT_LARVA2).Level = -1;
 #endif
 
+    /*
+    **	The rules files normally do not have this setting, so clear the value of the
+    **	previous scenario.
+    */
+    Rule.IsFixAIAlly = false;
+
     Rule.General(RuleINI);
     Rule.Recharge(RuleINI);
     Rule.AI(RuleINI);
@@ -3028,8 +3034,9 @@ static void Remove_AI_Players(void)
  *    This must be called with ScenarioInit on. Make_Ally then does not make the computer      *
  *    players paranoid.                                                                        *
  *                                                                                             *
- *    As in CnCNet's patch, only a skirmish allows alliances with a computer player. In a      *
- *    network game a computer player allies its human team mates, but they do not ally it.     *
+ *    As in CnCNet's patch, a network game allows alliances with a computer player only if     *
+ *    the FixAIAlly rule is on. Otherwise a computer player allies its human team mates, but   *
+ *    they do not ally it.                                                                     *
  *                                                                                             *
  * INPUT:   ini   -- The scenario INI.                                                         *
  *                                                                                             *
@@ -3087,7 +3094,7 @@ static void Ally_Start_Waypoints(CCINIClass& ini)
 
     for (int index = 0; index < count; index++) {
         for (int other = 0; other < count; other++) {
-            if (Session.Type != GAME_SKIRMISH && !houses[other]->IsHuman) {
+            if (Session.Type != GAME_SKIRMISH && !Rule.IsFixAIAlly && !houses[other]->IsHuman) {
                 continue;
             }
             if (index != other && house_team[index] != '\0' && house_team[index] == house_team[other]) {
