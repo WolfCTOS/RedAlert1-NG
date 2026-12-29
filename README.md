@@ -96,11 +96,14 @@ To create a portable bundle for macOS we run [macdylibbundler](https://github.co
 SDL3 can be used in place of SDL2 for video and input. With OpenAL turned off it also plays the audio, so OpenAL isn't needed:
 
 ```sh
-cmake -DSDL3=ON -DOPENAL=OFF -DCMAKE_PREFIX_PATH=/path/to/SDL3 -B build .
+git submodule update --init
+cmake -DSDL3=ON -DOPENAL=OFF -B build .
 cmake --build build
 ```
 
-There is also a `sdl3` CMake preset. On Windows copy `SDL3.dll` instead of `SDL2.dll` and `OpenAL32.dll` to your game directory.
+There is also a `sdl3` CMake preset. SDL3 is built from the `thirdparty/SDL` submodule and linked into the executables, so there are no DLLs to copy.
+
+To use an installed SDL3 instead, add `-DSDL3_SYSTEM=ON` and, if it isn't found, `-DCMAKE_PREFIX_PATH=/path/to/SDL3`.
 
 ### Icons
 
