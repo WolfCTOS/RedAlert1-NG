@@ -165,6 +165,7 @@ ScenarioClass::ScenarioClass(void)
     , IsTruckCrate(false)
     , IsMoneyTiberium(false)
     , EnableEvac(true)
+    , IsCoopMode(false)
     ,
 #ifdef FIXIT_VERSION_3 //	For endgame auto-sonar pulse.
 #define AUTOSONAR_PERIOD TICKS_PER_SECOND * 40
@@ -735,6 +736,36 @@ void Post_Load_Game(int load_multi)
 }
 
 /***********************************************************************************************
+ * In_Coop_Mode -- Is this a multiplayer game on a cooperative mission map?                    *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  bool; Is a cooperative mission being played?                                       *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+bool In_Coop_Mode(void)
+{
+    return (Session.Type != GAME_NORMAL && Scen.IsCoopMode);
+}
+
+/***********************************************************************************************
+ * Uses_Solo_Logic -- Do the computer houses and triggers follow the single player rules?      *
+ *                                                                                             *
+ *    This is the case for single player missions and for cooperative missions.                *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  bool; Should the single player rules be used?                                      *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+bool Uses_Solo_Logic(void)
+{
+    return (Session.Type == GAME_NORMAL || Scen.IsCoopMode);
+}
+
+/***********************************************************************************************
  * Clear_Scenario -- Clears all data in preparation for scenario load.                         *
  *                                                                                             *
  *    This routine will clear out all data specific to a scenario in                           *
@@ -787,6 +818,7 @@ void Clear_Scenario(void)
     ** Default setting for evac depends on session type.
     */
     Scen.EnableEvac = Session.Type == GAME_NORMAL ? true : false;
+    Scen.IsCoopMode = false;
 
     memset(Scen.GlobalFlags, 0, sizeof(Scen.GlobalFlags));
 
@@ -2308,6 +2340,13 @@ bool Read_Scenario_INI(char* fname, bool)
     Scen.IsMoneyTiberium = ini.Get_Bool(BASIC, "FillSilos", Scen.IsMoneyTiberium);
     Scen.Percent = ini.Get_Int(BASIC, "Percent", Scen.Percent);
     Scen.EnableEvac = ini.Get_Bool(BASIC, "EnableEvac", Scen.EnableEvac);
+#ifndef REMASTER_BUILD
+    /*
+    **	This must be known before the houses are read, since it allows them to list
+    **	multiplayer houses as allies.
+    */
+    Scen.IsCoopMode = ini.Get_Bool(BASIC, "IsCoopMode", Scen.IsCoopMode);
+#endif
 
     /*
     **	Read in the specific information for each of the house types.  This creates
@@ -2596,9 +2635,9 @@ bool Read_Scenario_INI(char* fname, bool)
         **	Units must be created for each house.  If bases are ON, this routine
         **	will create an MCV along with the units; otherwise, it will just create
         **	a whole bunch of units.  Session.Options.UnitCount is the total # of units
-        **	to create.
+        **	to create. A cooperative mission places its own starting forces.
         */
-        if (!Debug_Map) {
+        if (!Debug_Map && !In_Coop_Mode()) {
             int save_init = ScenarioInit; // turn ScenarioInit off
             ScenarioInit = 0;
             Create_Units(ini.Get_Bool("Basic", "Official", false));
@@ -2718,6 +2757,9 @@ void Write_Scenario_INI(char* fname)
     ini.Put_Bool(BASIC, "FillSilos", Scen.IsMoneyTiberium);
     ini.Put_Bool(BASIC, "TruckCrate", Scen.IsTruckCrate);
     ini.Put_Int(BASIC, "Percent", Scen.Percent);
+    if (Scen.IsCoopMode) {
+        ini.Put_Bool(BASIC, "IsCoopMode", Scen.IsCoopMode);
+    }
 
     HouseClass::Write_INI(ini);
     TeamTypeClass::Write_INI(ini);
@@ -2837,9 +2879,11 @@ void Assign_Houses(void)
         }
         /*
         **	Convert the build level into an actual tech level to assign to the house.
-        **	There isn't a one-to-one correspondence.
+        **	There isn't a one-to-one correspondence. Cooperative missions set their own tech level.
         */
-        housep->Control.TechLevel = _build_tech[BuildLevel];
+        if (!In_Coop_Mode()) {
+            housep->Control.TechLevel = _build_tech[BuildLevel];
+        }
 
         housep->Assign_Handicap(Scen.Difficulty);
 
@@ -2882,16 +2926,18 @@ void Assign_Houses(void)
         //		housep->Control.MaxBuilding = 60;
         //		housep->Control.MaxVessel = 60;
         housep->IsHuman = false;
-        housep->IsStarted = true;
+        housep->IsStarted = !In_Coop_Mode();
 
         strcpy(housep->IniName, Text_String(TXT_COMPUTER));
 
-        if (Session.Type != GAME_NORMAL) {
+        if (!Uses_Solo_Logic()) {
             housep->IQ = Rule.MaxIQ;
         }
 
         housep->Init_Data((PlayerColorType)color, pref_house, Session.Options.Credits);
-        housep->Control.TechLevel = _build_tech[BuildLevel];
+        if (!In_Coop_Mode()) {
+            housep->Control.TechLevel = _build_tech[BuildLevel];
+        }
         //		housep->Control.TechLevel = BuildLevel;
 
         DiffType difficulty = Scen.CDifficulty;

@@ -316,6 +316,12 @@ public:
     unsigned EnableEvac : 1;
 
     /*
+    **	If this multiplayer map is a cooperative mission, then this flag will be true. The
+    **	houses and triggers in the map then behave as they do in a single player mission.
+    */
+    unsigned IsCoopMode : 1;
+
+    /*
     **	This is the fading countdown timer.  As this timer counts down, the
     **	fading to b&w or color will progress.  This timer represents a
     ** percentage of the Options.Get_Saturation() to fade towards.
@@ -333,5 +339,8 @@ public:
     bool bOtherProposesDraw; //	True if the other player in a 2-player game has a draw offer extended.
 #endif
 };
+
+bool In_Coop_Mode(void);
+bool Uses_Solo_Logic(void);
 
 #endif

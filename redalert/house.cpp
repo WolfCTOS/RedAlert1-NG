@@ -860,7 +860,7 @@ bool HouseClass::Can_Build(ObjectTypeClass const* type, HousesType house) const
     /*
     **	The computer can always build everything.
     */
-    if (!IsHuman && Session.Type == GAME_NORMAL)
+    if (!IsHuman && Uses_Solo_Logic())
         return (true);
 
     /*
@@ -993,11 +993,14 @@ void HouseClass::AI(void)
     /*
     **	Check to see if the house wins.
     */
-    if (Session.Type == GAME_NORMAL && IsToWin && BorrowedTime == 0 && Blockage <= 0) {
+    if (Uses_Solo_Logic() && IsToWin && BorrowedTime == 0 && Blockage <= 0) {
         IsToWin = false;
         if (this == PlayerPtr) {
             PlayerWins = true;
-        } else {
+            if (In_Coop_Mode()) {
+                End_Multiplayer_Game();
+            }
+        } else if (!In_Coop_Mode()) {
             PlayerLoses = true;
         }
     }
@@ -1005,11 +1008,24 @@ void HouseClass::AI(void)
     /*
     **	Check to see if the house loses.
     */
-    if (Session.Type == GAME_NORMAL && IsToLose && BorrowedTime == 0) {
+    if (Uses_Solo_Logic() && IsToLose && BorrowedTime == 0) {
         IsToLose = false;
         if (this == PlayerPtr) {
             PlayerLoses = true;
-        } else {
+            if (In_Coop_Mode()) {
+
+                /*
+                **	The players lose together, so none of them may be scored as a winner.
+                */
+                for (HousesType house = HOUSE_MULTI1; house < HOUSE_COUNT; house++) {
+                    HouseClass* hptr = HouseClass::As_Pointer(house);
+                    if (hptr != NULL && hptr->IsHuman) {
+                        hptr->IsDefeated = true;
+                    }
+                }
+                End_Multiplayer_Game();
+            }
+        } else if (!In_Coop_Mode()) {
             PlayerWins = true;
         }
     }
@@ -1285,9 +1301,10 @@ void HouseClass::AI(void)
     ** Special win/lose check for multiplayer games; by-passes the
     ** trigger system.  We must wait for non-zero frame, because init
     ** may not properly set IScan etc for each house; you have to go
-    ** through each object's AI before it will be properly set.
+    ** through each object's AI before it will be properly set. In a cooperative
+    ** mission the triggers decide the outcome.
     */
-    if (Session.Type != GAME_NORMAL && !IsDefeated && !ActiveBScan && !ActiveAScan && !UScan && !ActiveIScan
+    if (!Uses_Solo_Logic() && !IsDefeated && !ActiveBScan && !ActiveAScan && !UScan && !ActiveIScan
         && !ActiveVScan && Frame > 0) {
         MPlayer_Defeated();
     }
@@ -1384,7 +1401,7 @@ void HouseClass::AI(void)
     /*
     **	Perform any expert system AI processing.
     */
-    if (IsBaseBuilding && AITimer == 0) {
+    if (IsBaseBuilding && AITimer == 0 && !In_Coop_Mode()) {
         AITimer = Expert_AI();
     }
 
@@ -3804,7 +3821,6 @@ void HouseClass::MPlayer_Defeated(void)
 
     char txt[80];
     int i, j;
-    unsigned char id;
     HouseClass* hptr;
     HouseClass* hptr2;
     int num_alive;
@@ -3966,27 +3982,45 @@ void HouseClass::MPlayer_Defeated(void)
             PlayerWins = true;
         }
 
-        /*
-        ** Add up the scores
-        */
-        Tally_Score();
+        End_Multiplayer_Game();
+    }
+}
+
+/***************************************************************************
+ * HouseClass::End_Multiplayer_Game -- Scores and disconnects a game       *
+ *                                                                         *
+ * Call this when the outcome of a multiplayer game has been decided.      *
+ *                                                                         *
+ * INPUT:                                                                  *
+ *		none.                                                               *
+ *                                                                         *
+ * OUTPUT:                                                                 *
+ *		none.                                                               *
+ *                                                                         *
+ * WARNINGS:                                                               *
+ *		The IsDefeated flags of the human houses must be up to date.        *
+ *=========================================================================*/
+void HouseClass::End_Multiplayer_Game(void)
+{
+    /*
+    ** Add up the scores
+    */
+    PlayerPtr->Tally_Score();
 
 #ifdef NETWORKING
-        /*
-        **	Destroy all the IPX connections, since we have to go through the rest
-        **	of the Main_Loop() before we detect that the game is over, and we'll
-        **	end up waiting for frame sync packets from the other machines.
-        */
-        if (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) {
-            i = 0;
-            while (Ipx.Num_Connections() && (i++ < 1000)) {
-                id = Ipx.Connection_ID(0);
-                Ipx.Delete_Connection(id);
-            }
-            Session.NumPlayers = 0;
+    /*
+    **	Destroy all the IPX connections, since we have to go through the rest
+    **	of the Main_Loop() before we detect that the game is over, and we'll
+    **	end up waiting for frame sync packets from the other machines.
+    */
+    if (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) {
+        int i = 0;
+        while (Ipx.Num_Connections() && (i++ < 1000)) {
+            Ipx.Delete_Connection(Ipx.Connection_ID(0));
         }
-#endif
+        Session.NumPlayers = 0;
     }
+#endif
 }
 
 /***************************************************************************
@@ -4387,7 +4421,13 @@ void HouseClass::Init_Data(PlayerColorType color, HousesType house, int credits)
 {
     assert(Houses.ID(this) == ID);
 
-    Credits = Control.InitialCredits = credits;
+    /*
+    **	A cooperative mission specifies the starting credits of each house in the map.
+    */
+    Control.InitialCredits = credits;
+    if (!In_Coop_Mode()) {
+        Credits = credits;
+    }
     VisibleCredits.Current = Credits;
     RemapColor = color;
     ActLike = house;
@@ -5700,7 +5740,7 @@ int HouseClass::AI_Building(void)
     if (BuildStructure != STRUCT_NONE)
         return (TICKS_PER_SECOND);
 
-    if (Session.Type == GAME_NORMAL && Base.House == Class->House) {
+    if (Uses_Solo_Logic() && Base.House == Class->House) {
         BaseNodeClass* node = Base.Next_Buildable();
         if (node) {
             BuildStructure = node->Type;
@@ -6080,7 +6120,7 @@ int HouseClass::AI_Unit(void)
         }
     }
 
-    if (Session.Type == GAME_NORMAL) {
+    if (Uses_Solo_Logic()) {
 
         int counter[UNIT_COUNT];
         memset(counter, 0x00, sizeof(counter));
@@ -6207,10 +6247,10 @@ int HouseClass::AI_Vessel(void)
         return (TICKS_PER_SECOND);
     }
 
-    if (Session.Type == GAME_NORMAL) {
+    if (Uses_Solo_Logic()) {
 
         int counter[VESSEL_COUNT];
-        if (Session.Type == GAME_NORMAL) {
+        if (Uses_Solo_Logic()) {
             memset(counter, 0x00, sizeof(counter));
         } else {
             for (VesselType index = VESSEL_FIRST; index < VESSEL_COUNT; index++) {
@@ -6332,7 +6372,7 @@ int HouseClass::AI_Infantry(void)
     if (CurInfantry >= Control.MaxInfantry)
         return (TICKS_PER_SECOND);
 
-    if (Session.Type == GAME_NORMAL) {
+    if (Uses_Solo_Logic()) {
         TechnoTypeClass const* techno = 0;
         int counter[INFANTRY_COUNT];
         memset(counter, 0x00, sizeof(counter));
@@ -7811,6 +7851,14 @@ bool HouseClass::Is_Allowed_To_Ally(HousesType house) const
  *=============================================================================================*/
 void HouseClass::Computer_Paranoid(void)
 {
+    /*
+    **	The map sets the alliances of a cooperative mission. A player taken over by the
+    **	computer must not turn against the remaining players.
+    */
+    if (In_Coop_Mode()) {
+        return;
+    }
+
     if (Session.Type != GAME_GLYPHX_MULTIPLAYER) { // Re-enable this for multiplayer if we support classic team/ally
                                                    // mode. ST - 10/29/2019
 
@@ -8136,7 +8184,7 @@ void HouseClass::Check_Pertinent_Structures(void)
     ** Game is over when no pertinent structures remain
     */
 
-    if (!Special.IsEarlyWin) {
+    if (!Special.IsEarlyWin || In_Coop_Mode()) {
         return;
     }
 

@@ -5834,7 +5834,7 @@ void BuildingClass::Repair_AI(void)
         if (Can_Repair()) {
             if (House->Available_Money() >= Rule.RepairThreshhold) {
                 if (!House->DidRepair) {
-                    if (!IsRepairing && (IsCaptured || IsToRepair || House->IsHuman || Session.Type != GAME_NORMAL)) {
+                    if (!IsRepairing && (IsCaptured || IsToRepair || House->IsHuman || !Uses_Solo_Logic())) {
                         House->DidRepair = true; // flag that this house did its repair allocation for this frame
                         Repair(1);
 
@@ -5845,7 +5845,7 @@ void BuildingClass::Repair_AI(void)
                     }
                 }
             } else {
-                if ((Session.Type != GAME_NORMAL || IsAllowedToSell) && IsTickedOff
+                if ((!Uses_Solo_Logic() || IsAllowedToSell) && IsTickedOff
                     && House->Control.TechLevel >= Rule.IQSellBack && Random_Pick(0, 50) < House->Control.TechLevel
                     && !Trigger.Is_Valid() && *this != STRUCT_CONST && Health_Ratio() < Rule.ConditionRed) {
                     Sell_Back(1);
