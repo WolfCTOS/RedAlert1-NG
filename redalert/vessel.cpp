@@ -2111,7 +2111,7 @@ void VesselClass::Read_INI(CCINIClass& ini)
                                 vessel->Strength = vessel->Class->MaxStrength;
                             //						vessel->Strength = Fixed_To_Cardinal(vessel->Class->MaxStrength,
                             //strength);
-                            if (Session.Type == GAME_NORMAL || vessel->House->IsHuman) {
+                            if (Uses_Solo_Logic() || vessel->House->IsHuman) {
                                 vessel->Assign_Mission(mission);
                                 vessel->Commence();
                             } else {

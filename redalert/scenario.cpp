@@ -82,6 +82,9 @@ extern bool UseGlyphXStartLocations;    // ST - 3/31/2020 9:54AM
 
 static void Remove_AI_Players(void);
 static void Create_Units(bool official);
+#ifndef REMASTER_BUILD
+static bool Ally_Start_Waypoints(CCINIClass& ini);
+#endif
 static CELL Clip_Scatter(CELL cell, int maxdist);
 static CELL Clip_Move(CELL cell, FacingType facing, int dist);
 
@@ -166,6 +169,7 @@ ScenarioClass::ScenarioClass(void)
     , IsTruckCrate(false)
     , IsMoneyTiberium(false)
     , EnableEvac(true)
+    , IsCoopMode(false)
     ,
 #ifdef FIXIT_VERSION_3 //	For endgame auto-sonar pulse.
 #define AUTOSONAR_PERIOD TICKS_PER_SECOND * 40
@@ -751,6 +755,62 @@ void Post_Load_Game(int load_multi)
 }
 
 /***********************************************************************************************
+ * In_Coop_Mode -- Is this a multiplayer game on a cooperative mission map?                    *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  bool; Is a cooperative mission being played?                                       *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+bool In_Coop_Mode(void)
+{
+    return (Session.Type != GAME_NORMAL && Scen.IsCoopMode);
+}
+
+/***********************************************************************************************
+ * Can_Ally_Computer -- Can players ally with computer players in this game?                   *
+ *                                                                                             *
+ *    This is always allowed in a skirmish, and in a network game if FixAIAlly is on in the    *
+ *    rules or in SPAWN.INI.                                                                   *
+ *    The map sets the alliances of a cooperative mission, so it is not allowed there.         *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  bool; Are alliances with computer players allowed?                                 *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+bool Can_Ally_Computer(void)
+{
+    if (In_Coop_Mode()) {
+        return (false);
+    }
+#ifndef REMASTER_BUILD
+    if (Session.Type == GAME_SKIRMISH) {
+        return (true);
+    }
+#endif
+    return (Rule.IsFixAIAlly || Spawner.Can_Ally_With_Computer());
+}
+
+/***********************************************************************************************
+ * Uses_Solo_Logic -- Do the computer houses and triggers follow the single player rules?      *
+ *                                                                                             *
+ *    This is the case for single player missions and for cooperative missions.                *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  bool; Should the single player rules be used?                                      *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+bool Uses_Solo_Logic(void)
+{
+    return (Session.Type == GAME_NORMAL || Scen.IsCoopMode);
+}
+
+/***********************************************************************************************
  * Clear_Scenario -- Clears all data in preparation for scenario load.                         *
  *                                                                                             *
  *    This routine will clear out all data specific to a scenario in                           *
@@ -803,6 +863,7 @@ void Clear_Scenario(void)
     ** Default setting for evac depends on session type.
     */
     Scen.EnableEvac = Session.Type == GAME_NORMAL ? true : false;
+    Scen.IsCoopMode = false;
 
     memset(Scen.GlobalFlags, 0, sizeof(Scen.GlobalFlags));
 
@@ -2232,6 +2293,12 @@ bool Read_Scenario_INI(char* fname, bool)
     BuildingTypeClass::As_Reference(STRUCT_LARVA2).Level = -1;
 #endif
 
+    /*
+    **	The rules files normally do not have this setting, so clear the value of the
+    **	previous scenario.
+    */
+    Rule.IsFixAIAlly = false;
+
     Rule.General(RuleINI);
     Rule.Recharge(RuleINI);
     Rule.AI(RuleINI);
@@ -2338,6 +2405,13 @@ bool Read_Scenario_INI(char* fname, bool)
     Scen.IsMoneyTiberium = ini.Get_Bool(BASIC, "FillSilos", Scen.IsMoneyTiberium);
     Scen.Percent = ini.Get_Int(BASIC, "Percent", Scen.Percent);
     Scen.EnableEvac = ini.Get_Bool(BASIC, "EnableEvac", Scen.EnableEvac);
+#ifndef REMASTER_BUILD
+    /*
+    **	This must be known before the houses are read, since it allows them to list
+    **	multiplayer houses as allies.
+    */
+    Scen.IsCoopMode = ini.Get_Bool(BASIC, "IsCoopMode", Scen.IsCoopMode);
+#endif
 
     /*
     **	Read in the specific information for each of the house types.  This creates
@@ -2626,14 +2700,16 @@ bool Read_Scenario_INI(char* fname, bool)
         **	Units must be created for each house.  If bases are ON, this routine
         **	will create an MCV along with the units; otherwise, it will just create
         **	a whole bunch of units.  Session.Options.UnitCount is the total # of units
-        **	to create.
+        **	to create. A cooperative mission places its own starting forces.
         */
-        if (!Debug_Map) {
+        if (!Debug_Map && !In_Coop_Mode()) {
             int save_init = ScenarioInit; // turn ScenarioInit off
             ScenarioInit = 0;
             Create_Units(ini.Get_Bool("Basic", "Official", false));
             ScenarioInit = save_init; // turn ScenarioInit back on
-            Spawner.Setup_Auto_Allies(ini);
+#ifndef REMASTER_BUILD
+            Spawner.On_Houses_Placed(Ally_Start_Waypoints(ini));
+#endif
         }
 
         /*
@@ -2757,6 +2833,9 @@ void Write_Scenario_INI(char* fname)
     ini.Put_Bool(BASIC, "FillSilos", Scen.IsMoneyTiberium);
     ini.Put_Bool(BASIC, "TruckCrate", Scen.IsTruckCrate);
     ini.Put_Int(BASIC, "Percent", Scen.Percent);
+    if (Scen.IsCoopMode) {
+        ini.Put_Bool(BASIC, "IsCoopMode", Scen.IsCoopMode);
+    }
 
     HouseClass::Write_INI(ini);
     TeamTypeClass::Write_INI(ini);
@@ -2881,9 +2960,11 @@ void Assign_Houses(void)
         }
         /*
         **	Convert the build level into an actual tech level to assign to the house.
-        **	There isn't a one-to-one correspondence.
+        **	There isn't a one-to-one correspondence. Cooperative missions set their own tech level.
         */
-        housep->Control.TechLevel = _build_tech[BuildLevel];
+        if (!In_Coop_Mode()) {
+            housep->Control.TechLevel = _build_tech[BuildLevel];
+        }
 
         housep->Assign_Handicap(Scen.Difficulty);
 
@@ -2926,16 +3007,18 @@ void Assign_Houses(void)
         //		housep->Control.MaxBuilding = 60;
         //		housep->Control.MaxVessel = 60;
         housep->IsHuman = false;
-        housep->IsStarted = true;
+        housep->IsStarted = !In_Coop_Mode();
 
         strcpy(housep->IniName, Text_String(TXT_COMPUTER));
 
-        if (Session.Type != GAME_NORMAL) {
+        if (!Uses_Solo_Logic()) {
             housep->IQ = Rule.MaxIQ;
         }
 
         housep->Init_Data((PlayerColorType)color, pref_house, Session.Options.Credits);
-        housep->Control.TechLevel = _build_tech[BuildLevel];
+        if (!In_Coop_Mode()) {
+            housep->Control.TechLevel = _build_tech[BuildLevel];
+        }
         //		housep->Control.TechLevel = BuildLevel;
 
         DiffType difficulty = Scen.CDifficulty;
@@ -3009,6 +3092,127 @@ static void Remove_AI_Players(void)
 
 #ifdef REMASTER_BUILD
 #define USE_GLYPHX_START_LOCATIONS 1
+#endif
+
+#ifndef REMASTER_BUILD
+/***********************************************************************************************
+ * Ally_Start_Waypoints -- Allies players according to the waypoints they start on.            *
+ *                                                                                             *
+ *    The map's [AutoAllyWaypoints] section gives start waypoints 0-7 a team letter. Players    *
+ *    that start on waypoints with the same letter begin the game allied. Create_Units must    *
+ *    have run, since it sets the center of each house to its start waypoint.                  *
+ *                                                                                             *
+ *    This must be called with ScenarioInit on. Make_Ally then does not make the computer      *
+ *    players paranoid.                                                                        *
+ *                                                                                             *
+ *    As in CnCNet's patch, a network game allows alliances with a computer player only if     *
+ *    the FixAIAlly rule is on. Otherwise a computer player allies its human team mates, but   *
+ *    they do not ally it.                                                                     *
+ *                                                                                             *
+ * INPUT:   ini   -- The scenario INI.                                                         *
+ *                                                                                             *
+ * OUTPUT:  bool; Were any alliances made?                                                    *
+ *                                                                                             *
+ * WARNINGS:   Does nothing if it would leave no opposing players.                             *
+ *=============================================================================================*/
+static bool Ally_Start_Waypoints(CCINIClass& ini)
+{
+    const int WAYPOINT_COUNT = 8;
+    char teams[WAYPOINT_COUNT];
+    for (int index = 0; index < WAYPOINT_COUNT; index++) {
+        char entry[4];
+        char team[4];
+        sprintf(entry, "%d", index);
+        ini.Get_String("AutoAllyWaypoints", entry, "", team, sizeof(team));
+        teams[index] = team[0];
+    }
+
+    /*
+    **	Find the team of each house from the waypoint it starts on.
+    */
+    HouseClass* houses[HOUSE_COUNT];
+    char house_team[HOUSE_COUNT];
+    int count = 0;
+    for (HousesType house = HOUSE_MULTI1; house < HOUSE_COUNT; house++) {
+        HouseClass* hptr = HouseClass::As_Pointer(house);
+        if (hptr == NULL || !hptr->IsActive || Spawner.Is_Spectator(house)) {
+            continue;
+        }
+
+        houses[count] = hptr;
+        house_team[count] = '\0';
+        for (int index = 0; index < WAYPOINT_COUNT; index++) {
+            if (Scen.Waypoint[index] != -1 && Scen.Waypoint[index] == Coord_Cell(hptr->Center)) {
+                house_team[count] = teams[index];
+                break;
+            }
+        }
+        count++;
+    }
+
+    /*
+    **	Leave the players as enemies if they are all on the same team.
+    */
+    bool opposed = false;
+    for (int index = 0; index < count; index++) {
+        if (house_team[index] == '\0' || house_team[index] != house_team[0]) {
+            opposed = true;
+        }
+    }
+    if (!opposed) {
+        return (false);
+    }
+
+    bool allied = false;
+
+    for (int index = 0; index < count; index++) {
+        for (int other = 0; other < count; other++) {
+            if (!Can_Ally_Computer() && !houses[other]->IsHuman) {
+                continue;
+            }
+            if (index != other && house_team[index] != '\0' && house_team[index] == house_team[other]) {
+                houses[index]->Make_Ally(houses[other]->Class->House);
+                allied = true;
+            }
+        }
+    }
+    return (allied);
+}
+
+/***********************************************************************************************
+ * Announce_Start_Allies -- Shows a message for each player this player starts allied with.    *
+ *                                                                                             *
+ *    This is separate from Ally_Start_Waypoints because the message list is initialized       *
+ *    after the scenario is loaded, which removes earlier messages.                            *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+void Announce_Start_Allies(void)
+{
+    if (Session.Type == GAME_NORMAL || In_Coop_Mode() || PlayerPtr == NULL) {
+        return;
+    }
+
+    for (HousesType house = HOUSE_MULTI1; house < HOUSE_COUNT; house++) {
+        HouseClass* hptr = HouseClass::As_Pointer(house);
+        if (hptr == NULL || !hptr->IsActive || hptr == PlayerPtr || !PlayerPtr->Is_Ally(house)) {
+            continue;
+        }
+
+        char buffer[80];
+        snprintf(buffer, sizeof(buffer), Text_String(TXT_HAS_ALLIED), PlayerPtr->IniName, hptr->IniName);
+        Session.Messages.Add_Message(NULL,
+                                     0,
+                                     buffer,
+                                     PlayerPtr->RemapColor,
+                                     TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW,
+                                     TICKS_PER_MINUTE * Rule.MessageDelay);
+    }
+}
 #endif
 
 /***********************************************************************************************
@@ -3220,8 +3424,18 @@ static void Create_Units(bool official)
     **	If there are insufficient waypoints to account for all players, then randomly assign
     **	starting points until there is enough.
     */
+#ifdef REMASTER_BUILD
     int deficiency = look_for - num_waypts;
-    //	int deficiency = (Session.Players.Count() + Session.Options.AIPlayers) - num_waypts;
+#else
+    // The original added random locations up to look_for on unofficial maps, so players could start away from
+    // the map's waypoints even when there were enough of them.
+    int deficiency = (Session.Players.Count() + Session.Options.AIPlayers) - num_waypts;
+    for (HousesType house = HOUSE_MULTI1; house < HOUSE_COUNT; house++) {
+        if (Spawner.Is_Spectator(house)) {
+            deficiency--;
+        }
+    }
+#endif
     if (deficiency > 0) {
         for (int index = 0; index < deficiency; index++) {
             CELL trycell = XY_Cell(Map.MapCellX + Random_Pick(0, Map.MapCellWidth - 1),

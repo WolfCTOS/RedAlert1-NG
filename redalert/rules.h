@@ -500,6 +500,13 @@ public:
     bool IsComputerParanoid : 1;
 
     /*
+    **	Can players ally with computer players in a network game? The computer player then
+    **	allies them in return. This is the FixAIAlly setting of CnCNet's patches. A skirmish
+    **	always allows it, see Can_Ally_Computer().
+    */
+    bool IsFixAIAlly : 1;
+
+    /*
     **	Should helicopters shuffle their position between firing on their
     **	target?
     */

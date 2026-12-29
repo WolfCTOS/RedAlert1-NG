@@ -886,6 +886,11 @@ public:
     void MPlayer_Defeated(void);
 
     /*
+    **	Scores a finished multiplayer game and closes its connections.
+    */
+    static void End_Multiplayer_Game(void);
+
+    /*
     ** When the game's over, this routine assigns everyone their score.
     */
     void Tally_Score(void);

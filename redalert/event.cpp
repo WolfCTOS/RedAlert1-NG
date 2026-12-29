@@ -497,9 +497,9 @@ void EventClass::Execute(void)
             Houses.Raw_Ptr(ID)->Make_Ally((HousesType)Data.General.Value);
 
             /*
-            ** Computer players accept every alliance.
+            **	A computer player accepts the alliance.
             */
-            if (Spawner.Can_Ally_With_Computer() && !house->IsHuman && Houses.Raw_Ptr(ID)->Is_Ally(house)) {
+            if (Can_Ally_Computer() && !house->IsHuman && Houses.Raw_Ptr(ID)->Is_Ally(house)) {
                 house->Make_Ally(Houses.Raw_Ptr(ID)->Class->House);
             }
         }

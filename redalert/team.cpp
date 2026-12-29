@@ -538,7 +538,7 @@ void TeamClass::AI(void)
             **	result of reinforcement logic and no longer needs to exist when there
             **	are no more team members.
             */
-            if (IsHasBeen || Session.Type != GAME_NORMAL) {
+            if (IsHasBeen || !Uses_Solo_Logic()) {
 
                 /*
                 **	If this team had no members (i.e., the team object wasn't terminated by some
@@ -663,7 +663,7 @@ void TeamClass::AI(void)
     **	Only try to recruit members for a non player controlled team.
     */
     if ((!IsMoving || (!IsFullStrength && Class->IsReinforcable))
-        && ((!House->IsHuman || !IsHasBeen) && Session.Type == GAME_NORMAL)) {
+        && ((!House->IsHuman || !IsHasBeen) && Uses_Solo_Logic())) {
         //	if ((!IsMoving || (!IsFullStrength && Class->IsReinforcable)) && ((/*!House->IsHuman ||*/ !IsHasBeen) &&
         //Session.Type == GAME_NORMAL)) {
         for (int index = 0; index < Class->ClassCount; index++) {

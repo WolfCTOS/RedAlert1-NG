@@ -142,7 +142,7 @@ The sidebar gets more rows on a higher screen if the art for it is present, for 
 - The rules come from `spawn.xdp` and `spawnam.xdp` if those files exist, instead of `rules.ini` and `aftrmath.ini`.
 - Network games connect directly, or through a CnCNet tunnel if the `[Tunnel]` section has an address. All players need this version of the game. It can't play together with the original game.
 - The results of a multiplayer game are written to `stats.dmp`.
-- Cooperative missions, recordings, and saved multiplayer games are not supported.
+- Cooperative maps with `IsCoopMode=yes` are supported, see [docs/coop-mode.md](docs/coop-mode.md). Recordings and saved multiplayer games are not.
 
 #### Running VanillaRA in the background
 

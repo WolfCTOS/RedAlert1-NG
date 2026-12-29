@@ -379,6 +379,17 @@ bool Do_Reinforcements(TeamTypeClass const* teamtype)
         return (false);
 
     /*
+    **	The map of a cooperative mission may send reinforcements to players that are not
+    **	in this game.
+    */
+    if (In_Coop_Mode()) {
+        HouseClass const* house = HouseClass::As_Pointer(teamtype->House);
+        if (house == NULL || house->IsDefeated) {
+            return (false);
+        }
+    }
+
+    /*
     **	HACK ALERT!
     **	Give this team an attack waypoint mission that will attack the waypoint location of this
     **	team if there are no team missions previously assigned.

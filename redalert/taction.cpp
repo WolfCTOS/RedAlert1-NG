@@ -596,10 +596,11 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
 
     /*
     **	Flag the house specified as the winner. Really the house value
-    **	is only used to determine if it is the player or the computer.
+    **	is only used to determine if it is the player or the computer. The players of a
+    **	cooperative mission always win together.
     */
     case TACTION_WIN:
-        if (Data.House == PlayerPtr->Class->House) {
+        if (In_Coop_Mode() || Data.House == PlayerPtr->Class->House) {
             PlayerPtr->Flag_To_Win();
         } else {
             PlayerPtr->Flag_To_Lose();
@@ -608,10 +609,11 @@ bool TActionClass::operator()(HousesType house, ObjectClass* object, int id, CEL
 
     /*
     **	Flag the house specified as the loser. The house parameter is only
-    **	used to determine if it refers to the player or the computer.
+    **	used to determine if it refers to the player or the computer. The players of a
+    **	cooperative mission always lose together.
     */
     case TACTION_LOSE:
-        if (Data.House != PlayerPtr->Class->House) {
+        if (!In_Coop_Mode() && Data.House != PlayerPtr->Class->House) {
             PlayerPtr->Flag_To_Win();
         } else {
             PlayerPtr->Flag_To_Lose();

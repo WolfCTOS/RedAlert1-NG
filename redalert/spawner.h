@@ -51,9 +51,10 @@ public:
     void Setup_Houses();
 
     /*
-    ** Allies the houses that start at waypoints of the same team in the AutoAllyWaypoints section of the map.
+    ** Call once the houses have their starting locations. Tells whether the AutoAllyWaypoints section of the map allied any
+    ** of them.
     */
-    void Setup_Auto_Allies(CCINIClass& ini);
+    void On_Houses_Placed(bool are_allied);
 
     /*
     ** Writes STATS.DMP, with the results of the match. Only the first call does anything.

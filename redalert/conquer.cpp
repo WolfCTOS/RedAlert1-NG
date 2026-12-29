@@ -4482,7 +4482,7 @@ int Owner_From_Name(char const* text)
             ownable |= HOUSEF_ALLIES;
         } else {
             HousesType h = HouseTypeClass::From_Name(text);
-            if (h != HOUSE_NONE && (h < HOUSE_MULTI1 || h > HOUSE_MULTI8)) {
+            if (h != HOUSE_NONE && (In_Coop_Mode() || h < HOUSE_MULTI1 || h > HOUSE_MULTI8)) {
                 ownable |= (1 << h);
             }
         }

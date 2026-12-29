@@ -5301,7 +5301,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         /*
         **	Don't overreact if this building can defend itself.
         */
-        if (Session.Type == GAME_NORMAL && Techno_Type_Class()->PrimaryWeapon != NULL)
+        if (Uses_Solo_Logic() && Techno_Type_Class()->PrimaryWeapon != NULL)
             return;
 
         /*
@@ -5347,7 +5347,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
                 */
                 if (!infantry->Is_Weapon_Equipped()
                     || (!(infantry->Mission >= 0 && MissionControl[infantry->Mission].IsRecruitable)
-                        && Session.Type == GAME_NORMAL))
+                        && Uses_Solo_Logic()))
                     continue;
                 //					(Mission != MISSION_GUARD_AREA || Session.Type == GAME_NORMAL)) continue;
 
@@ -5436,7 +5436,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
                 */
                 if (!unit->Is_Weapon_Equipped()
                     || (!(unit->Mission >= 0 && MissionControl[unit->Mission].IsRecruitable)
-                        && Session.Type == GAME_NORMAL))
+                        && Uses_Solo_Logic()))
                     continue;
 
                 /*
@@ -5631,7 +5631,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         **	is, unless it is owned by the computer. Normally, Tanya can't do anything substantial to a building
         **	except to blow it up.
         */
-        if ((House->IsHuman || (Session.Type == GAME_NORMAL && House->IsPlayerControl))
+        if ((House->IsHuman || (Uses_Solo_Logic() && House->IsPlayerControl))
             && source->What_Am_I() == RTTI_BUILDING && What_Am_I() == RTTI_INFANTRY
             && ((InfantryTypeClass const*)ttype)->IsBomber) {
             return (false);

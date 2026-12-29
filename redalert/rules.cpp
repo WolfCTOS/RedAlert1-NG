@@ -175,6 +175,7 @@ RulesClass::RulesClass(void)
     , OreDumpRate(2)
     , AtomDamage(1000)
     , IsComputerParanoid(true)
+    , IsFixAIAlly(false)
     , IsCurleyShuffle(false)
     , IsFlashLowPower(true)
     , IsCompEasyBonus(true)
@@ -748,6 +749,7 @@ bool RulesClass::AI(CCINIClass& ini)
         AirstripLimit = ini.Get_Int(AI, "AirstripLimit", AirstripLimit);
         IsCompEasyBonus = ini.Get_Bool(AI, "CompEasyBonus", IsCompEasyBonus);
         IsComputerParanoid = ini.Get_Bool(AI, "Paranoid", IsComputerParanoid);
+        IsFixAIAlly = ini.Get_Bool(AI, "FixAIAlly", IsFixAIAlly);
         PowerEmergencyFraction = ini.Get_Fixed(AI, "PowerEmergency", PowerEmergencyFraction);
         return (true);
     }

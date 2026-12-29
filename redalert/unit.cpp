@@ -4916,7 +4916,7 @@ void UnitClass::Read_INI(CCINIClass& ini)
                             unit->Strength = (int)unit->Class->MaxStrength * fixed(strength, 256);
                             if (unit->Strength > unit->Class->MaxStrength - 3)
                                 unit->Strength = unit->Class->MaxStrength;
-                            if (Session.Type == GAME_NORMAL || unit->House->IsHuman) {
+                            if (Uses_Solo_Logic() || unit->House->IsHuman) {
                                 unit->Assign_Mission(mission);
                                 unit->Commence();
                             } else {

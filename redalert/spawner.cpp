@@ -461,50 +461,23 @@ void SpawnerClass::Setup_Houses()
     }
 }
 
-void SpawnerClass::Setup_Auto_Allies(CCINIClass& ini)
+void SpawnerClass::On_Houses_Placed(bool are_allied)
 {
     if (!IsActive || IsSinglePlayer) {
         return;
     }
 
-    char team[MAX_PLAYERS];
-    for (int i = 0; i < MAX_PLAYERS; i++) {
-        char entry[4];
-        char value[4];
-        sprintf(entry, "%d", i);
-        ini.Get_String("AutoAllyWaypoints", entry, "", value, sizeof(value));
-        team[i] = value[0];
+    if (are_allied) {
+        HasPresetAllies = true;
     }
 
-    /*
-    ** Find the team of each house by where it starts.
-    */
-    char house_team[MAX_PLAYERS];
     for (int i = 0; i < MAX_PLAYERS; i++) {
         HousesType house = (HousesType)(HOUSE_MULTI1 + i);
         HouseClass const* hptr = HouseClass::As_Pointer(house);
 
-        house_team[i] = '\0';
         StartCells[i] = 0;
-        if (hptr == NULL || Settings_For(house) == NULL || Is_Spectator(house)) {
-            continue;
-        }
-
-        StartCells[i] = Coord_Cell(hptr->Center);
-        for (int j = 0; j < MAX_PLAYERS; j++) {
-            if (Scen.Waypoint[j] != -1 && Scen.Waypoint[j] == StartCells[i]) {
-                house_team[i] = team[j];
-                break;
-            }
-        }
-    }
-
-    for (int i = 0; i < MAX_PLAYERS; i++) {
-        for (int j = 0; j < MAX_PLAYERS; j++) {
-            if (i != j && house_team[i] != '\0' && house_team[i] == house_team[j]) {
-                HouseClass::As_Pointer((HousesType)(HOUSE_MULTI1 + i))->Make_Ally((HousesType)(HOUSE_MULTI1 + j));
-                HasPresetAllies = true;
-            }
+        if (hptr != NULL && Settings_For(house) != NULL && !Is_Spectator(house)) {
+            StartCells[i] = Coord_Cell(hptr->Center);
         }
     }
 }
