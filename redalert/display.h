@@ -329,6 +329,8 @@ private:
     static void const* ShadowShapes;
     static unsigned char ShadowTrans[(SHADOW_COL_COUNT + 1) * 256];
 
+    void Flag_Flying_Objects(void);
+    bool Is_Any_Cell_Flagged(CELL cell, short const* list) const;
     void Redraw_Icons(void);
     void Redraw_OIcons(void);
     void Redraw_Shadow(void);
