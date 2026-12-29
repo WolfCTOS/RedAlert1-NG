@@ -2167,6 +2167,12 @@ void DisplayClass::Draw_It(bool forced)
         }
 
         /*
+        **	Cells do not know about the objects flying above them, so redrawing a cell would
+        **	erase those until the next game frame. Have them redrawn as well.
+        */
+        Flag_Flying_Objects();
+
+        /*
         **	The first order of business is to redraw all the underlying icons that are
         **	flagged to be redrawn.
         */
@@ -2296,6 +2302,67 @@ void DisplayClass::Draw_It(bool forced)
 #endif
         BEnd(BENCH_TACTICAL);
     }
+}
+
+/***********************************************************************************************
+ * DisplayClass::Flag_Flying_Objects -- Flags objects above redrawn cells to be redrawn.       *
+ *                                                                                             *
+ *    The map can be drawn several times per game frame, but flying objects only flag          *
+ *    themselves to be redrawn once per game frame. This flags those that are above a cell     *
+ *    that is about to be redrawn, together with all the cells they cover.                     *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+void DisplayClass::Flag_Flying_Objects(void)
+{
+    /*
+    **	Flagging an object flags more cells, which can be below yet another object.
+    */
+    bool changed = true;
+    while (changed) {
+        changed = false;
+        for (LayerType layer = LayerType(LAYER_GROUND + 1); layer < LAYER_COUNT; layer++) {
+            for (int index = 0; index < Layer[layer].Count(); index++) {
+                ObjectClass* object = Layer[layer][index];
+                if (object->IsToDisplay || (!object->Is_Foot() && object->What_Am_I() != RTTI_BULLET)) {
+                    continue;
+                }
+
+                CELL cell = Coord_Cell(object->Coord);
+                if ((Is_Any_Cell_Flagged(cell, object->Overlap_List(true))
+                     || Is_Any_Cell_Flagged(cell, object->Occupy_List()))
+                    && object->Mark(MARK_CHANGE_REDRAW)) {
+                    changed = true;
+                }
+            }
+        }
+    }
+}
+
+/***********************************************************************************************
+ * DisplayClass::Is_Any_Cell_Flagged -- Checks if any cell in a list will be redrawn.          *
+ *                                                                                             *
+ * INPUT:   cell  -- The cell that the list is relative to.                                    *
+ *                                                                                             *
+ *          list  -- The cell offsets to check.                                                *
+ *                                                                                             *
+ * OUTPUT:  bool; Is at least one of the cells flagged to be redrawn?                          *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+bool DisplayClass::Is_Any_Cell_Flagged(CELL cell, short const* list) const
+{
+    for (; *list != REFRESH_EOL; list++) {
+        CELL newcell = cell + *list;
+        if (In_Radar(newcell) && Is_Cell_Flagged(newcell)) {
+            return (true);
+        }
+    }
+    return (false);
 }
 
 /***********************************************************************************************
