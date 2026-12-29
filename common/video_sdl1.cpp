@@ -46,6 +46,7 @@
 #include "debugstring.h"
 
 #include <SDL.h>
+#include <algorithm>
 
 extern WWKeyboardClass* Keyboard;
 static SDL_Surface* window;
@@ -225,6 +226,14 @@ void Get_Video_Mouse(int& x, int& y)
         y = hwcursor.Y;
     } else {
         SDL_GetMouseState(&x, &y);
+    }
+
+    /*
+    ** Without the focus the last known position can be at the edge of the screen, which would keep scrolling the map.
+    */
+    if (!(SDL_GetAppState() & SDL_APPINPUTFOCUS)) {
+        x = std::max(1, std::min(x, hwcursor.GameW - 2));
+        y = std::max(1, std::min(y, hwcursor.GameH - 2));
     }
 }
 

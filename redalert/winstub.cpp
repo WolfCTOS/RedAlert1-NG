@@ -43,7 +43,6 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
-#include "settings.h"
 #include "msgbox.h"
 #include "language.h"
 
@@ -79,27 +78,17 @@ unsigned int CCFocusMessage = WM_USER + 50; // Private message for receiving app
 
 void Focus_Loss(void)
 {
-#ifdef SDL_BUILD
     /*
-    ** The game waits for the focus to return when it is lost, which would stop a minimized game for good.
+    ** SDL builds keep running, with sound, when the window is minimized or loses the focus.
     */
-    if (Settings.Startup.Minimized) {
-        return;
-    }
-
-    GameInFocus = false;
-    VQA_PauseAudio();
-#endif
+#ifndef SDL_BUILD
     Theme.Suspend();
     Stop_Primary_Sound_Buffer();
+#endif
 }
 
 void Focus_Restore(void)
 {
-#ifdef SDL_BUILD
-    GameInFocus = true;
-    VQA_ResumeAudio();
-#endif
     Map.Flag_To_Redraw(true);
     Start_Primary_Sound_Buffer(true);
 
