@@ -77,7 +77,9 @@ public:
     VesselClass(NoInitClass const& x)
         : DriveClass(x)
         , Class(x)
-        , SecondaryFacing(x){};
+        , SecondaryFacing(x)
+        , DoorShutCountDown(x)
+        , PulseCountDown(x){};
     static void* operator new(size_t size) noexcept;
     static void* operator new(size_t, void* ptr)
     {

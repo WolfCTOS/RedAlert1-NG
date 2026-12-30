@@ -66,6 +66,7 @@
 
 #include "function.h"
 #include "replay.h"
+#include "replaybar.h"
 #include "spawner.h"
 #include "msgbox.h"
 #include "keyframe.h"
@@ -232,6 +233,10 @@ void Main_Game(int argc, char* argv[])
         if (Spawner.Is_Tracking_Statistics()) {
             Register_Game_Start_Time();
         }
+
+#ifndef REMASTER_BUILD
+        Start_Replay_Bar();
+#endif
 
 #ifdef SCENARIO_EDITOR
         /*
@@ -432,6 +437,9 @@ void Main_Game(int argc, char* argv[])
             if (Session.Attract) {
                 Show_Mouse();
             }
+#ifndef REMASTER_BUILD
+            Stop_Replay_Bar();
+#endif
             Stop_Playback();
         }
     }
@@ -521,6 +529,13 @@ void Keyboard_Process(KeyNumType& input)
     if (input == KN_NONE) {
         return;
     }
+#ifndef REMASTER_BUILD
+    if (Replay_Bar_Key(input)) {
+        input = KN_NONE;
+        return;
+    }
+#endif
+
     /*
     **	For network & modem, process user input for inter-player messages.
     */
@@ -1781,6 +1796,11 @@ FacingType KN_To_Facing(int input)
     return (FACING_NONE);
 }
 
+/*
+** Set if the current game frame isn't shown, because a replay is played faster than that.
+*/
+static bool IsFrameHidden = false;
+
 /***********************************************************************************************
  * Sync_Delay -- Forces the game into a 15 FPS rate.                                           *
  *                                                                                             *
@@ -1800,6 +1820,10 @@ FacingType KN_To_Facing(int input)
  *=============================================================================================*/
 static void Sync_Delay(void)
 {
+    if (IsFrameHidden) {
+        return;
+    }
+
     /*
     ** Slow down with frame limiter first.
     */
@@ -1874,6 +1898,12 @@ bool Main_Loop()
     */
     Reallocate_Big_Shape_Buffer();
 
+#ifndef REMASTER_BUILD
+    if (Hold_Replay_Frame()) {
+        return (!GameActive);
+    }
+#endif
+
     /*
     ** Sync-bug trapping code
     */
@@ -1933,10 +1963,18 @@ bool Main_Loop()
         FrameTimer = Options.GameSpeed;
     }
 
+#ifndef REMASTER_BUILD
+    IsFrameHidden = Adjust_Replay_Delay();
+#endif
+
     /*
     **	Update the display, unless we're inside a dialog.
     */
-    if (!Session.Play || !Session.Attract) {
+    if (IsFrameHidden) {
+        /*
+        **	A replay is played faster than it can be shown.
+        */
+    } else if (!Session.Play || !Session.Attract) {
         if (SpecialDialog == SDLG_NONE && GameInFocus) {
             WWMouse->Erase_Mouse(&HidPage, true);
             Map.Input(input, x, y);
@@ -2015,6 +2053,16 @@ bool Main_Loop()
     if (PlayerWins || PlayerLoses) {
         Spawner.Write_Statistics();
     }
+
+#ifndef REMASTER_BUILD
+    /*
+    **	A replay ends with its scenario.
+    */
+    if (Is_Replay_Controlled() && (PlayerWins || PlayerLoses || PlayerRestarts)) {
+        End_Replay();
+        return (!GameActive);
+    }
+#endif
 
     /*
     **	Check for player wins or loses according to global event flag.
@@ -2529,7 +2577,7 @@ void Play_Movie(char const* name, ThemeType theme, bool clrscrn, bool immediate)
     /*
     ** Don't play movies in editor mode
     */
-    if (Debug_Map) {
+    if (Debug_Map || Is_Replay_Seeking()) {
         return;
     }
 #ifdef CHEAT_KEYS
@@ -4512,14 +4560,20 @@ void Shake_The_Screen(int shakes, HousesType house)
 #else
     shakes += shakes;
 
-    Hide_Mouse();
-    SeenPage.Blit(HidPage);
+    bool is_shown = !Is_Replay_Seeking();
+    if (is_shown) {
+        Hide_Mouse();
+        SeenPage.Blit(HidPage);
+    }
     int oldyoff = 0;
     int newyoff = 0;
     while (shakes--) {
         do {
             newyoff = Sim_Random_Pick(0, 2) - 1;
         } while (newyoff == oldyoff);
+        if (!is_shown) {
+            continue;
+        }
         switch (newyoff) {
         case -1:
             HidPage.Blit(SeenPage, 0, 2, 0, 0, SeenPage.Get_Width(), SeenPage.Get_Height() - 2);
@@ -4533,8 +4587,10 @@ void Shake_The_Screen(int shakes, HousesType house)
         }
         Frame_Limiter();
     }
-    HidPage.Blit(SeenPage);
-    Show_Mouse();
+    if (is_shown) {
+        HidPage.Blit(SeenPage);
+        Show_Mouse();
+    }
 #endif
 }
 

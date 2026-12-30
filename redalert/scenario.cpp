@@ -68,6 +68,7 @@
 #include "factory.h"
 #include "carry.h"
 #include "common/framelimit.h"
+#include "common/xstraw.h"
 
 extern int PreserveVQAScreen;
 
@@ -2239,7 +2240,18 @@ bool Read_Scenario_INI(char* fname, bool)
     CCFileClass file(fname);
     //	file.Cache();
 
-    int result = ini.Load(file, true);
+    /*
+    ** A replay has its own copy of the map.
+    */
+    void const* map_data = NULL;
+    int map_size = 0;
+    int result;
+    if (Get_Playback_Map(fname, map_data, map_size)) {
+        BufferStraw straw(map_data, map_size);
+        result = ini.Load(straw, true);
+    } else {
+        result = ini.Load(file, true);
+    }
     if (result == 0) {
         //		Mono_Printf("ini.Load failed");
         GlyphX_Debug_Print("Failed to load scenario file");
@@ -2283,6 +2295,27 @@ bool Read_Scenario_INI(char* fname, bool)
     **	Reset the rules values to their initial settings.
     */
     Rule.Reset();
+
+    /*
+    **	A replay can have its own rules files. Those aren't part of the rules that the game started with.
+    */
+    if (Has_Playback_Rules()) {
+        Rule.Playback_Rules(RuleINI);
+#ifdef FIXIT_CSII
+        Rule.Playback_Rules(AftermathINI);
+#endif
+
+        /*
+        **	For civilians, remove the graphics name override from the base rules (can still be overridden in
+        **	scenario-specific INI).
+        */
+        for (int index = 0; index < InfantryTypes.Count(); index++) {
+            InfantryTypeClass* type = InfantryTypes.Ptr(index);
+            if (type->IsCivilian) {
+                type->GraphicName[0] = '\0';
+            }
+        }
+    }
 
 #ifdef FIXIT_NAME_OVERRIDE
     if (Session.Type == GAME_NORMAL) {
@@ -2781,8 +2814,13 @@ bool Write_Map_Snapshot(void)
     static char const* const BASIC = "Basic";
     CCINIClass ini;
 
+    void const* map_data = NULL;
+    int map_size = 0;
     CCFileClass scenario(Scen.ScenarioName);
-    if (scenario.Is_Available()) {
+    if (Get_Playback_Map(Scen.ScenarioName, map_data, map_size)) {
+        BufferStraw straw(map_data, map_size);
+        ini.Load(straw, true);
+    } else if (scenario.Is_Available()) {
         ini.Load(scenario, true);
     }
 
