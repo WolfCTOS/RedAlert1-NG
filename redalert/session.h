@@ -62,7 +62,7 @@ class CellClass;
 // Various limiting values
 //...........................................................................
 #define MPLAYER_BUILD_LEVEL_MAX 10 // max build level in multiplay
-#define MAX_MPLAYER_COLORS      8  // max # of colors
+#define MAX_MPLAYER_COLORS      MAX_PLAYERS // max # of colors
 
 //...........................................................................
 // Max sizes of packets we want to send
@@ -85,7 +85,7 @@ class CellClass;
 //...........................................................................
 // Values to control the multiplayer score screen
 //...........................................................................
-#define MAX_MULTI_NAMES 8 // max # names (rows) on the score screen
+#define MAX_MULTI_NAMES MAX_PLAYERS // max # names (rows) on the score screen
 #define MAX_MULTI_GAMES 4 // max # games (columns) on the score screen
 
 //...........................................................................

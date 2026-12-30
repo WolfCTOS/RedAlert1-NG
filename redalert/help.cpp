@@ -312,8 +312,8 @@ void HelpClass::Set_Text(int text)
             DrawX = X - Width;
             DrawY = Y;
         } else {
-            int right = TacPixelX + Lepton_To_Pixel(TacLeptonWidth) - 3 * RESFACTOR;
-            int bottom = TacPixelY + Lepton_To_Pixel(TacLeptonHeight) - 1 * RESFACTOR;
+            int right = TacPixelX + TacScreenWidth - 3 * RESFACTOR;
+            int bottom = TacPixelY + TacScreenHeight - 1 * RESFACTOR;
 
             DrawX = X + X_OFFSET;
             DrawY = Y + Y_OFFSET;

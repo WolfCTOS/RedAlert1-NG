@@ -1360,10 +1360,10 @@ int Com_Scenario_Dialog(bool skirmish)
     int d_house_x = d_dialog_cx - (d_house_w / 2);
     int d_house_y = d_name_y;
 
-    int d_color_w = 10 * factor;
+    int d_color_w = 6 * factor;
     int d_color_h = 9 * factor;
     int d_color_y = d_name_y;
-    int d_color_x = d_dialog_x + ((d_dialog_w / 4) * 3) - (d_color_w * 3);
+    int d_color_x = d_house_x + d_house_w + 18 * factor; // Leaves room for the button of the list of sides.
 
     int d_playerlist_w = 118 * factor;
     int d_playerlist_h = (6 * 6 * factor) + 3 * factor; // 6 rows high
@@ -1474,14 +1474,10 @@ int Com_Scenario_Dialog(bool skirmish)
     int optiontabs[] = {8};               // tabs for player list box
     char namebuf[MPLAYER_NAME_MAX] = {0}; // buffer for player's name
     bool transmit;                        // 1 = re-transmit new game options
-    int cbox_x[] = {d_color_x,
-                    d_color_x + d_color_w,
-                    d_color_x + (d_color_w * 2),
-                    d_color_x + (d_color_w * 3),
-                    d_color_x + (d_color_w * 4),
-                    d_color_x + (d_color_w * 5),
-                    d_color_x + (d_color_w * 6),
-                    d_color_x + (d_color_w * 7)};
+    int cbox_x[MAX_MPLAYER_COLORS];
+    for (int box = 0; box < MAX_MPLAYER_COLORS; box++) {
+        cbox_x[box] = d_color_x + d_color_w * box;
+    }
     bool parms_received = false; // 1 = game options received
     bool changed = false;        // 1 = user has changed an option
 
@@ -1689,8 +1685,8 @@ int Com_Scenario_Dialog(bool skirmish)
     int maxp = Rule.MaxPlayers - 2;
     aiplayersgauge.Set_Maximum(maxp);
 
-    if (Session.Options.AIPlayers > 7) {
-        Session.Options.AIPlayers = 7;
+    if (Session.Options.AIPlayers > Rule.MaxPlayers - 1) {
+        Session.Options.AIPlayers = Rule.MaxPlayers - 1;
     }
     Session.Options.AIPlayers = max(Session.Options.AIPlayers, 1);
 
@@ -1824,7 +1820,7 @@ int Com_Scenario_Dialog(bool skirmish)
                                  TBLACK,
                                  TPF_CENTER | TPF_TEXT);
                 Fancy_Text_Print(TXT_COLOR_COLON,
-                                 d_dialog_x + ((d_dialog_w / 4) * 3),
+                                 d_color_x + (d_color_w * MAX_MPLAYER_COLORS / 2),
                                  d_color_y - d_txt6_h,
                                  scheme,
                                  TBLACK,

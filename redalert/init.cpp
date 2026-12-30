@@ -1167,12 +1167,16 @@ bool Select_Game(bool fade)
                           0,                                    // BG		1,							// enable edit overflow
                           20,                                   // min,
                           MAX_MESSAGE_LENGTH - 14,              //    max for trimming overflow
-                          Lepton_To_Pixel(Map.TacLeptonWidth)); // Width in pixels of buffer
+                          Map.TacScreenWidth);                 // Width in pixels of buffer
 
 #ifndef REMASTER_BUILD
     if (!gameloaded && !Session.LoadGame) {
         Announce_Start_Allies();
     }
+#endif
+
+#ifdef NETWORKING
+    Assign_Message_Keys();
 #endif
 
     if (Session.Type != GAME_NORMAL && Session.Type != GAME_SKIRMISH && !Session.Play) {
@@ -1910,6 +1914,220 @@ void Init_Random(void)
     RandNumb = Seed;
 }
 
+#ifndef REMASTER_BUILD
+/*
+** The player colors that are not in PALETTE.CPS, from light to dark. They only use palette entries that are the same in
+** every theater and that are not animated.
+**
+** White, black and flaming blue are from the ra303p-iran patch. Fire is Nyerguds' color of that name for Tiberian Dawn,
+** matched to the palette of Red Alert.
+*/
+static unsigned char const ExtraColorRamps[][16] = {
+    {15, 15, 128, 128, 128, 132, 132, 133, 136, 137, 138, 138, 139, 139, 141, 143},   // PCOLOR_WHITE
+    {138, 139, 140, 140, 141, 141, 142, 142, 143, 143, 19, 18, 17, 17, 12, 12},       // PCOLOR_BLACK
+    {160, 161, 192, 193, 194, 195, 196, 197, 198, 198, 199, 199, 173, 174, 175, 175}, // PCOLOR_FLAMING_BLUE
+    {144, 144, 124, 124, 124, 125, 125, 3, 3, 126, 126, 126, 127, 127, 154, 155},     // PCOLOR_BRIGHT_GREEN
+    {79, 78, 1, 1, 1, 1, 1, 1, 1, 1, 1, 172, 172, 173, 174, 175},                     // PCOLOR_MAGENTA
+    {156, 5, 5, 5, 157, 157, 157, 158, 158, 159, 214, 215, 216, 218, 220, 222},       // PCOLOR_BRIGHT_YELLOW
+    {168, 169, 169, 170, 170, 171, 171, 172, 172, 173, 173, 174, 174, 175, 175, 12},  // PCOLOR_NAVY
+    {156, 157, 158, 159, 229, 229, 231, 233, 214, 215, 216, 217, 218, 219, 220, 222}, // PCOLOR_FIRE
+};
+
+/*
+** Text in these colors needs lighter shades than the units, or it can't be read on the dark background.
+*/
+static struct
+{
+    PlayerColorType Color;
+    unsigned char Shades[6];
+} const DarkColorText[] = {
+    {PCOLOR_BLACK, {132, 133, 134, 135, 136, 137}},
+    {PCOLOR_NAVY, {165, 165, 166, 167, 168, 169}},
+};
+
+/***********************************************************************************************
+ * Add_Extra_Color_Ramps -- Adds the extra player colors to the rows of PALETTE.CPS.           *
+ *                                                                                             *
+ *    The rows of the player colors have to be in the order of PlayerColorType, so this moves  *
+ *    the rows for the dialogs down.                                                           *
+ *                                                                                             *
+ * INPUT:   page  -- The page that PALETTE.CPS has been loaded to.                             *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+static void Add_Extra_Color_Ramps(GraphicViewPortClass& page)
+{
+    static_assert(ARRAY_SIZE(ExtraColorRamps) == PCOLOR_TYPE - PCOLOR_WHITE, "Every extra color needs a ramp");
+    static_assert(PCOLOR_TYPE == MAX_MPLAYER_COLORS, "Every player needs a color");
+
+    for (int row = PCOLOR_LAST; row >= PCOLOR_TYPE; row--) {
+        for (int x = 0; x < 16; x++) {
+            page.Put_Pixel(x, row, page.Get_Pixel(x, row - ARRAY_SIZE(ExtraColorRamps)));
+        }
+    }
+    for (int row = PCOLOR_WHITE; row < PCOLOR_TYPE; row++) {
+        for (int x = 0; x < 16; x++) {
+            page.Put_Pixel(x, row, ExtraColorRamps[row - PCOLOR_WHITE][x]);
+        }
+    }
+}
+
+/*
+** The menus and the score screen have palettes without most of the extra colors. These are the colors to use there.
+*/
+static struct
+{
+    RGBClass Box;
+    RGBClass Text;
+} const ExtraColorMenuShades[] = {
+    {RGBClass(239, 239, 239), RGBClass(239, 239, 239)}, // PCOLOR_WHITE
+    {RGBClass(32, 32, 32), RGBClass(150, 150, 150)},    // PCOLOR_BLACK
+    {RGBClass(36, 85, 207), RGBClass(69, 150, 231)},    // PCOLOR_FLAMING_BLUE
+    {RGBClass(0, 255, 0), RGBClass(0, 255, 0)},         // PCOLOR_BRIGHT_GREEN
+    {RGBClass(170, 0, 170), RGBClass(215, 40, 215)},    // PCOLOR_MAGENTA
+    {RGBClass(255, 215, 0), RGBClass(255, 215, 0)},     // PCOLOR_BRIGHT_YELLOW
+    {RGBClass(40, 56, 109), RGBClass(117, 134, 190)},   // PCOLOR_NAVY
+    {RGBClass(255, 93, 0), RGBClass(255, 93, 0)},       // PCOLOR_FIRE
+};
+
+static RemapControlType GameColorRemaps[ARRAY_SIZE(ExtraColorRamps)];
+
+/***********************************************************************************************
+ * Reserve_Color -- Finds a color in a palette, or adds it.                                    *
+ *                                                                                             *
+ *    A color that isn't in the palette replaces a shade of green that has another one close   *
+ *    to it. The menus have many of those, and hardly use them.                                *
+ *                                                                                             *
+ * INPUT:   palette  -- The palette.                                                           *
+ *                                                                                             *
+ *          rgb      -- The color to find.                                                     *
+ *                                                                                             *
+ *          fixed    -- The entries of the palette that can't be replaced.                     *
+ *                                                                                             *
+ *          moved    -- The entry to use instead of each entry. This is updated for the        *
+ *                      entry that is replaced.                                                *
+ *                                                                                             *
+ * OUTPUT:  Returns with the entry of the color.                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+static int Reserve_Color(PaletteClass& palette, RGBClass const& rgb, bool fixed[256], unsigned char moved[256])
+{
+    int const CLOSE_ENOUGH = 30;
+
+    int color = palette.Closest_Color(rgb);
+    if (rgb.Difference(palette[color]) > CLOSE_ENOUGH) {
+        int replaced = -1;
+        int neighbor = -1;
+        int lowest = 0;
+
+        for (int i = 0; i < 256; i++) {
+            RGBClass const& entry = palette[i];
+            if (fixed[i] || entry.Green_Component() <= entry.Red_Component()
+                || entry.Green_Component() <= entry.Blue_Component()) {
+                continue;
+            }
+            for (int j = 0; j < 256; j++) {
+                int difference = entry.Difference(palette[j]);
+                if (i != j && (replaced == -1 || difference < lowest)) {
+                    replaced = i;
+                    neighbor = j;
+                    lowest = difference;
+                }
+            }
+        }
+
+        if (replaced != -1) {
+            for (int i = 0; i < 256; i++) {
+                if (moved[i] == replaced) {
+                    moved[i] = neighbor;
+                }
+            }
+            palette[replaced] = rgb;
+            color = replaced;
+        }
+    }
+
+    fixed[color] = true;
+    return color;
+}
+
+/***********************************************************************************************
+ * Fit_Extra_Colors -- Makes the extra player colors look right with a palette.                *
+ *                                                                                             *
+ *    This changes the shades for text and boxes, and not the remap tables of the units.       *
+ *                                                                                             *
+ * INPUT:   palette  -- The palette. Some entries can be replaced.                             *
+ *                                                                                             *
+ *          page     -- The picture that uses the palette. It is updated for the replaced      *
+ *                      entries.                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   Call Restore_Extra_Colors before the palette of the game is used again.         *
+ *=============================================================================================*/
+void Fit_Extra_Colors(PaletteClass& palette, GraphicViewPortClass& page)
+{
+    static int const _percent[] = {100, 80, 60};
+
+    bool fixed[256];
+    unsigned char moved[256];
+    for (int i = 0; i < 256; i++) {
+        fixed[i] = i < 16;
+        moved[i] = i;
+    }
+    for (int color = PCOLOR_FIRST; color < PCOLOR_COUNT; color++) {
+        if (color < PCOLOR_WHITE || color >= PCOLOR_TYPE) {
+            for (int i = 80; i < 96; i++) {
+                fixed[ColorRemaps[color].RemapTable[i]] = true;
+            }
+        }
+    }
+
+    for (int index = 0; index < ARRAY_SIZE(ExtraColorMenuShades); index++) {
+        RemapControlType& remap = ColorRemaps[PCOLOR_WHITE + index];
+        RGBClass const& text = ExtraColorMenuShades[index].Text;
+
+        remap.Box = Reserve_Color(palette, ExtraColorMenuShades[index].Box, fixed, moved);
+        for (int shade = 0; shade < ARRAY_SIZE(_percent); shade++) {
+            RGBClass rgb(text.Red_Component() * _percent[shade] / 100,
+                         text.Green_Component() * _percent[shade] / 100,
+                         text.Blue_Component() * _percent[shade] / 100);
+            int color = Reserve_Color(palette, rgb, fixed, moved);
+            remap.FontRemap[10 + shade * 2] = color;
+            remap.FontRemap[11 + shade * 2] = color;
+        }
+        remap.Color = remap.FontRemap[12];
+        remap.Bright = remap.FontRemap[10];
+    }
+
+    for (int y = 0; y < page.Get_Height(); y++) {
+        for (int x = 0; x < page.Get_Width(); x++) {
+            int pixel = page.Get_Pixel(x, y) & 0xFF;
+            if (moved[pixel] != pixel) {
+                page.Put_Pixel(x, y, moved[pixel]);
+            }
+        }
+    }
+}
+
+/***********************************************************************************************
+ * Restore_Extra_Colors -- Undoes Fit_Extra_Colors for the palette of the game.                *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+void Restore_Extra_Colors(void)
+{
+    memcpy(&ColorRemaps[PCOLOR_WHITE], GameColorRemaps, sizeof(GameColorRemaps));
+}
+#endif
+
 /***********************************************************************************************
  * Load_Title_Page -- Load the background art for the title page.                              *
  *                                                                                             *
@@ -1931,6 +2149,9 @@ void Load_Title_Page(bool visible)
     const char* titlepict = RESFACTOR == 1 ? "TITLE.CPS" : "TITLE.PCX";
 
     Load_Centered_Title_Screen(titlepict, (unsigned char*)CCPalette.Get_Data());
+#ifndef REMASTER_BUILD
+    Fit_Extra_Colors(CCPalette, HidPage);
+#endif
     if (visible) {
         HidPage.Blit(SeenPage);
     }
@@ -1966,6 +2187,9 @@ static void Init_Color_Remaps(void)
     temp_page.Clear();
     Load_Picture("PALETTE.CPS", temp_page, temp_page, NULL, BM_DEFAULT);
     temp_page.Blit(HidPage);
+#ifndef REMASTER_BUILD
+    Add_Extra_Color_Ramps(HidPage);
+#endif
     for (PlayerColorType pcolor = PCOLOR_FIRST; pcolor < PCOLOR_COUNT; pcolor++) {
 
         unsigned char* ptr = ColorRemaps[pcolor].RemapTable;
@@ -1999,6 +2223,22 @@ static void Init_Color_Remaps(void)
         */
         ColorRemaps[pcolor].Box = HidPage.Get_Pixel(4, pcolor);
     }
+
+#ifndef REMASTER_BUILD
+    for (int index = 0; index < ARRAY_SIZE(DarkColorText); index++) {
+        RemapControlType& remap = ColorRemaps[DarkColorText[index].Color];
+        memcpy(&remap.FontRemap[10], DarkColorText[index].Shades, sizeof(DarkColorText[index].Shades));
+        remap.Color = DarkColorText[index].Shades[2];
+    }
+
+    /*
+    ** Keep these apart from red and dark gray on the radar.
+    */
+    ColorRemaps[PCOLOR_FIRE].Bar = 229;
+    ColorRemaps[PCOLOR_BLACK].Bar = 12;
+
+    memcpy(GameColorRemaps, &ColorRemaps[PCOLOR_WHITE], sizeof(GameColorRemaps));
+#endif
 
 #ifdef REMASTER_BUILD
     /* 12/9/2019 SKY - Swap Blue and Grey color remaps */
@@ -2137,7 +2377,7 @@ static void Init_Object_Heaps(void)
     **	Initialize the game object heaps.
     **
     **	The maximums are only the size to start with for the objects of the players, and for what they
-    **	need to fight and to produce.
+    **	need to fight and to produce. The teams don't grow, and their maximum is meant for eight players.
     */
     Vessels.Allow_Growth();
     Units.Allow_Growth();
@@ -2161,7 +2401,7 @@ static void Init_Object_Heaps(void)
     Aircraft.Set_Heap(Rule.AircraftMax);
     Triggers.Set_Heap(Rule.TriggerMax);
     TeamTypes.Set_Heap(Rule.TeamTypeMax);
-    Teams.Set_Heap(Rule.TeamMax);
+    Teams.Set_Heap(Rule.TeamMax * (MAX_PLAYERS / 8));
     Houses.Set_Heap(HOUSE_MAX);
     TriggerTypes.Set_Heap(Rule.TrigTypeMax);
     //	Weapons.Set_Heap(Rule.WeaponMax);

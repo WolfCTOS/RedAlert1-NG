@@ -43,7 +43,7 @@ static const char* On_Off(bool value)
 static const char* Field_Name(const char* prefix, int house)
 {
     static char name[5];
-    sprintf(name, "%s%c", prefix, '1' + house);
+    sprintf(name, "%s%c", prefix, "123456789ABCDEFG"[house]);
     return name;
 }
 

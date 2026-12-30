@@ -442,6 +442,7 @@ void Main_Game(int argc, char* argv[])
 #endif
             Stop_Playback();
         }
+        Map.Hide_Zoom_Layer();
     }
 
     /*
@@ -835,6 +836,23 @@ void Keyboard_Process(KeyNumType& input)
         input = KN_NONE;
     }
 
+#ifndef REMASTER_BUILD
+    /*
+    **	Zooms the tactical map. The mouse wheel only does so while the mouse is over the map, elsewhere it
+    **	scrolls the sidebar.
+    */
+    bool wheel_zoom = Settings.Mouse.WheelZoom && Map.Is_Over_Tactical(Get_Mouse_X(), Get_Mouse_Y());
+    KeyNumType wheel = (KeyNumType)(key & ~(WWKEY_SHIFT_BIT | WWKEY_CTRL_BIT | WWKEY_ALT_BIT));
+    if (key != 0 && (key == OptionsClass::KeyZoomIn || (wheel_zoom && wheel == KN_MOUSEWHEEL_UP))) {
+        Map.Zoom_View(1);
+        input = key = KN_NONE;
+    }
+    if (key != 0 && (key == OptionsClass::KeyZoomOut || (wheel_zoom && wheel == KN_MOUSEWHEEL_DOWN))) {
+        Map.Zoom_View(-1);
+        input = key = KN_NONE;
+    }
+#endif
+
     /*
     **	Scrolls the sidebar up one slot.
     */
@@ -1150,6 +1168,205 @@ void Toggle_Formation(void)
 #endif
 }
 
+#ifdef NETWORKING
+/*
+**	The recipients of a message in a network game, in the order in which the Tab key goes through them. After
+**	these two come the other players.
+*/
+enum
+{
+    MESSAGE_TO_ALL,
+    MESSAGE_TO_ALLIES,
+    MESSAGE_TO_PLAYER
+};
+
+/*
+**	The houses of the other players, in the order of the names on the radar. This does not change during a game,
+**	so that everybody keeps the same key if a player leaves.
+*/
+static HousesType MessageHouses[MAX_PLAYERS];
+static int MessageHouseCount = 0;
+
+/*
+**	The recipient of the message that is being edited, and whether the edit line shows that it can be sent.
+*/
+static int MessageRecipient = MESSAGE_TO_ALL;
+static bool IsMessageSendable = true;
+
+void Assign_Message_Keys(void)
+{
+    MessageHouseCount = 0;
+    for (int index = 0; index < MAX_PLAYERS; index++) {
+        HousesType const house = (HousesType)(HOUSE_MULTI1 + index);
+        HouseClass const* ptr = HouseClass::As_Pointer(house);
+        if (ptr != NULL && ptr != PlayerPtr && ptr->IsHuman) {
+            MessageHouses[MessageHouseCount++] = house;
+        }
+    }
+}
+
+/*
+**	Does a message to this recipient go to this connection? An alliance has to go both ways, so that nobody
+**	reads the messages of a player that they are not allied with.
+*/
+static bool Is_Message_For(int recipient, int id)
+{
+    if (recipient == MESSAGE_TO_ALL) {
+        return true;
+    }
+    if (recipient == MESSAGE_TO_ALLIES) {
+        HouseClass const* house = HouseClass::As_Pointer((HousesType)id);
+        return house != NULL && PlayerPtr->Is_Ally(house) && house->Is_Ally(PlayerPtr);
+    }
+    return MessageHouses[recipient - MESSAGE_TO_PLAYER] == id;
+}
+
+/*
+**	Can a message be sent to this recipient now? A player that sees the whole map can only send messages to
+**	everybody. QuickMatch games hide the names, so there are no messages to a single player.
+*/
+static bool Can_Send_Message(int recipient)
+{
+    if (recipient == MESSAGE_TO_ALL) {
+        return true;
+    }
+    if (Session.ObiWan || (recipient == MESSAGE_TO_ALLIES && PlayerPtr->IsDefeated)
+        || (recipient >= MESSAGE_TO_PLAYER && Spawner.IsQuickMatch)
+        || recipient >= MESSAGE_TO_PLAYER + MessageHouseCount) {
+        return false;
+    }
+    for (int index = 0; index < Ipx.Num_Connections(); index++) {
+        if (Is_Message_For(recipient, Ipx.Connection_ID(index))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void Message_To_Text(int recipient, char* text)
+{
+    if (recipient == MESSAGE_TO_ALL) {
+        strcpy(text, Text_String(TXT_TO_ALL)); // "To All:"
+    } else if (recipient == MESSAGE_TO_ALLIES) {
+        sprintf(text, Text_String(TXT_TO), Text_String(TXT_ALLIES));
+    } else {
+        sprintf(text,
+                Text_String(TXT_TO),
+                HouseClass::As_Pointer(MessageHouses[recipient - MESSAGE_TO_PLAYER])->IniName);
+    }
+}
+
+/*
+**	Starts a message to a recipient, or changes the recipient of the message that is being edited.
+*/
+static void Set_Message_Recipient(int recipient)
+{
+    TextPrintType const style = TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW;
+    int const width = 232 * RESFACTOR;
+    char text[MAX_MESSAGE_LENGTH + 32];
+
+    if (!Session.Messages.Is_Edit()) {
+        Message_To_Text(recipient, text);
+        Session.Messages.Add_Edit(Session.ColorIdx, style, text, 0, width);
+    }
+
+    /*
+    **	Leave room for the longest recipient, so that the text also fits after a change of the recipient.
+    */
+    int longest = 0;
+    Fancy_Text_Print(TXT_NONE, 0, 0, &ColorRemaps[Session.ColorIdx], TBLACK, style);
+    for (int index = 0; index < MESSAGE_TO_PLAYER + MessageHouseCount; index++) {
+        if (index == MESSAGE_TO_ALL || !Session.ObiWan) {
+            Message_To_Text(index, text);
+            longest = max(longest, (int)String_Pixel_Width(text));
+        }
+    }
+    Message_To_Text(recipient, text);
+    Session.Messages.Set_Edit_To(text, width - longest + String_Pixel_Width(text));
+
+    PlayerColorType color = Session.ColorIdx;
+    if (recipient >= MESSAGE_TO_PLAYER) {
+        color = HouseClass::As_Pointer(MessageHouses[recipient - MESSAGE_TO_PLAYER])->RemapColor;
+    }
+    Session.Messages.Set_Edit_Color(color);
+
+    MessageRecipient = recipient;
+    IsMessageSendable = true;
+    Map.Flag_To_Redraw(true);
+}
+
+/*
+**	Makes the message that is being edited grey if its recipient is gone.
+*/
+static void Check_Message_Recipient(void)
+{
+    if ((Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) && Session.Messages.Is_Edit() && IsMessageSendable
+        && !Can_Send_Message(MessageRecipient)) {
+        IsMessageSendable = false;
+        Session.Messages.Set_Edit_Color(PCOLOR_GREY);
+        Map.Flag_To_Redraw(true);
+    }
+}
+
+/*
+**	Handles the keys that start a message or change its recipient, and those that can't be used while the
+**	recipient is gone.
+*/
+static void Message_Recipient_Input(KeyNumType& input)
+{
+    KeyNumType const key = (KeyNumType)(input & ~WWKEY_SHIFT_BIT);
+    bool const is_shift = (input & WWKEY_SHIFT_BIT) != 0;
+
+    if (!Session.Messages.Is_Edit()) {
+        if (Session.Play) {
+            return;
+        }
+
+        /*
+        **	F1-F7 are for the first seven other players, F8 is for everybody, and Shift+F1-F8 are for the rest.
+        **	RETURN is also for everybody, and BACKSPACE is for the allies.
+        */
+        int recipient;
+        if (input == KN_F8 || input == KN_RETURN) {
+            recipient = MESSAGE_TO_ALL;
+        } else if (input == KN_BACKSPACE) {
+            recipient = MESSAGE_TO_ALLIES;
+        } else if (key >= KN_F1 && key <= KN_F8) {
+            recipient = MESSAGE_TO_PLAYER + (key - KN_F1) + (is_shift ? 7 : 0);
+        } else {
+            return;
+        }
+        if (Can_Send_Message(recipient)) {
+            Set_Message_Recipient(recipient);
+            input = KN_NONE;
+        }
+        return;
+    }
+
+    if (key == KN_TAB) {
+        int const count = MESSAGE_TO_PLAYER + MessageHouseCount;
+        int recipient = MessageRecipient;
+        do {
+            recipient = (recipient + (is_shift ? count - 1 : 1)) % count;
+        } while (!Can_Send_Message(recipient));
+        Set_Message_Recipient(recipient);
+        input = KN_NONE;
+        return;
+    }
+
+    Check_Message_Recipient();
+    bool const is_mouse = (input & ~KN_RLSE_BIT) == KN_LMOUSE || (input & ~KN_RLSE_BIT) == KN_RMOUSE;
+    if (!IsMessageSendable && !is_mouse && (input & 0xff) != (KN_ESC & 0xff)
+        && (input & 0xff) != (KN_BACKSPACE & 0xff)) {
+        if (Can_Send_Message(MessageRecipient)) {
+            Set_Message_Recipient(MessageRecipient);
+        } else {
+            input = KN_NONE;
+        }
+    }
+}
+#endif
+
 /***********************************************************************************************
  * Message_Input -- allows inter-player message input processing                               *
  *                                                                                             *
@@ -1168,12 +1385,8 @@ void Toggle_Formation(void)
 //#pragma off (unreferenced)
 static void Message_Input(KeyNumType& input)
 {
-#ifdef NETWORKING
-    static bool _to_allies = false; // Is the message only for the allies of the player?
-#endif
     int rc;
     char txt[MAX_MESSAGE_LENGTH + 32];
-    int id;
     //	SerialPacketType * serial_packet;
     // int i;
     KeyNumType copy_input;
@@ -1187,79 +1400,25 @@ static void Message_Input(KeyNumType& input)
     **	'to' portion.  At the other end, the buffer allocated to display the
     **	message must be MAX_MESSAGE_LENGTH plus the size of "From: xxx (house)".
     */
-    if (Session.Type != GAME_NORMAL && Session.Type != GAME_SKIRMISH && input >= KN_F1
-        && input < (KN_F1 + Session.MaxPlayers) && !Session.Messages.Is_Edit()) {
-        memset(txt, 0, 40);
 #ifdef NETWORKING
-        _to_allies = false;
+    if (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) {
+        Message_Recipient_Input(input);
+    }
 #endif
+    if ((Session.Type == GAME_NULL_MODEM || Session.Type == GAME_MODEM) && (input == KN_F1 || input == KN_F8)
+        && !Session.Messages.Is_Edit()) {
+        memset(txt, 0, 40);
 
         /*
-        **	For a serial game, send a message on F1 or F4; set 'txt' to the
-        **	"Message:" string & add an editable message to the list.
+        **	For a serial game, set 'txt' to the "Message:" string & add an editable message to the list.
         */
-        if (Session.Type == GAME_NULL_MODEM || Session.Type == GAME_MODEM) {
-            if (input == KN_F1 || input == (KN_F1 + Session.MaxPlayers - 1)) {
+        strcpy(txt, Text_String(TXT_MESSAGE)); // "Message:"
 
-                strcpy(txt, Text_String(TXT_MESSAGE)); // "Message:"
-
-                Session.Messages.Add_Edit(
-                    Session.ColorIdx, TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW, txt, 0, 232 * RESFACTOR);
-
-                Map.Flag_To_Redraw(false);
-            }
-        } else if ((Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) && !Session.Messages.Is_Edit()) {
-#ifdef NETWORKING
-            /*
-            **	For a network game:
-            **	F1-F7 = "To <name> (house):" (only allowed if we're not in ObiWan mode, and
-            **	not in QuickMatch games because they hide the names)
-            **	F8 = "To All:"
-            */
-            if (input == (KN_F1 + Session.MaxPlayers - 1)) {
-
-                Session.MessageAddress = IPXAddressClass(); // set to broadcast
-                strcpy(txt, Text_String(TXT_TO_ALL));       // "To All:"
-
-                Session.Messages.Add_Edit(
-                    Session.ColorIdx, TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW, txt, 0, 232 * RESFACTOR);
-
-                Map.Flag_To_Redraw(false);
-
-            } else if ((input - KN_F1) < Ipx.Num_Connections() && !Session.ObiWan && !Spawner.IsQuickMatch) {
-                id = Ipx.Connection_ID(input - KN_F1);
-                Session.MessageAddress = (*(Ipx.Connection_Address(id)));
-                sprintf(txt, Text_String(TXT_TO), Ipx.Connection_Name(id));
-
-                Session.Messages.Add_Edit(
-                    Session.ColorIdx, TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW, txt, 0, 232 * RESFACTOR);
-
-                Map.Flag_To_Redraw(false);
-            }
-#endif
-        }
-    }
-
-#ifdef NETWORKING
-    /*
-    **	RETURN opens a message to everyone, just like F8. BACKSPACE opens a message to the allies of
-    **	the player, unless the player is defeated.
-    */
-    if ((Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) && !Session.Play && !Session.Messages.Is_Edit()
-        && (input == KN_RETURN || (input == KN_BACKSPACE && !PlayerPtr->IsDefeated))) {
-
-        _to_allies = (input == KN_BACKSPACE);
-        Session.MessageAddress = IPXAddressClass(); // set to broadcast
-        Session.Messages.Add_Edit(Session.ColorIdx,
-                                  TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW,
-                                  _to_allies ? "To Allies:" : Text_String(TXT_TO_ALL),
-                                  0,
-                                  232 * RESFACTOR);
+        Session.Messages.Add_Edit(
+            Session.ColorIdx, TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW, txt, 0, 232 * RESFACTOR);
 
         Map.Flag_To_Redraw(false);
-        input = KN_NONE;
     }
-#endif
 
     /*
     **	Process message-system input; send the message out if RETURN is hit.
@@ -1347,42 +1506,32 @@ static void Message_Input(KeyNumType& input)
                 /*
                 **	Tell the allies that nobody else received the message.
                 */
-                if (_to_allies) {
+                if (MessageRecipient == MESSAGE_TO_ALLIES) {
                     char text[MAX_MESSAGE_LENGTH];
                     snprintf(text, sizeof(text), "(Allies): %s", Session.GPacket.Message.Buf);
                     strcpy(Session.GPacket.Message.Buf, text);
                 }
 
-                /*
-                **	If 'F4' was hit, MessageAddress will be a broadcast address; send
-                **	the message to every player we have a connection with.
-                */
-                if (Session.MessageAddress.Is_Broadcast()) {
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
+                if (MessageRecipient == MESSAGE_TO_ALL) {
                     char* ptr = &Session.GPacket.Message.Buf[0];
                     if (!strncmp(ptr, "SECRET UNITS ON ", 15) && NewUnitsEnabled) {
                         *ptr = 'X'; // force it to an odd hack so we know it was broadcast.
                         Enable_Secret_Units();
                     }
+                }
 #endif
-                    for (int i = 0; i < Ipx.Num_Connections(); i++) {
-                        if (_to_allies && !PlayerPtr->Is_Ally((HousesType)Ipx.Connection_ID(i))) {
-                            continue;
-                        }
-                        Ipx.Send_Global_Message(&Session.GPacket,
-                                                sizeof(GlobalPacketType),
-                                                1,
-                                                Ipx.Connection_Address(Ipx.Connection_ID(i)));
+
+                /*
+                **	Send the message to every connection that it is for.
+                */
+                for (int i = 0; i < Ipx.Num_Connections(); i++) {
+                    int const id = Ipx.Connection_ID(i);
+                    if (Is_Message_For(MessageRecipient, id)) {
+                        Ipx.Send_Global_Message(
+                            &Session.GPacket, sizeof(GlobalPacketType), 1, Ipx.Connection_Address(id));
                         Ipx.Service();
                     }
-                } else {
-
-                    /*
-                    **	Otherwise, MessageAddress contains the exact address to send to.
-                    **	Send to that address only.
-                    */
-                    Ipx.Send_Global_Message(&Session.GPacket, sizeof(GlobalPacketType), 1, &Session.MessageAddress);
-                    Ipx.Service();
                 }
 
                 /*
@@ -2092,6 +2241,9 @@ bool Main_Loop()
     **	Manage the inter-player message list.  If Manage() returns true, it means
     **	a message has expired & been removed, and the entire map must be updated.
     */
+#ifdef NETWORKING
+    Check_Message_Recipient();
+#endif
     if (Session.Messages.Manage()) {
         HiddenPage.Clear();
         Map.Flag_To_Redraw(true);
@@ -2648,6 +2800,7 @@ void Play_Movie(char const* name, ThemeType theme, bool clrscrn, bool immediate)
     if (Debug_Map || Is_Replay_Seeking()) {
         return;
     }
+    Map.Hide_Zoom_Layer();
 #ifdef CHEAT_KEYS
 //	Mono_Printf("A\n");
 #endif // CHEAT_KEYS
@@ -4585,7 +4738,7 @@ int Owner_From_Name(char const* text)
             ownable |= HOUSEF_ALLIES;
         } else {
             HousesType h = HouseTypeClass::From_Name(text);
-            if (h != HOUSE_NONE && (In_Coop_Mode() || h < HOUSE_MULTI1 || h > HOUSE_MULTI8)) {
+            if (h != HOUSE_NONE && (In_Coop_Mode() || h < HOUSE_MULTI1 || h >= HOUSE_MULTI1 + MAX_PLAYERS)) {
                 ownable |= (1 << h);
             }
         }
@@ -4653,10 +4806,12 @@ void Shake_The_Screen(int shakes, HousesType house)
             HidPage.Blit(SeenPage, 0, 0, 0, 2, SeenPage.Get_Width(), SeenPage.Get_Height() - 2);
             break;
         }
+        Map.Shift_Zoom_Layer(newyoff * 2);
         Frame_Limiter();
     }
     if (is_shown) {
         HidPage.Blit(SeenPage);
+        Map.Shift_Zoom_Layer(0);
         Show_Mouse();
     }
 #endif

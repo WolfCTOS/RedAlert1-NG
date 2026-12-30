@@ -749,6 +749,8 @@ bool Load_Game(const char* file_name)
         return (false);
     }
 
+    Map.Hide_Zoom_Layer();
+
     FileStraw fstraw(file);
 
     Call_Back();
@@ -857,7 +859,18 @@ bool Load_Game(const char* file_name)
 
     file.Close();
     Decode_All_Pointers();
+#ifndef REMASTER_BUILD
+    int view_x = Coord_X(Map.TacticalCoord) + Map.TacLeptonWidth / 2;
+    int view_y = Coord_Y(Map.TacticalCoord) + Map.TacLeptonHeight / 2;
+#endif
     Map.Init_IO();
+#ifndef REMASTER_BUILD
+    /*
+    **	The game may have been saved at another zoom. Show the same part of the map at the current one.
+    */
+    Map.Refit_View(Map.IsSidebarActive);
+    Map.Center_View(view_x, view_y);
+#endif
     Map.Flag_To_Redraw(true);
 
     /*

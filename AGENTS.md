@@ -2,6 +2,17 @@
 
 These instructions apply to every AI agent working in this repository.
 
+## Starting work
+
+The local `vanilla` branch can be behind GitHub. Before you read the code or change anything for a new task, run `git fetch origin` and start a new branch from the latest `origin/vanilla`, preferably in its own worktree:
+
+```sh
+git fetch origin
+git worktree add -b <branch> --no-track ../RedAlert1-NG-<branch> origin/vanilla
+```
+
+Then read `AGENTS.md` again in the new worktree, because it can be newer than the one you started with. To continue work on an existing branch, fetch and merge `origin/vanilla` into it first. Leave uncommitted changes and worktrees that are not yours alone.
+
 ## Finishing work on a branch
 
 The main branch is `vanilla`. When the work on a local branch is done, bring the branch up to date with `vanilla` and push the branch to GitHub. Do not leave finished work only on this computer.

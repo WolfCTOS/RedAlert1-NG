@@ -70,11 +70,11 @@ void Interpolate_2X_Scale_Centered(GraphicBufferClass* source, int mode)
 
 /*
 ** Converts between the cell in the middle of the tactical view and the one in its upper left corner,
-** with the sidebar open. Pass 1 to get the middle and -1 to get the corner.
+** with the sidebar open and at the current zoom. Pass 1 to get the middle and -1 to get the corner.
 */
 CELL View_Center_Offset(CELL cell, int direction)
 {
-    int x = Cell_X(cell) + direction * ((LAYOUT_WIDTH - 80 * RESFACTOR) / ICON_PIXEL_W / 2);
-    int y = Cell_Y(cell) + direction * (LAYOUT_HEIGHT / ICON_PIXEL_H / 2);
+    int x = Cell_X(cell) + direction * (Map.Screen_To_View(LAYOUT_WIDTH - 80 * RESFACTOR) / ICON_PIXEL_W / 2);
+    int y = Cell_Y(cell) + direction * (Map.Screen_To_View(LAYOUT_HEIGHT) / ICON_PIXEL_H / 2);
     return XY_Cell(Bound(x, 0, MAP_CELL_W - 1), Bound(y, 0, MAP_CELL_H - 1));
 }
