@@ -118,6 +118,7 @@ set(REDALERT_SRC
     smudge.cpp
     sounddlg.cpp
     spawner.cpp
+    spawnhouse.cpp
     spawnstats.cpp
     special.cpp
     startup.cpp
