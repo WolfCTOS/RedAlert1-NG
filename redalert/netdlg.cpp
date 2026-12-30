@@ -93,6 +93,7 @@
 
 #include "function.h"
 #include "spawner.h"
+#include "synclog.h"
 #include "common/framelimit.h"
 #include "colrlist.h"
 #include "cheklist.h"
@@ -126,7 +127,7 @@ bool Remote_Connect(void)
 {
     return false;
 }
-void Net_Reconnect_Dialog(int reconn, int fresh, int oldest_index, unsigned int timeval)
+void Net_Reconnect_Dialog(int reconn, int fresh, int oldest_index, unsigned int timeval, char const* waiting_for)
 {
 }
 #endif
@@ -477,11 +478,13 @@ void Destroy_Connection(int id, int error)
     }
 
     //------------------------------------------------------------------------
-    //	Do nothing if the house isn't human.
+    //	Do nothing if the house isn't human, or if its player is gone already.
     //------------------------------------------------------------------------
     housep = HouseClass::As_Pointer((HousesType)id);
-    if (!housep || !housep->IsHuman)
+    if (!housep || !housep->IsHuman || housep->IsDeparted)
         return;
+
+    Log_Sync_Departure((HousesType)id, error != 0);
 
     if (error != 0) {
         Spawner.On_Connection_Lost((HousesType)id);
@@ -522,18 +525,24 @@ void Destroy_Connection(int id, int error)
     Ipx.Delete_Connection(id);
 
     //------------------------------------------------------------------------
-    //	Turn the player's house over to the computer's AI
+    //	The other players may be on a different frame, so only ignore the player
+    //	from now on. The event changes the house on the same frame for everyone.
     //------------------------------------------------------------------------
-    housep->IsHuman = false;
-    housep->IQ = Rule.MaxIQ;
-    strcpy(housep->IniName, Text_String(TXT_COMPUTER));
+    housep->IsDeparted = true;
+    OutList.Add(EventClass(EventClass::REMOVE_PLAYER, id));
 
     Session.NumPlayers--;
 
     //------------------------------------------------------------------------
-    //	If we're the last player left, tell the user.
+    //	The last player left wins a spawned game at once, even if there are
+    //	computer players. The game can go on in other games, so tell the user.
     //------------------------------------------------------------------------
-    if (Session.NumPlayers == 1) {
+    if (Spawner.Is_Auto_Resign()) {
+        if (Ipx.Num_Connections() == 0) {
+            PlayerWins = true;
+            HouseClass::End_Multiplayer_Game();
+        }
+    } else if (Session.NumPlayers == 1) {
         sprintf(txt, "%s", Text_String(TXT_JUST_YOU_AND_ME));
         Session.Messages.Add_Message(NULL, 0, txt, housep->RemapColor, TPF_TEXT, Rule.MessageDelay * TICKS_PER_MINUTE);
         Map.Flag_To_Redraw(false);
@@ -4933,6 +4942,7 @@ unsigned int Compute_Name_CRC(char* name)
  *		oldest_index	IPX connection index of oldest connection 				*
  *							(only used for reconnection)									*
  *		timeval			value to print in the countdown field						*
+ *		waiting_for		names of the players that aren't connected yet; may be NULL	*
  *                                                                         *
  * OUTPUT:                                                                 *
  *		none.																						*
@@ -4943,23 +4953,24 @@ unsigned int Compute_Name_CRC(char* name)
  * HISTORY:                                                                *
  *   07/08/1995 BRR : Created.                                             *
  *=========================================================================*/
-void Net_Reconnect_Dialog(int reconn, int fresh, int oldest_index, unsigned int timeval)
+void Net_Reconnect_Dialog(int reconn, int fresh, int oldest_index, unsigned int timeval, char const* waiting_for)
 {
-    reconn;
-    fresh;
-    oldest_index;
-    timeval;
-#if (0) // PG
-    static int x, y, w, h;
-    int id;
-    char buf1[40] = {0};
-    char buf2[40] = {0};
-    char const* buf3 = "";
+    enum
+    {
+        MAX_NAME_LINES = 6
+    };
 
-    int d_txt6_h = 6 * RESFACTOR + 1;
-    int d_margin = 5 * RESFACTOR;
-
+    int const line_h = 7 * RESFACTOR;
+    int const margin = 5 * RESFACTOR;
+    int const name_lines = reconn ? 0 : MAX_NAME_LINES;
+    int const w = 220 * RESFACTOR;
+    int const h = line_h * (3 + name_lines) + margin * 6;
+    int const x = (SeenBuff.Get_Width() - w) / 2;
+    int const y = (SeenBuff.Get_Height() - h) / 2;
+    int const center = x + w / 2;
+    int const time_y = y + margin * 3 + line_h;
     RemapControlType* scheme = GadgetClass::Get_Color_Scheme();
+    char text[256];
 
     /*
     ** If we have just received input focus again after running in the background then
@@ -4970,110 +4981,49 @@ void Net_Reconnect_Dialog(int reconn, int fresh, int oldest_index, unsigned int 
         fresh = true;
     }
 
-    //------------------------------------------------------------------------
-    //	Draw the dialog from scratch
-    //------------------------------------------------------------------------
+    Hide_Mouse();
+    GraphicViewPortClass* old_page = Set_Logic_Page(SeenBuff);
+
     if (fresh) {
+        Dialog_Box(x, y, w, h);
         Fancy_Text_Print("", 0, 0, scheme, TBLACK, TPF_CENTER | TPF_TEXT);
 
-        switch (Session.Type) {
-        case GAME_IPX:
-        case GAME_INTERNET:
-        case GAME_MODEM:
-        case GAME_NULL_MODEM:
-
-            if (reconn) {
-                id = Ipx.Connection_ID(oldest_index);
-                sprintf(buf1, Text_String(TXT_RECONNECTING_TO), Ipx.Connection_Name(id));
-            } else {
-                sprintf(buf1, Text_String(TXT_WAITING_FOR_CONNECTIONS));
-            }
-            break;
-        }
-
-        sprintf(buf2, Text_String(TXT_TIME_ALLOWED), timeval + 1);
-        buf3 = Text_String(TXT_PRESS_ESC);
-
-        w = max(String_Pixel_Width(buf1), String_Pixel_Width(buf2));
-
-#ifdef FIXIT_VERSION_3
-        char szNewCancelMessage[300];
-        sprintf(szNewCancelMessage, "%s%s", buf3, TXT_WOL_CANCELMEANSFORFEIT);
-
-        if (Session.Type == GAME_INTERNET && pWolapi && pWolapi->GameInfoCurrent.bTournament) {
-            w = max(String_Pixel_Width(szNewCancelMessage),
-                    w); // * RESFACTOR;		why was it ever multiplied by this!!!?
-            w += (d_margin * 12);
+        if (reconn) {
+            snprintf(text,
+                     sizeof(text),
+                     Text_String(TXT_RECONNECTING_TO),
+                     Spawner.Shown_Name(Ipx.Connection_Name(Ipx.Connection_ID(oldest_index))));
         } else {
-            w = max(String_Pixel_Width(buf3), w) * RESFACTOR;
-            w += (d_margin * 5);
+            snprintf(text, sizeof(text), "%s", Text_String(TXT_WAITING_FOR_CONNECTIONS));
         }
-#else
-        w = max(String_Pixel_Width(buf3), w) * RESFACTOR;
-        w += (d_margin * 5);
-#endif
+        Fancy_Text_Print(text, center, y + margin * 2, scheme, TBLACK, TPF_CENTER | TPF_TEXT);
+        Fancy_Text_Print(TXT_PRESS_ESC, center, y + h - margin * 2 - line_h, scheme, TBLACK, TPF_CENTER | TPF_TEXT);
 
-        h = (d_txt6_h * 3) + (d_margin * 6);
-        x = 160 * RESFACTOR - (w / 2);
-        y = 100 * RESFACTOR - (h / 2);
+        /*
+        ** The players that aren't connected yet.
+        */
+        if (!reconn && waiting_for != NULL && waiting_for[0] != '\0') {
+            int width;
+            int height;
+            snprintf(text, sizeof(text), "%s", waiting_for);
+            Format_Window_String(text, w - margin * 6, width, height);
 
-        Hide_Mouse();
-        Set_Logic_Page(SeenBuff);
-        Dialog_Box(x, y, w, h);
-
-        Fancy_Text_Print(buf1, 160 * RESFACTOR, y + (d_margin * 2), scheme, TBLACK, TPF_CENTER | TPF_TEXT);
-
-        Fancy_Text_Print(
-            buf2, 160 * RESFACTOR, y + (d_margin * 2) + d_txt6_h + d_margin, scheme, TBLACK, TPF_CENTER | TPF_TEXT);
-
-#ifdef FIXIT_VERSION_3
-        if (Session.Type == GAME_INTERNET && pWolapi && pWolapi->GameInfoCurrent.bTournament)
-            Fancy_Text_Print(szNewCancelMessage,
-                             160 * RESFACTOR,
-                             y + (d_margin * 2) + (d_txt6_h + d_margin) * 2,
-                             scheme,
-                             TBLACK,
-                             TPF_CENTER | TPF_TEXT);
-        else
-            Fancy_Text_Print(buf3,
-                             160 * RESFACTOR,
-                             y + (d_margin * 2) + (d_txt6_h + d_margin) * 2,
-                             scheme,
-                             TBLACK,
-                             TPF_CENTER | TPF_TEXT);
-#else
-        Fancy_Text_Print(buf3,
-                         160 * RESFACTOR,
-                         y + (d_margin * 2) + (d_txt6_h + d_margin) * 2,
-                         scheme,
-                         TBLACK,
-                         TPF_CENTER | TPF_TEXT);
-#endif
-
-        Show_Mouse();
+            int line_y = time_y + line_h + margin;
+            char* line = strtok(text, "\r");
+            for (int i = 0; i < MAX_NAME_LINES && line != NULL; i++) {
+                Fancy_Text_Print("%s", center, line_y, scheme, TBLACK, TPF_CENTER | TPF_TEXT, line);
+                line_y += line_h;
+                line = strtok(NULL, "\r");
+            }
+        }
     }
-    //------------------------------------------------------------------------
-    //	Just update the timeout value on the dialog
-    //------------------------------------------------------------------------
-    else {
-        Hide_Mouse();
-        Set_Logic_Page(SeenBuff);
 
-        sprintf(buf2, Text_String(TXT_TIME_ALLOWED), timeval + 1);
+    snprintf(text, sizeof(text), Text_String(TXT_TIME_ALLOWED), timeval + 1);
+    LogicPage->Fill_Rect(x + margin * 2, time_y, x + w - margin * 2, time_y + line_h - 1, BLACK);
+    Fancy_Text_Print(text, center, time_y, scheme, TBLACK, TPF_CENTER | TPF_TEXT);
 
-        int fillx = 160 * RESFACTOR - (String_Pixel_Width(buf2) / 2) - 6;
-        LogicPage->Fill_Rect(fillx,
-                             y + (d_margin * 2) + d_txt6_h + d_margin,
-                             fillx + String_Pixel_Width(buf2) + 12,
-                             y + (d_margin * 2) + d_txt6_h + d_margin + d_txt6_h + 1 * RESFACTOR,
-                             BLACK);
-
-        Fancy_Text_Print(
-            buf2, 160 * RESFACTOR, y + (d_margin * 2) + d_txt6_h + d_margin, scheme, BLACK, TPF_CENTER | TPF_TEXT);
-
-        Show_Mouse();
-    }
-#endif
+    Set_Logic_Page(old_page);
+    Show_Mouse();
 } /* end of Net_Reconnect_Dialog */
 
 #define MAX_CHAT_PHRASE 45

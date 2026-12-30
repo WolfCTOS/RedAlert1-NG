@@ -41,6 +41,26 @@
 **	in the controlling scenario INI file. It is safe to write this structure out as a whole since
 **	it doesn't contain any embedded pointers.
 */
+/*
+**	Random numbers that all players have to agree on. The last ones are kept for the log of a game that goes out
+**	of sync.
+*/
+class ScenarioRandomClass : public RandomClass
+{
+public:
+    ScenarioRandomClass(unsigned seed = 0)
+        : RandomClass(seed)
+    {
+    }
+
+    operator int(void)
+    {
+        return (operator()());
+    };
+    int operator()(void);
+    int operator()(int minval, int maxval);
+};
+
 class ScenarioClass
 {
 public:
@@ -60,7 +80,7 @@ public:
     **	This is the source of the random numbers used in the game. This controls
     **	the game logic and thus must be in sync with any networked machines.
     */
-    RandomClass RandomNumber;
+    ScenarioRandomClass RandomNumber;
 
     /*
     **	This is the difficulty setting of the game.

@@ -119,6 +119,26 @@ public:
     bool Is_Speed_Locked() const;
 
     /*
+    ** Does the base of a player who leaves blow up, instead of going to the computer?
+    */
+    bool Is_Auto_Resign() const;
+
+    /*
+    ** The name to show for a player. QuickMatch games hide them.
+    */
+    const char* Shown_Name(const char* name) const;
+
+    /*
+    ** Can this player send the message, without the name of the receiver?
+    */
+    bool Can_Send_Chat(const char* text) const;
+
+    const char* Map_Hash() const
+    {
+        return MapHash;
+    }
+
+    /*
     ** Do the computer players keep their alliances, instead of all turning against the human players?
     */
     bool Is_Paranoia_Disabled() const;
@@ -126,6 +146,7 @@ public:
     bool IsRequested; // Was -SPAWN given?
     bool IsActive;    // Is the game being run by the spawner?
     bool IsHost;      // Is this player the host of the game?
+    bool IsChatMuted; // Allow only a fixed list of messages?
 
     /*
     ** Gameplay options. All are off when the spawner isn't active.
@@ -140,6 +161,7 @@ public:
     bool IsForcedAlliances;        // Don't allow alliances to change during the game?
     bool IsNoScreenShake;          // Don't shake the screen?
     bool IsParabombsInMultiplayer; // Allow the parabomb super weapon?
+    bool IsQuickMatch;             // Hide names, lock the speed, and don't count ships and aircraft for survival?
     bool IsSuperTeslaFix;          // Do full damage to small buildings when infantry stands on them?
 
 private:

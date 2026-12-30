@@ -124,6 +124,7 @@ set(REDALERT_SRC
     statbtn.cpp
     stats.cpp
     super.cpp
+    synclog.cpp
     tab.cpp
     taction.cpp
     target.cpp
