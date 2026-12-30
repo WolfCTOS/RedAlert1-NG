@@ -125,6 +125,9 @@ static void Put_All(Pipe& pipe, int save_net)
     **	TFixedIHeap class.
     */
     Houses.Save(pipe);
+    for (int index = 0; index < Houses.Count(); index++) {
+        Houses.Ptr(index)->Tracking().Save(pipe);
+    }
     if (!save_net)
         Call_Back();
     TeamTypes.Save(pipe);
@@ -527,6 +530,9 @@ static void Get_All(Straw& straw, int& load_net)
     **	Load the object data.
     */
     Houses.Load(straw);
+    for (int index = 0; index < Houses.Count(); index++) {
+        Houses.Ptr(index)->Tracking().Load(straw);
+    }
     TeamTypes.Load(straw);
     Teams.Load(straw);
     TriggerTypes.Load(straw);

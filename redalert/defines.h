@@ -1368,6 +1368,11 @@ inline LayerType operator++(LayerType& n)
 **	This enumerates the various bullet types. These types specify bullet's
 **	visual and explosive characteristics.
 */
+/*
+**	The most types that there can be of each kind. The number 65535 stands for no type in map files.
+*/
+#define MAX_TYPES 65535
+
 typedef enum BulletType : short
 {
     BULLET_NONE = -1,
@@ -1523,39 +1528,6 @@ inline StructType operator++(StructType& n)
     return n;
 }
 
-#define STRUCTF_NONE           0L
-#define STRUCTF_ADVANCED_TECH  (1L << STRUCT_ADVANCED_TECH)
-#define STRUCTF_IRON_CURTAIN   (1L << STRUCT_IRON_CURTAIN)
-#define STRUCTF_WEAP           (1L << STRUCT_WEAP)
-#define STRUCTF_CHRONOSPHERE   (1L << STRUCT_CHRONOSPHERE)
-#define STRUCTF_PILLBOX        (1L << STRUCT_PILLBOX)
-#define STRUCTF_CAMOPILLBOX    (1L << STRUCT_CAMOPILLBOX)
-#define STRUCTF_RADAR          (1L << STRUCT_RADAR)
-#define STRUCTF_GAP            (1L << STRUCT_GAP)
-#define STRUCTF_TURRET         (1L << STRUCT_TURRET)
-#define STRUCTF_AAGUN          (1L << STRUCT_AAGUN)
-#define STRUCTF_FLAME_TURRET   (1L << STRUCT_FLAME_TURRET)
-#define STRUCTF_CONST          (1L << STRUCT_CONST)
-#define STRUCTF_REFINERY       (1L << STRUCT_REFINERY)
-#define STRUCTF_STORAGE        (1L << STRUCT_STORAGE)
-#define STRUCTF_HELIPAD        (1L << STRUCT_HELIPAD)
-#define STRUCTF_SAM            (1L << STRUCT_SAM)
-#define STRUCTF_AIRSTRIP       (1L << STRUCT_AIRSTRIP)
-#define STRUCTF_POWER          (1L << STRUCT_POWER)
-#define STRUCTF_ADVANCED_POWER (1L << STRUCT_ADVANCED_POWER)
-#define STRUCTF_SOVIET_TECH    (1L << STRUCT_SOVIET_TECH)
-#define STRUCTF_HOSPITAL       (1L << STRUCT_HOSPITAL)
-#define STRUCTF_BARRACKS       (1L << STRUCT_BARRACKS)
-#define STRUCTF_TENT           (1L << STRUCT_TENT)
-#define STRUCTF_KENNEL         (1L << STRUCT_KENNEL)
-#define STRUCTF_REPAIR         (1L << STRUCT_REPAIR)
-#define STRUCTF_BIO_LAB        (1L << STRUCT_BIO_LAB)
-#define STRUCTF_MISSION        (1L << STRUCT_MISSION)
-#define STRUCTF_SHIP_YARD      (1L << STRUCT_SHIP_YARD)
-#define STRUCTF_SUB_PEN        (1L << STRUCT_SUB_PEN)
-#define STRUCTF_MSLO           (1L << STRUCT_MSLO)
-#define STRUCTF_FAKECONST      (1L << STRUCT_FAKECONST)
-#define STRUCTF_FAKEWEAP       (1L << STRUCT_FAKEWEAP)
 
 /**********************************************************************
 **	The overlays are enumerated here. An overlay functions similarly to
@@ -1644,7 +1616,6 @@ typedef enum InfantryType : short
 #endif
 } InfantryType;
 
-#define INFANTRYF_DOG (1L << INFANTRY_DOG)
 
 // PG inline InfantryType operator++(InfantryType &, int);
 
@@ -1697,17 +1668,6 @@ typedef enum UnitType : short
 
 // PG inline UnitType operator++(UnitType &, int);
 
-#define UNITF_HTANK     (1L << UNIT_HTANK)
-#define UNITF_MTANK     (1L << UNIT_MTANK)
-#define UNITF_MTANK2    (1L << UNIT_MTANK2)
-#define UNITF_LTANK     (1L << UNIT_LTANK)
-#define UNITF_STANK     (1L << UNIT_STANK)
-#define UNITF_APC       (1L << UNIT_APC)
-#define UNITF_MLRS      (1L << UNIT_MLRS)
-#define UNITF_JEEP      (1L << UNIT_JEEP)
-#define UNITF_HARVESTER (1L << UNIT_HARVESTER)
-#define UNITF_ARTY      (1L << UNIT_ARTY)
-#define UNITF_MCV       (1L << UNIT_MCV)
 
 /**********************************************************************
 **	The naval vessels are enumerated below.
@@ -1739,11 +1699,6 @@ typedef enum VesselType : short
 
 // inline VesselType operator++(VesselType &, int);
 
-#define VESSELF_SS        (1L << VESSEL_SS)
-#define VESSELF_DD        (1L << VESSEL_DD)
-#define VESSELF_CA        (1L << VESSEL_CA)
-#define VESSELF_TRANSPORT (1L << VESSEL_TRANSPORT)
-#define VESSELF_PT        (1L << VESSEL_PT)
 
 /**********************************************************************
 **	The various aircraft types are enumerated here. These include helicopters
@@ -1764,13 +1719,6 @@ typedef enum AircraftType : short
     AIRCRAFT_FIRST = 0
 } AircraftType;
 
-#define AIRCRAFTF_TRANSPORT (1L << AIRCRAFT_TRANSPORT)
-#define AIRCRAFTF_BADGER    (1L << AIRCRAFT_BADGER)
-#define AIRCRAFTF_U2        (1L << AIRCRAFT_U2)
-#define AIRCRAFTF_MIG       (1L << AIRCRAFT_MIG)
-#define AIRCRAFTF_YAK       (1L << AIRCRAFT_YAK)
-#define AIRCRAFTF_LONGBOW   (1L << AIRCRAFT_LONGBOW)
-#define AIRCRAFTF_HIND      (1L << AIRCRAFT_HIND)
 
 // PG inline AircraftType operator++(AircraftType &, int);
 

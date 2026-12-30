@@ -517,7 +517,9 @@ static void Add_Weapons(TypeTableClass& table)
 static void Add_Techno(TypeTableClass& table, TechnoTypeClass const& type)
 {
     table.Add("TechLevel", (int)type.Level);
-    table.Add("Prerequisite", type.Prerequisite);
+    for (int index = 0; index < type.Prerequisite.Count(); index++) {
+        table.Add("Prerequisite", BuildingTypeClass::As_Reference(type.Prerequisite[index]).Name());
+    }
     table.Add("Owner", type.Ownable);
     table.Add("DoubleOwned", (int)type.IsDoubleOwned);
     table.Add("Cost", type.Cost);

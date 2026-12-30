@@ -344,7 +344,7 @@ bool TEventClass::operator()(TDEventClass& td,
         **	Ensure that there are no more factories left.
         */
         case TEVENT_NOFACTORIES:
-            if (hptr->BScan & (STRUCTF_AIRSTRIP | STRUCTF_TENT | STRUCTF_WEAP | STRUCTF_BARRACKS | STRUCTF_CONST))
+            if (hptr->Tracking().BScan.Has_Any({STRUCT_AIRSTRIP, STRUCT_TENT, STRUCT_WEAP, STRUCT_BARRACKS, STRUCT_CONST}))
                 return (false);
             break;
 
@@ -355,7 +355,7 @@ bool TEventClass::operator()(TDEventClass& td,
             // PG_TO_FIX
             // warning C4293: '<<': shift count negative or too big, undefined behavior
             // Indeed, STRUCTF_FAKEWEAP and STRUCTF_FAKECONST don't fit in the BScan bit range. ST - 5/9/2019
-            // if (hptr->BScan & (STRUCTF_FAKECONST|STRUCTF_FAKEWEAP)) return(false);
+            // if (hptr->Tracking().BScan.Has_Any({STRUCT_FAKECONST, STRUCT_FAKEWEAP})) return(false);
             break;
 
         /*
@@ -370,9 +370,8 @@ bool TEventClass::operator()(TDEventClass& td,
         **	Verify that the structure has been built.
         */
         case TEVENT_BUILDING_EXISTS:
-            if ((hptr->ActiveBScan & (1 << Data.Structure)) == 0)
+            if (!hptr->Tracking().ActiveBScan.Has(Data.Structure))
                 return (false);
-            //				if (hptr->Get_Quantity(Data.Structure) == 0) return(false);
             break;
 
         /*
@@ -461,7 +460,7 @@ bool TEventClass::operator()(TDEventClass& td,
         **	Verify that all buildings have been destroyed.
         */
         case TEVENT_BUILDINGS_DESTROYED:
-            if (hptr->ActiveBScan)
+            if (HouseClass::Has_Base(hptr->Tracking().ActiveBScan))
                 return (false);
             break;
 
@@ -470,7 +469,7 @@ bool TEventClass::operator()(TDEventClass& td,
         **	exceptions.
         */
         case TEVENT_UNITS_DESTROYED:
-            if (hptr->ActiveUScan | hptr->ActiveIScan)
+            if (!hptr->Tracking().ActiveUScan.Is_Empty() || !hptr->Tracking().ActiveIScan.Is_Empty())
                 return (false);
             break;
 
@@ -478,7 +477,8 @@ bool TEventClass::operator()(TDEventClass& td,
         **	Verify that all buildings and units have been destroyed.
         */
         case TEVENT_ALL_DESTROYED:
-            if (hptr->ActiveBScan | hptr->ActiveUScan | hptr->ActiveIScan | hptr->ActiveVScan)
+            if (HouseClass::Has_Base(hptr->Tracking().ActiveBScan) || !hptr->Tracking().ActiveUScan.Is_Empty() || !hptr->Tracking().ActiveIScan.Is_Empty()
+                || !hptr->Tracking().ActiveVScan.Is_Empty())
                 return (false);
             break;
 

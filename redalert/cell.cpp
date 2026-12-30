@@ -2408,7 +2408,7 @@ bool CellClass::Goodie_Check(FootClass* object)
                 break;
 
                 //				case CRATE_HEAL_BASE:
-                //					if (object->House->BScan == 0) powerup = CRATE_UNIT;
+                //					if (object->House->Tracking().BScan == 0) powerup = CRATE_UNIT;
 
             case CRATE_MONEY:
                 break;
@@ -2448,24 +2448,11 @@ bool CellClass::Goodie_Check(FootClass* object)
                             ucount = 0;
                             HouseClass* hptr = Houses.Ptr(i + HOUSE_MULTI1);
                             if (hptr != NULL && !hptr->IsDefeated) {
-                                int j;
-                                for (j = 0; j < UNIT_COUNT; j++) {
-                                    ucount += hptr->QuantityU(j);
-                                }
-                                for (j = 0; j < INFANTRY_COUNT; j++) {
-                                    ucount += hptr->QuantityI(j);
-                                }
-                                for (j = 0; j < AIRCRAFT_COUNT; j++) {
-                                    ucount += hptr->QuantityA(j);
-                                }
-                                for (j = 0; j < VESSEL_COUNT; j++) {
-                                    ucount += hptr->QuantityV(j);
-                                }
-                                int bcount = 0;
-                                for (j = 0; j < STRUCT_COUNT; j++) {
-                                    bcount += hptr->QuantityB(j);
-                                }
-                                ucount += bcount / 2; // weight buildings less
+                                ucount += hptr->Tracking().UQuantity.Total();
+                                ucount += hptr->Tracking().IQuantity.Total();
+                                ucount += hptr->Tracking().AQuantity.Total();
+                                ucount += hptr->Tracking().VQuantity.Total();
+                                ucount += hptr->Tracking().BQuantity.Total() / 2; // weight buildings less
                                 minunits = min(minunits, ucount);
                             }
                         }
@@ -2484,11 +2471,11 @@ bool CellClass::Goodie_Check(FootClass* object)
             **	Possibly force it to be an MCV if there is
             **	sufficient money and no buildings left.
             */
-            if (object->House->BScan == 0
+            if (!HouseClass::Has_Base(object->House->Tracking().BScan)
                 && object->House->Available_Money() > ((BuildingTypeClass::As_Reference(STRUCT_REFINERY).Cost
                                                         + BuildingTypeClass::As_Reference(STRUCT_POWER).Cost)
                                                        * object->House->CostBias)
-                && Session.Options.Bases && !(object->House->UScan & UNITF_MCV)) {
+                && Session.Options.Bases && !object->House->Tracking().UScan.Has(UNIT_MCV)) {
                 powerup = CRATE_UNIT;
                 force_mcv = true;
             }
@@ -2497,7 +2484,8 @@ bool CellClass::Goodie_Check(FootClass* object)
             **	If the powerup is money but there is insufficient money to build a refinery but there is a construction
             **	yard available, then force the money to be enough to rebuild the refinery.
             */
-            if (powerup == CRATE_MONEY && (object->House->BScan & (STRUCTF_CONST | STRUCTF_REFINERY)) == STRUCTF_CONST
+            if (powerup == CRATE_MONEY && object->House->Tracking().BScan.Has(STRUCT_CONST)
+                && !object->House->Tracking().BScan.Has(STRUCT_REFINERY)
                 && object->House->Available_Money()
                        < BuildingTypeClass::As_Reference(STRUCT_REFINERY).Cost * object->House->CostBias) {
 
@@ -2614,7 +2602,7 @@ bool CellClass::Goodie_Check(FootClass* object)
             **	If the player has a base and a refinery, but no harvester, then give him
             **	a free one.
             */
-            if (utp == NULL && (object->House->BScan & STRUCTF_REFINERY) && !(object->House->UScan & UNITF_HARVESTER)) {
+            if (utp == NULL && object->House->Tracking().BScan.Has(STRUCT_REFINERY) && !object->House->Tracking().UScan.Has(UNIT_HARVESTER)) {
                 utp = &UnitTypeClass::As_Reference(UNIT_HARVESTER);
             }
 
