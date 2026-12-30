@@ -223,6 +223,80 @@ static HouseTypeClass const HouseMulti8(HOUSE_MULTI8,
                                         'M'           // VOICE:		Voice prefix character.
 );
 
+#ifndef REMASTER_BUILD
+static HouseTypeClass const HouseMulti9(HOUSE_MULTI9,
+                                        "Multi9",     // NAME:			House name.
+                                        TXT_CIVILIAN, // FULLNAME:	Translated house name.
+                                        "MP9",        // SUFFIX:		House file suffix.
+                                        0,            // LEMON:		Lemon vehicle frequency.
+                                        PCOLOR_WHITE, // Remap color ID number.
+                                        'M'           // VOICE:		Voice prefix character.
+);
+
+static HouseTypeClass const HouseMulti10(HOUSE_MULTI10,
+                                         "Multi10",    // NAME:			House name.
+                                         TXT_CIVILIAN, // FULLNAME:	Translated house name.
+                                         "M10",        // SUFFIX:		House file suffix.
+                                         0,            // LEMON:		Lemon vehicle frequency.
+                                         PCOLOR_BLACK, // Remap color ID number.
+                                         'M'           // VOICE:		Voice prefix character.
+);
+
+static HouseTypeClass const HouseMulti11(HOUSE_MULTI11,
+                                         "Multi11",           // NAME:			House name.
+                                         TXT_CIVILIAN,        // FULLNAME:	Translated house name.
+                                         "M11",               // SUFFIX:		House file suffix.
+                                         0,                   // LEMON:		Lemon vehicle frequency.
+                                         PCOLOR_FLAMING_BLUE, // Remap color ID number.
+                                         'M'                  // VOICE:		Voice prefix character.
+);
+
+static HouseTypeClass const HouseMulti12(HOUSE_MULTI12,
+                                         "Multi12",           // NAME:			House name.
+                                         TXT_CIVILIAN,        // FULLNAME:	Translated house name.
+                                         "M12",               // SUFFIX:		House file suffix.
+                                         0,                   // LEMON:		Lemon vehicle frequency.
+                                         PCOLOR_BRIGHT_GREEN, // Remap color ID number.
+                                         'M'                  // VOICE:		Voice prefix character.
+);
+
+static HouseTypeClass const HouseMulti13(HOUSE_MULTI13,
+                                         "Multi13",      // NAME:			House name.
+                                         TXT_CIVILIAN,   // FULLNAME:	Translated house name.
+                                         "M13",          // SUFFIX:		House file suffix.
+                                         0,              // LEMON:		Lemon vehicle frequency.
+                                         PCOLOR_MAGENTA, // Remap color ID number.
+                                         'M'             // VOICE:		Voice prefix character.
+);
+
+static HouseTypeClass const HouseMulti14(HOUSE_MULTI14,
+                                         "Multi14",            // NAME:			House name.
+                                         TXT_CIVILIAN,         // FULLNAME:	Translated house name.
+                                         "M14",                // SUFFIX:		House file suffix.
+                                         0,                    // LEMON:		Lemon vehicle frequency.
+                                         PCOLOR_BRIGHT_YELLOW, // Remap color ID number.
+                                         'M'                   // VOICE:		Voice prefix character.
+);
+
+static HouseTypeClass const HouseMulti15(HOUSE_MULTI15,
+                                         "Multi15",    // NAME:			House name.
+                                         TXT_CIVILIAN, // FULLNAME:	Translated house name.
+                                         "M15",        // SUFFIX:		House file suffix.
+                                         0,            // LEMON:		Lemon vehicle frequency.
+                                         PCOLOR_NAVY,  // Remap color ID number.
+                                         'M'           // VOICE:		Voice prefix character.
+);
+
+static HouseTypeClass const HouseMulti16(HOUSE_MULTI16,
+                                         "Multi16",    // NAME:			House name.
+                                         TXT_CIVILIAN, // FULLNAME:	Translated house name.
+                                         "M16",        // SUFFIX:		House file suffix.
+                                         0,            // LEMON:		Lemon vehicle frequency.
+                                         PCOLOR_FIRE,  // Remap color ID number.
+                                         'M'           // VOICE:		Voice prefix character.
+);
+#endif
+
 #ifdef OBSOLETE
 HouseTypeClass const* const HouseTypeClass::Pointers[HOUSE_COUNT] = {
     &HouseSpain,  &HouseGreece, &HouseUSSR,   &HouseEngland,  &HouseUkraine, &HouseGermany, &HouseFrance,
@@ -357,6 +431,16 @@ void HouseTypeClass::Init_Heap(void)
     new HouseTypeClass(HouseMulti6);
     new HouseTypeClass(HouseMulti7);
     new HouseTypeClass(HouseMulti8);
+#ifndef REMASTER_BUILD
+    new HouseTypeClass(HouseMulti9);
+    new HouseTypeClass(HouseMulti10);
+    new HouseTypeClass(HouseMulti11);
+    new HouseTypeClass(HouseMulti12);
+    new HouseTypeClass(HouseMulti13);
+    new HouseTypeClass(HouseMulti14);
+    new HouseTypeClass(HouseMulti15);
+    new HouseTypeClass(HouseMulti16);
+#endif
 }
 
 /***********************************************************************************************

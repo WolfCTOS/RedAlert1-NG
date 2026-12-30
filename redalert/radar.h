@@ -109,6 +109,7 @@ public:
     ** Toggles player names on & off
     */
     void Player_Names(bool on);
+    bool Next_Names_Page(void);
     int Is_Player_Names(void)
     {
         return IsPlayerNames;

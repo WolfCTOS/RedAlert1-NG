@@ -29,7 +29,7 @@ It has no effect in a single player game or in the Remastered DLL. In a co-op ma
 
 `[AutoAllyWaypoints]` is for normal multiplayer maps. It has no effect in co-op, where
 players do not start on waypoints, or in the Remastered DLL. Give each start waypoint, 0
-to 7, a team letter:
+to 15, a team letter:
 
 ```ini
 [AutoAllyWaypoints]

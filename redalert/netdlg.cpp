@@ -725,10 +725,10 @@ static int Net_Join_Dialog(void)
     int d_house_y = d_name_y;
 #endif
 
-    int d_color_w = 10 * RESFACTOR;
+    int d_color_w = 6 * RESFACTOR;
     int d_color_h = 9 * RESFACTOR;
     int d_color_y = d_name_y;
-    int d_color_x = d_dialog_x + ((d_dialog_w / 4) * 3) - (d_color_w * 3);
+    int d_color_x = d_house_x + d_house_w + 18 * RESFACTOR; // Leaves room for the button of the list of sides.
 
     int d_gamelist_w = 155 * RESFACTOR;
     int d_gamelist_h = ((6 * 6) + 3) * RESFACTOR; // 6 rows high
@@ -848,16 +848,10 @@ static int Net_Join_Dialog(void)
     RedrawType display = REDRAW_ALL; // redraw level
     bool process = true;             // process while true
     KeyNumType input;
-    int cbox_x[] = {
-        d_color_x,
-        d_color_x + d_color_w,
-        d_color_x + (d_color_w * 2),
-        d_color_x + (d_color_w * 3),
-        d_color_x + (d_color_w * 4),
-        d_color_x + (d_color_w * 5),
-        d_color_x + (d_color_w * 6),
-        d_color_x + (d_color_w * 7),
-    };
+    int cbox_x[MAX_MPLAYER_COLORS];
+    for (int box = 0; box < MAX_MPLAYER_COLORS; box++) {
+        cbox_x[box] = d_color_x + d_color_w * box;
+    }
     char housetext[25] = ""; // buffer for house droplist
     int isdropped = 0;
 
@@ -1195,7 +1189,7 @@ static int Net_Join_Dialog(void)
 #endif
 
                     Fancy_Text_Print(TXT_COLOR_COLON,
-                                     d_dialog_x + ((d_dialog_w / 4) * 3),
+                                     d_color_x + (d_color_w * MAX_MPLAYER_COLORS / 2),
                                      d_color_y - d_txt6_h,
                                      scheme,
                                      TBLACK,
@@ -4776,7 +4770,8 @@ static JoinEventType Get_NewGame_Responses(ColorListClass* playerlist, int* colo
             //	otherwise, give him the 1st available color.  Mark the color we
             //	give him as used.
             //..................................................................
-            if (color_used[Session.GPacket.PlayerInfo.Color] == 0) {
+            if ((unsigned)Session.GPacket.PlayerInfo.Color < MAX_MPLAYER_COLORS
+                && color_used[Session.GPacket.PlayerInfo.Color] == 0) {
                 who->Player.Color = Session.GPacket.PlayerInfo.Color;
             } else {
                 for (i = 0; i < MAX_MPLAYER_COLORS; i++) {

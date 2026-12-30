@@ -1762,6 +1762,17 @@ void Multi_Score_Presentation(void)
         }
     }
 
+    /*
+    ** Move the rows closer together when there are too many of them to fit above the text at the bottom.
+    */
+    int rows = 0;
+    for (i = 0; i < MAX_MULTI_NAMES; i++) {
+        if (strlen(Session.Score[i].Name)) {
+            rows++;
+        }
+    }
+    int const row_height = (rows > 11) ? 8 : 12;
+
     int y = 41;
     for (i = 0; i < MAX_MULTI_NAMES; i++) {
         if (strlen(Session.Score[i].Name)) {
@@ -1784,7 +1795,7 @@ void Multi_Score_Presentation(void)
                     Call_Back_Delay(6);
                 }
             }
-            y += 12;
+            y += row_height;
         }
     }
 

@@ -127,7 +127,7 @@ public:
     ** This field controls whether an area is being jammed by a gap
     ** generator.
     */
-    unsigned short Jammed;
+    unsigned int Jammed;
 
     /*
     **	This is the trigger ID for any trigger that might be attached to

@@ -1084,9 +1084,13 @@ static void Message_Input(KeyNumType& input)
     **	To send the message, calling Get_Edit_Buf retrieves the buffer minus the
     **	'to' portion.  At the other end, the buffer allocated to display the
     **	message must be MAX_MESSAGE_LENGTH plus the size of "From: xxx (house)".
+    **
+    **	Only F1-F8 are for messages, because the map bookmarks use F9-F12. In a larger game, only the
+    **	first seven of the other players have their own key.
     */
-    if (Session.Type != GAME_NORMAL && Session.Type != GAME_SKIRMISH && input >= KN_F1
-        && input < (KN_F1 + Session.MaxPlayers) && !Session.Messages.Is_Edit()) {
+    int const message_keys = min(Session.MaxPlayers, 8);
+    if (Session.Type != GAME_NORMAL && Session.Type != GAME_SKIRMISH && input >= KN_F1 && input < (KN_F1 + message_keys)
+        && !Session.Messages.Is_Edit()) {
         memset(txt, 0, 40);
 
         /*
@@ -1094,7 +1098,7 @@ static void Message_Input(KeyNumType& input)
         **	"Message:" string & add an editable message to the list.
         */
         if (Session.Type == GAME_NULL_MODEM || Session.Type == GAME_MODEM) {
-            if (input == KN_F1 || input == (KN_F1 + Session.MaxPlayers - 1)) {
+            if (input == KN_F1 || input == (KN_F1 + message_keys - 1)) {
 
                 strcpy(txt, Text_String(TXT_MESSAGE)); // "Message:"
 
@@ -1110,7 +1114,7 @@ static void Message_Input(KeyNumType& input)
             **	F1-F7 = "To <name> (house):" (only allowed if we're not in ObiWan mode)
             **	F8 = "To All:"
             */
-            if (input == (KN_F1 + Session.MaxPlayers - 1)) {
+            if (input == (KN_F1 + message_keys - 1)) {
 
                 Session.MessageAddress = IPXAddressClass(); // set to broadcast
                 strcpy(txt, Text_String(TXT_TO_ALL));       // "To All:"
@@ -4327,7 +4331,7 @@ int Owner_From_Name(char const* text)
             ownable |= HOUSEF_ALLIES;
         } else {
             HousesType h = HouseTypeClass::From_Name(text);
-            if (h != HOUSE_NONE && (In_Coop_Mode() || h < HOUSE_MULTI1 || h > HOUSE_MULTI8)) {
+            if (h != HOUSE_NONE && (In_Coop_Mode() || h < HOUSE_MULTI1 || h >= HOUSE_MULTI1 + MAX_PLAYERS)) {
                 ownable |= (1 << h);
             }
         }

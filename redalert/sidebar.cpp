@@ -2461,7 +2461,7 @@ void SidebarClass::Zoom_Mode_Control(void)
         } else {
             if (!Spying_On_House() && !Is_Player_Names()) {
                 Player_Names(true);
-            } else {
+            } else if (!Is_Player_Names() || !Next_Names_Page()) {
                 Player_Names(false);
                 if (!Spy_Next_House()) {
                     Zoom_Mode(Coord_Cell(TacticalCoord));
@@ -2470,7 +2470,9 @@ void SidebarClass::Zoom_Mode_Control(void)
         }
     } else {
         if (Session.Type != GAME_NORMAL) {
-            Player_Names(Is_Player_Names() == 0);
+            if (!Is_Player_Names() || !Next_Names_Page()) {
+                Player_Names(Is_Player_Names() == 0);
+            }
         }
     }
 }

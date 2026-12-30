@@ -134,6 +134,17 @@ GameHeight=720
 
 The sidebar gets more rows on a higher screen if the art for it is present, for example in the `EXPAND3.MIX` of the CnCNet version. Like that version, VanillaRA loads `EXPAND3.MIX` to `EXPAND9.MIX`, `MOVIES-1.MIX` to `MOVIES-10.MIX`, `MOVIES-TLF.MIX`, `CAMPAIGN.MIX`, `AFTERMATH.MIX` and `COUNTERSTRIKE.MIX` when they exist.
 
+#### Games with 16 players in VanillaRA
+
+Skirmish and network games can have up to 16 players, including computer players. Everybody in a network game needs a version that supports this, also in games with fewer players. The Remastered build still has the limit of eight players.
+
+- The new colors are white, black, flaming blue, bright green, magenta, bright yellow, navy and fire. White, black and flaming blue come from the [ra303p-iran](https://github.com/mvdhout1992/ra303p-iran) patch, and fire is based on a color of Nyerguds' Tiberian Dawn patches.
+- Players start on waypoints 0 to 15 of the map. If a map has fewer start waypoints than players, the others start on random positions. A game with more than eight players only uses waypoints 8 to 15 that are on passable ground inside the map.
+- Computer players only get the new colors in games with more than eight players.
+- The radar shows eight names at a time. The map button goes to the next page.
+- F1 to F8 only send messages to the first seven other players and to everybody.
+- `Players` in the `[Maximums]` section of the rules can lower the limit. A value of 8 is ignored, because that is what the original `rules.ini` has.
+
 #### Replays in VanillaRA
 
 Every campaign, skirmish and multiplayer game that is started from the menu is recorded to a `game-<date>-<time>.replay` file in the directory of the save games. To play one back, choose _Load Game/Replay_ in the main menu. Each mission or restart gets its own file, and a recording ends when a saved game is loaded.
@@ -149,9 +160,10 @@ AutoSaveReplays=no
 
 `vanillara.exe -SPAWN` starts the game that is described in `spawn.ini`, without showing the menu. The file has the format that the CnCNet 5 client writes. The game exits when the match is over.
 
-- Skirmish games, network games with up to eight players and computer players, and single player missions are supported, as are starting positions, handicaps, teams and spectators.
+- Skirmish games, network games with up to 16 players and computer players, and single player missions are supported, as are starting positions, handicaps, teams and spectators.
 - The rules come from `spawn.xdp` and `spawnam.xdp` if those files exist, instead of `rules.ini` and `aftrmath.ini`.
 - Network games connect directly, or through a CnCNet tunnel if the `[Tunnel]` section has an address. All players need this version of the game. It can't play together with the original game.
+- Colors 8 to 15 are white, black, flaming blue, bright green, magenta, bright yellow, navy and fire. The sections for houses go up to `Multi16`, and alliances up to `HouseAllyFifteen`. Alliances use house numbers 12 to 27 for `Multi1` to `Multi16`.
 - The results of a multiplayer game are written to `stats.dmp`.
 - Cooperative maps with `IsCoopMode=yes` are supported, see [docs/coop-mode.md](docs/coop-mode.md). Recordings and saved multiplayer games are not.
 

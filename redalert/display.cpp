@@ -394,6 +394,10 @@ void DisplayClass::Init_Theater(TheaterType theater)
 
     OriginalPalette = GamePalette;
 
+#ifndef REMASTER_BUILD
+    Restore_Extra_Colors();
+#endif
+
     Build_Fading_Table(GamePalette.Get_Data(), FadingGreen, GREEN, 110);
 
     Build_Fading_Table(GamePalette.Get_Data(), FadingYellow, YELLOW, 140);

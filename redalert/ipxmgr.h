@@ -135,7 +135,7 @@ This is Virgin Interactive Entertainment's registered socket ID.
 This is the maximum number of IPX connections supported.  Just change this
 value to support more.
 ---------------------------------------------------------------------------*/
-#define CONNECT_MAX 7
+#define CONNECT_MAX (MAX_PLAYERS - 1)
 
 /*---------------------------------------------------------------------------
 These routines report the location & length of the real-mode routine, as

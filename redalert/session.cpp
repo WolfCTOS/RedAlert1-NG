@@ -161,7 +161,7 @@ SessionClass::SessionClass(void)
     ObiWan = 0;
     Solo = 0;
 
-    MaxPlayers = 8;
+    MaxPlayers = MAX_PLAYERS;
     NumPlayers = 0;
 
     MaxAhead = 5;
@@ -579,7 +579,7 @@ void SessionClass::Read_MultiPlayer_Settings(void)
         ini.Get_String("MultiPlayer", "Handle", "Noname", Handle, sizeof(Handle));
 
         //	Get the player's last-used Color
-        PrefColor = (PlayerColorType)ini.Get_Int("MultiPlayer", "Color", 0);
+        PrefColor = (PlayerColorType)Bound(ini.Get_Int("MultiPlayer", "Color", 0), 0, MAX_MPLAYER_COLORS - 1);
 #ifdef FIXIT_VERSION_3
         int iSide = ini.Get_Int("MultiPlayer", "Side", HOUSE_USSR);
         iSide = max(2, min(6, iSide));
