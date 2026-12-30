@@ -140,6 +140,7 @@ set(REDALERT_SRC
     trigger.cpp
     trigtype.cpp
     txtlabel.cpp
+    typetable.cpp
     udata.cpp
     unit.cpp
     vdata.cpp

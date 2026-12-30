@@ -63,6 +63,7 @@
 #include <time.h>
 #include "replay.h"
 #include "spawner.h"
+#include "typetable.h"
 #include "msgbox.h"
 #include "textbtn.h"
 #include "factory.h"
@@ -551,6 +552,9 @@ bool Read_Scenario(char* name)
             }
         }
 #endif
+        if (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) {
+            ScenarioCRC = Match_Checksum(name);
+        }
         Fill_In_Data();
 #ifdef REMASTER_BUILD
         // Sets view dimensions to whole map for the way the remaster works.
@@ -2381,13 +2385,6 @@ bool Read_Scenario_INI(char* fname, bool)
     ** Init the Scenario CRC value
     */
     ScenarioCRC = 0;
-#ifdef TOFIX
-    len = strlen(buffer);
-    for (int i = 0; i < len; i++) {
-        val = (unsigned char)buffer[i];
-        Add_CRC(&ScenarioCRC, (unsigned int)val);
-    }
-#endif
 
     /*
     **	Fetch the appropriate movie names from the INI file.
