@@ -935,32 +935,7 @@ bool Load_Game(const char* file_name)
     /*
     **	Reset the rules values to their initial settings.
     */
-    /*
-    **	The rules files normally do not have this setting, so clear the value of the
-    **	previous scenario.
-    */
-    Rule.IsFixAIAlly = false;
-
-    Rule.General(RuleINI);
-    Rule.Recharge(RuleINI);
-    Rule.AI(RuleINI);
-    Rule.Powerups(RuleINI);
-    Rule.Land_Types(RuleINI);
-    Rule.Themes(RuleINI);
-    Rule.IQ(RuleINI);
-    Rule.Objects(RuleINI);
-    Rule.Difficulty(RuleINI);
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98 - But does this incorporate *changes*? - NO.
-    Rule.General(AftermathINI);
-    Rule.Recharge(AftermathINI);
-    Rule.AI(AftermathINI);
-    Rule.Powerups(AftermathINI);
-    Rule.Land_Types(AftermathINI);
-    Rule.Themes(AftermathINI);
-    Rule.IQ(AftermathINI);
-    Rule.Objects(AftermathINI);
-    Rule.Difficulty(AftermathINI);
-#endif
+    Rule.Reset();
 
     /*
     **	Override any rules values specified in this

@@ -61,6 +61,8 @@ class RulesClass
 public:
     RulesClass(void);
 
+    void Save_Defaults(void);
+    void Reset(void);
     bool Process(CCINIClass& file);
     bool General(CCINIClass& ini);
     bool MPlayer(CCINIClass& ini);

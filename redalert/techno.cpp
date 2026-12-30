@@ -369,7 +369,11 @@ int TechnoClass::What_Weapon_Should_I_Use(TARGET target) const
     */
     ArmorType armor = ARMOR_WOOD;
     if (Is_Target_Object(target)) {
-        armor = As_Object(target)->Class_Of().Armor;
+        ObjectClass const* object = As_Object(target);
+        if (object == NULL) {
+            return (0);
+        }
+        armor = object->Class_Of().Armor;
     }
 
     TechnoTypeClass const* ttype = Techno_Type_Class();
@@ -4119,12 +4123,16 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
                 **	The warhead to use is based on the weapon this object is equipped with.
                 */
                 WarheadType wh = WARHEAD_HE;
-                if (Techno_Type_Class()->PrimaryWeapon != NULL) {
+                if (Techno_Type_Class()->PrimaryWeapon != NULL
+                    && Techno_Type_Class()->PrimaryWeapon->WarheadPtr != NULL) {
                     wh = WarheadType(Techno_Type_Class()->PrimaryWeapon->WarheadPtr->ID);
                 }
 
                 int damage = Techno_Type_Class()->MaxStrength;
-                new AnimClass(Combat_Anim(damage, wh, Map[Center_Coord()].Land_Type()), Center_Coord());
+                AnimType anim = Combat_Anim(damage, wh, Map[Center_Coord()].Land_Type());
+                if (anim != ANIM_NONE) {
+                    new AnimClass(anim, Center_Coord());
+                }
                 int radius = damage * Rule.ExplosionSpread;
                 //				int radius = damage/2;
                 Wide_Area_Damage(Center_Coord(), radius, damage, source, wh);
@@ -7099,7 +7107,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         return (false);
     }
 
-    int TechnoTypeClass::Legal_Placement(CELL pos) const
+    int TechnoTypeClass::Legal_Placement(CELL pos, ObjectClass const* ignore) const
     {
         if (pos == -1)
             return (0);
@@ -7117,7 +7125,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
             if (!Map.In_Radar(cell))
                 return (false);
             if (build) {
-                if (!Map[cell].Is_Clear_To_Build(Speed)) {
+                if (!Map[cell].Is_Clear_To_Build(Speed, ignore)) {
                     return (0);
                 }
             } else {

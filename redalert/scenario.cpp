@@ -2281,13 +2281,9 @@ bool Read_Scenario_INI(char* fname, bool)
     /*
     **	Reset the rules values to their initial settings.
     */
+    Rule.Reset();
+
 #ifdef FIXIT_NAME_OVERRIDE
-    for (int index = 0; index < ARRAY_SIZE(NameOverride); index++) {
-        if (NameOverride[index] != NULL)
-            free((void*)NameOverride[index]);
-        NameOverride[index] = NULL;
-        NameIDOverride[index] = 0;
-    }
     if (Session.Type == GAME_NORMAL) {
         Special.IsShadowGrow = false;
     }
@@ -2301,58 +2297,7 @@ bool Read_Scenario_INI(char* fname, bool)
     //	Session.Messages.Add_Message(NULL, 0, NULL, PCOLOR_GREEN, TPF_6PT_GRAD|TPF_USE_GRAD_PAL|TPF_FULLSHADOW, 1);
     //	Session.Messages.Add_Message(NULL, 0, NULL, PCOLOR_GREEN, TPF_6PT_GRAD|TPF_USE_GRAD_PAL|TPF_FULLSHADOW, 1);
     //	Session.Messages.Add_Message(NULL, 0, NULL, PCOLOR_GREEN, TPF_6PT_GRAD|TPF_USE_GRAD_PAL|TPF_FULLSHADOW, 1);
-    WeaponTypeClass::As_Pointer(WEAPON_FLAMER)->Sound = VOC_NONE;
-    InfantryTypeClass::As_Reference(INFANTRY_THIEF).IsDoubleOwned = false;
-    InfantryTypeClass::As_Reference(INFANTRY_E4).IsDoubleOwned = false;
-    InfantryTypeClass::As_Reference(INFANTRY_SPY).PrimaryWeapon = NULL;
-    InfantryTypeClass::As_Reference(INFANTRY_SPY).SecondaryWeapon = NULL;
-    InfantryTypeClass::As_Reference(INFANTRY_GENERAL).IsBomber = false;
-    UnitTypeClass::As_Reference(UNIT_HARVESTER).IsExploding = false;
-    UnitTypeClass::As_Reference(UNIT_ANT1).Level = -1;
-    UnitTypeClass::As_Reference(UNIT_ANT2).Level = -1;
-    UnitTypeClass::As_Reference(UNIT_ANT3).Level = -1;
-    BuildingTypeClass::As_Reference(STRUCT_QUEEN).Level = -1;
-    BuildingTypeClass::As_Reference(STRUCT_LARVA1).Level = -1;
-    BuildingTypeClass::As_Reference(STRUCT_LARVA2).Level = -1;
 #endif
-
-    /*
-    **	The rules files normally do not have this setting, so clear the value of the
-    **	previous scenario.
-    */
-    Rule.IsFixAIAlly = false;
-
-    Rule.General(RuleINI);
-    Rule.Recharge(RuleINI);
-    Rule.AI(RuleINI);
-    Rule.Powerups(RuleINI);
-    Rule.Land_Types(RuleINI);
-    Rule.Themes(RuleINI);
-    Rule.IQ(RuleINI);
-    Rule.Objects(RuleINI);
-    Rule.Difficulty(RuleINI);
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98 - Except does this _change_ any rules, or just add to them? - Just adds.
-    Rule.General(AftermathINI);
-    Rule.Recharge(AftermathINI);
-    Rule.AI(AftermathINI);
-    Rule.Powerups(AftermathINI);
-    Rule.Land_Types(AftermathINI);
-    Rule.Themes(AftermathINI);
-    Rule.IQ(AftermathINI);
-    Rule.Objects(AftermathINI);
-    Rule.Difficulty(AftermathINI);
-#endif
-
-    /*
-    **	For civilians, remove the graphics name override from the base rules (can still be overridden in
-    *scenario-specific INI).
-    */
-    for (int iindex = 0; iindex < InfantryTypes.Count(); iindex++) {
-        InfantryTypeClass* itype = InfantryTypes.Ptr(iindex);
-        if (itype->IsCivilian) {
-            itype->GraphicName[0] = '\0';
-        }
-    }
 
     /*
     **	Override any rules values specified in this
@@ -2411,7 +2356,12 @@ bool Read_Scenario_INI(char* fname, bool)
     Scen.LoseMovie = ini.Get_VQType(BASIC, "Lose", Scen.LoseMovie);
     Scen.ActionMovie = ini.Get_VQType(BASIC, "Action", Scen.ActionMovie);
     Scen.IsToCarryOver = ini.Get_Bool(BASIC, "ToCarryOver", Scen.IsToCarryOver);
-    Scen.IsToInherit = ini.Get_Bool(BASIC, "ToInherit", Scen.IsToInherit);
+
+    /*
+    **	Only a mission can take over objects. In other games the list still has the objects of the
+    **	last mission or loaded save of this player, so they would appear for this player only.
+    */
+    Scen.IsToInherit = Session.Type == GAME_NORMAL && ini.Get_Bool(BASIC, "ToInherit", Scen.IsToInherit);
     Scen.IsInheritTimer = ini.Get_Bool(BASIC, "TimerInherit", Scen.IsInheritTimer);
     Scen.IsEndOfGame = ini.Get_Bool(BASIC, "EndOfGame", Scen.IsEndOfGame);
     Scen.IsTanyaEvac = ini.Get_Bool(BASIC, "CivEvac", Scen.IsTanyaEvac);

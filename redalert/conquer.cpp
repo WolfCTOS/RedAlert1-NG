@@ -240,12 +240,6 @@ void Main_Game(int argc, char* argv[])
             **	Non-scenario-editor-mode: call the game's main loop
             */
             if (!Debug_Map) {
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-                TimeQuake = PendingTimeQuake;
-                PendingTimeQuake = false;
-#else
-                TimeQuake = false;
-#endif
                 if (Main_Loop()) {
                     break;
                 }
@@ -301,12 +295,6 @@ void Main_Game(int argc, char* argv[])
         **	Non-editor version of main-loop processing
         */
         for (;;) {
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-            TimeQuake = PendingTimeQuake;
-            PendingTimeQuake = false;
-#else
-            TimeQuake = false;
-#endif
             /*
             **	Call the game's main loop
             */
@@ -1827,6 +1815,17 @@ bool Main_Loop()
     ** the order of this layer will remain in sync.
     */
     DisplayClass::Layer[LAYER_GROUND].Sort();
+#endif
+
+    /*
+    ** Start a pending time quake here and not in the caller. The dialogs call Main_Loop too, and
+    ** a player with an open dialog must see the same quakes as the other players.
+    */
+#ifdef FIXIT_CSII //	checked - ajw 9/28/98
+    TimeQuake = PendingTimeQuake;
+    PendingTimeQuake = false;
+#else
+    TimeQuake = false;
 #endif
 
     /*

@@ -369,6 +369,11 @@ bool Init_Game(int, char*[])
     Init_Bulk_Data();
 
     /*
+    **	Remember the rules as they are now, so that every scenario can start with them.
+    */
+    Rule.Save_Defaults();
+
+    /*
     **	Initialize the multiplayer score values
     */
     Session.GamesPlayed = 0;
