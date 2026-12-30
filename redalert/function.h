@@ -486,7 +486,14 @@ bool Queue_Mission(TargetClass whom,
 void Exit_Session(void);
 bool Queue_Options(void);
 bool Queue_Exit(void);
+#ifdef NETWORKING
 char const* Lagging_Player(void);
+#else
+inline char const* Lagging_Player(void)
+{
+    return "";
+}
+#endif
 void Queue_AI(void);
 void Add_CRC(unsigned int* crc, unsigned int val);
 
