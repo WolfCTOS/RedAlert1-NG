@@ -165,8 +165,12 @@ public:
     /*
     **	Combat related.
     */
-    virtual ResultType
-    Take_Damage(int& damage, int distance, WarheadType warhead, TechnoClass* source, bool forced = false);
+    virtual ResultType Take_Damage(int& damage,
+                                   int distance,
+                                   WarheadType warhead,
+                                   TechnoClass* source,
+                                   bool forced = false,
+                                   bool forced_death = false);
     virtual BulletClass* Fire_At(TARGET target, int which);
 
     /*
