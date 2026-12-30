@@ -166,7 +166,7 @@ RulesClass::RulesClass(void)
     , SavourDelay(".03")
     , AVMineDamage(1200)
     , APMineDamage(1000)
-    , MaxPlayers(8)
+    , MaxPlayers(MAX_PLAYERS)
     , BaseDefenseDelay(1, 4)
     , SuspendPriority(20)
     , SuspendDelay(2)
@@ -718,7 +718,9 @@ void RulesClass::Object_Maximums(CCINIClass& ini)
     */
     static char const* const MAXIMUMS = "Maximums";
     if (ini.Is_Present(MAXIMUMS)) {
-        MaxPlayers = ini.Get_Int(MAXIMUMS, "Players", MaxPlayers);
+        /*
+        **	"Players" is not used, because the original rules.ini has the old limit of eight players.
+        */
         AircraftMax = ini.Get_Int(MAXIMUMS, "Aircraft", AircraftMax);
         AnimMax = ini.Get_Int(MAXIMUMS, "Anim", AnimMax);
         BuildingMax = ini.Get_Int(MAXIMUMS, "Building", BuildingMax);

@@ -80,6 +80,12 @@ static bool FullRedraw = false;
 static GraphicBufferClass _IconStage(3, 3);
 static GraphicBufferClass _TileStage(24, 24);
 
+/*
+** The radar has room for this many player names. Larger games show them on more than one page.
+*/
+static int const NAMES_PER_PAGE = 8;
+static int NamesPage = 0;
+
 /***********************************************************************************************
  * RadarClass::RadarClass -- Default constructor for RadarClass object.                        *
  *                                                                                             *
@@ -1006,9 +1012,9 @@ void RadarClass::Plot_Radar_Pixel(CELL cell)
         **	Determine what (if any) vehicle or unit should be rendered in this blip.
         */
         int color = TBLACK; // Color of the pixel to plot.
-        int housebit = (1 << PlayerPtr->Class->House);
-        int celljammed = (*this)[cell].Jammed;
-        int jammed = celljammed & (0xFFFF - housebit);
+        unsigned int housebit = 1u << PlayerPtr->Class->House;
+        unsigned int celljammed = (*this)[cell].Jammed;
+        unsigned int jammed = celljammed & ~housebit;
         if (!jammed && ((*this)[cell].IsMapped || Debug_Unshroud)) {
             // 		if (!jammed && ((*this)[cell].IsVisible || Debug_Unshroud)) {
             color = cellptr->Cell_Color(true);
@@ -1336,7 +1342,7 @@ void RadarClass::Cell_XY_To_Radar_Pixel(int cellx, int celly, int& x, int& y)
  *=============================================================================================*/
 bool RadarClass::Jam_Cell(CELL cell, HouseClass* house /*KO, bool shadeit*/)
 {
-    unsigned short jam = 1 << house->Class->House;
+    unsigned int jam = 1u << house->Class->House;
     (*this)[cell].Jammed |= jam;
 
     /*
@@ -1378,9 +1384,9 @@ bool RadarClass::Jam_Cell(CELL cell, HouseClass* house /*KO, bool shadeit*/)
  *=============================================================================================*/
 bool RadarClass::UnJam_Cell(CELL cell, HouseClass* house)
 {
-    unsigned short jam = 1 << house->Class->House;
+    unsigned int jam = 1u << house->Class->House;
     (*this)[cell].Redraw_Objects();
-    (*this)[cell].Jammed &= (0xFFFF - jam);
+    (*this)[cell].Jammed &= ~jam;
     Radar_Pixel(cell);
     return (true);
 }
@@ -2158,6 +2164,9 @@ bool RadarClass::Cell_On_Radar(CELL cell)
  *=============================================================================================*/
 void RadarClass::Player_Names(bool on)
 {
+    if (!IsPlayerNames) {
+        NamesPage = 0;
+    }
     IsPlayerNames = on;
     IsToRedraw = true;
     if (on) {
@@ -2166,6 +2175,35 @@ void RadarClass::Player_Names(bool on)
     } else {
         Flag_To_Redraw(true); // force drawing of the plate
     }
+}
+
+/***********************************************************************************************
+ * RadarClass::Next_Names_Page -- Shows the next page of the list of player names.             *
+ *                                                                                             *
+ *    The radar only has room for eight names, so larger games use more pages.                 *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  bool; Was there another page to show?                                              *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+bool RadarClass::Next_Names_Page(void)
+{
+    int count = 0;
+    for (HousesType house = HOUSE_MULTI1; house < (HOUSE_MULTI1 + Session.MaxPlayers); house++) {
+        if (HouseClass::As_Pointer(house) != NULL) {
+            count++;
+        }
+    }
+
+    if ((NamesPage + 1) * NAMES_PER_PAGE >= count) {
+        return (false);
+    }
+    NamesPage++;
+    IsToRedraw = true;
+    Flag_To_Redraw(true);
+    return (true);
 }
 
 /***********************************************************************************************
@@ -2402,10 +2440,17 @@ void RadarClass::Draw_Names(void)
     LogicPage->Draw_Line(RadX + RadOffX, y, RadX + RadOffX + RadIWidth - 1, y, LTGREY);
     y += 2 * RESFACTOR;
 
+    int row = 0;
     for (house = HOUSE_MULTI1; house < (HOUSE_MULTI1 + Session.MaxPlayers); house++) {
         ptr = HouseClass::As_Pointer(house);
 
         if (!ptr)
+            continue;
+
+        /*
+        **	Skip the names on the other pages.
+        */
+        if (row++ / NAMES_PER_PAGE != NamesPage)
             continue;
 
         /*

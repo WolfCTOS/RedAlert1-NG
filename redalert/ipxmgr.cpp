@@ -1047,7 +1047,6 @@ int IPXManagerClass::Service(void)
                                     if (event->Type == EventClass::FRAMESYNC) {
                                         int id = event->ID;
 
-                                        assert(id != PlayerPtr->ID);
                                         for (int i = 1; i < Session.Players.Count(); i++) {
                                             if (Session.Players[i]->Player.ID == id) {
 
@@ -1055,6 +1054,8 @@ int IPXManagerClass::Service(void)
                                                 if (iConnectionIndex != CONNECTION_NONE) //	(else Create_Connections()
                                                                                          //has not yet been called)
                                                 {
+                                                    assert(id != PlayerPtr->ID);
+
                                                     /*
                                                     ** Found a likely candidate. Update his address. It should be OK to
                                                     *drop this

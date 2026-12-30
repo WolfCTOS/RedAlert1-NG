@@ -4152,7 +4152,7 @@ void HouseClass::Tally_Score(void)
                 max_count = 0;
                 for (j = 0; j < Session.NumScores; j++) {
                     count = 0;
-                    for (k = Session.NumScores - 1; k >= 0; k--) {
+                    for (k = MAX_MULTI_GAMES - 1; k >= 0; k--) {
                         if (Session.Score[j].Kills[k] == -1) {
                             count++;
                         } else {
