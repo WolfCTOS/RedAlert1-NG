@@ -2602,7 +2602,8 @@ bool CellClass::Goodie_Check(FootClass* object)
             **	If the player has a base and a refinery, but no harvester, then give him
             **	a free one.
             */
-            if (utp == NULL && object->House->Tracking().BScan.Has(STRUCT_REFINERY) && !object->House->Tracking().UScan.Has(UNIT_HARVESTER)) {
+            if (utp == NULL && object->House->Tracking().BScan.Has(STRUCT_REFINERY)
+                && !object->House->Tracking().UScan.Has(UNIT_HARVESTER)) {
                 utp = &UnitTypeClass::As_Reference(UNIT_HARVESTER);
             }
 

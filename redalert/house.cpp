@@ -1161,7 +1161,8 @@ void HouseClass::AI(void)
 
         if (SpeakMaxedDelay == 0 && IsMaxedOut) {
             IsMaxedOut = false;
-            if ((Capacity - Tiberium) < 300 && Capacity > 500 && Tracking().ActiveBScan.Has_Any({STRUCT_REFINERY, STRUCT_CONST})) {
+            if ((Capacity - Tiberium) < 300 && Capacity > 500
+                && Tracking().ActiveBScan.Has_Any({STRUCT_REFINERY, STRUCT_CONST})) {
                 Speak(VOX_NEED_MO_CAPACITY);
                 SpeakMaxedDelay = Options.Normalize_Delay(TICKS_PER_MINUTE * Rule.SpeakDelay);
             }
@@ -1286,7 +1287,8 @@ void HouseClass::AI(void)
     ** through each object's AI before it will be properly set. In a cooperative
     ** mission the triggers decide the outcome.
     */
-    if (!Uses_Solo_Logic() && !IsDefeated && !Has_Base(Tracking().ActiveBScan) && Tracking().ActiveAScan.Is_Empty() && Tracking().UScan.Is_Empty()
+    if (!Uses_Solo_Logic() && !IsDefeated && !Has_Base(Tracking().ActiveBScan)
+        && Tracking().ActiveAScan.Is_Empty() && Tracking().UScan.Is_Empty()
         && Tracking().ActiveIScan.Is_Empty() && Tracking().ActiveVScan.Is_Empty() && Frame > 0) {
         MPlayer_Defeated();
     }
@@ -1599,7 +1601,8 @@ void HouseClass::Super_Weapon_Handler(void)
     **	being destroyed is a good example of this.
     */
     if (SuperWeapon[SPC_CHRONOSPHERE].Is_Present()) {
-        if ((!Tracking().ActiveBScan.Has(STRUCT_CHRONOSPHERE) && !SuperWeapon[SPC_CHRONOSPHERE].Is_One_Time()) || IsDefeated) {
+        if ((!Tracking().ActiveBScan.Has(STRUCT_CHRONOSPHERE) && !SuperWeapon[SPC_CHRONOSPHERE].Is_One_Time())
+            || IsDefeated) {
 
             /*
             **	Remove the chronosphere when there is no chronosphere facility.
@@ -1668,7 +1671,8 @@ void HouseClass::Super_Weapon_Handler(void)
     **	being destroyed is a good example of this.
     */
     if (SuperWeapon[SPC_IRON_CURTAIN].Is_Present()) {
-        if ((!Tracking().ActiveBScan.Has(STRUCT_IRON_CURTAIN) && !SuperWeapon[SPC_IRON_CURTAIN].Is_One_Time()) || IsDefeated) {
+        if ((!Tracking().ActiveBScan.Has(STRUCT_IRON_CURTAIN) && !SuperWeapon[SPC_IRON_CURTAIN].Is_One_Time())
+            || IsDefeated) {
 
             /*
             **	Remove the iron curtain when there is no iron curtain facility.
@@ -5401,7 +5405,7 @@ UrgencyType HouseClass::Check_Raise_Power(void) const
     UrgencyType urgency = URGENCY_NONE;
 
     if (Power_Fraction() < Rule.PowerEmergencyFraction && Power < Drain - 400) {
-        //	if (Power_Fraction() < Rule.PowerEmergencyFraction && (Tracking().BQuantity[STRUCT_CONST] == 0 || Available_Money() <
+        //	if (Power_Fraction() < Rule.PowerEmergencyFraction && (BQuantity[STRUCT_CONST] == 0 || Available_Money() <
         //200 || Power < Drain-400)) {
         urgency = URGENCY_MEDIUM;
         if (State == STATE_ATTACKED) {
@@ -5806,7 +5810,8 @@ int HouseClass::AI_Building(void)
         StructType stype = STRUCT_NONE;
         int money = Available_Money();
         int level = Control.TechLevel;
-        bool hasincome = (Tracking().BQuantity[STRUCT_REFINERY] > 0 && !IsTiberiumShort && Tracking().UQuantity[UNIT_HARVESTER] > 0);
+        bool hasincome = (Tracking().BQuantity[STRUCT_REFINERY] > 0 && !IsTiberiumShort
+                          && Tracking().UQuantity[UNIT_HARVESTER] > 0);
         BuildingTypeClass const* b = NULL;
         HouseClass const* enemy = NULL;
         if (Enemy != HOUSE_NONE) {
@@ -5823,7 +5828,8 @@ int HouseClass::AI_Building(void)
         if (Can_Build(b, ActLike) && Power <= Drain + Rule.PowerSurplus && b->Cost_Of() < money) {
             choiceptr = BuildChoice.Alloc();
             if (choiceptr != NULL) {
-                *choiceptr = BuildChoiceClass(Tracking().BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_LOW : URGENCY_MEDIUM, b->Type);
+                *choiceptr =
+                    BuildChoiceClass(Tracking().BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_LOW : URGENCY_MEDIUM, b->Type);
             }
         } else {
             b = &BuildingTypeClass::As_Reference(STRUCT_POWER);
@@ -5831,7 +5837,8 @@ int HouseClass::AI_Building(void)
                 choiceptr = BuildChoice.Alloc();
                 if (choiceptr != NULL) {
                     *choiceptr =
-                        BuildChoiceClass(Tracking().BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_LOW : URGENCY_MEDIUM, b->Type);
+                        BuildChoiceClass(Tracking().BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_LOW
+                                                                                    : URGENCY_MEDIUM, b->Type);
                 }
             }
         }
@@ -5847,7 +5854,8 @@ int HouseClass::AI_Building(void)
                 choiceptr = BuildChoice.Alloc();
                 if (choiceptr != NULL) {
                     *choiceptr =
-                        BuildChoiceClass(Tracking().BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_HIGH : URGENCY_MEDIUM, b->Type);
+                        BuildChoiceClass(Tracking().BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_HIGH
+                                                                                    : URGENCY_MEDIUM, b->Type);
                 }
             }
         }
@@ -5923,8 +5931,8 @@ int HouseClass::AI_Building(void)
         /*
         **	Always build up some base defense.
         */
-        current = Tracking().BQuantity[STRUCT_PILLBOX] + Tracking().BQuantity[STRUCT_CAMOPILLBOX] + Tracking().BQuantity[STRUCT_TURRET]
-                  + Tracking().BQuantity[STRUCT_FLAME_TURRET];
+        current = Tracking().BQuantity[STRUCT_PILLBOX] + Tracking().BQuantity[STRUCT_CAMOPILLBOX]
+                  + Tracking().BQuantity[STRUCT_TURRET] + Tracking().BQuantity[STRUCT_FLAME_TURRET];
         if (current < Round_Up(Rule.DefenseRatio * fixed(CurBuildings)) && current < (unsigned)Rule.DefenseLimit) {
             b = &BuildingTypeClass::As_Reference(STRUCT_FLAME_TURRET);
             if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
@@ -5981,7 +5989,8 @@ int HouseClass::AI_Building(void)
 
             if (airthreat) {
 
-                if (Tracking().BQuantity[STRUCT_RADAR] == 0 && (!Rule.IsNoAirThreatCheck || Tracking().BQuantity[STRUCT_WEAP] > 0)) {
+                if (Tracking().BQuantity[STRUCT_RADAR] == 0
+                    && (!Rule.IsNoAirThreatCheck || Tracking().BQuantity[STRUCT_WEAP] > 0)) {
                     b = &BuildingTypeClass::As_Reference(STRUCT_RADAR);
                     if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
                         choiceptr = BuildChoice.Alloc();
@@ -6149,7 +6158,8 @@ int HouseClass::AI_Unit(void)
     **	A computer controlled house will try to build a replacement
     **	harvester if possible.
     */
-    if (IQ >= Rule.IQHarvester && !IsTiberiumShort && !IsHuman && Tracking().BQuantity[STRUCT_REFINERY] > Tracking().UQuantity[UNIT_HARVESTER]
+    if (IQ >= Rule.IQHarvester && !IsTiberiumShort && !IsHuman
+        && Tracking().BQuantity[STRUCT_REFINERY] > Tracking().UQuantity[UNIT_HARVESTER]
         && Difficulty != DIFF_HARD) {
         if (UnitTypeClass::As_Reference(UNIT_HARVESTER).Level <= (unsigned)Control.TechLevel) {
             BuildUnit = UNIT_HARVESTER;
@@ -6610,28 +6620,32 @@ int HouseClass::AI_Aircraft(void)
 
         if (Can_Build(&AircraftTypeClass::As_Reference(AIRCRAFT_LONGBOW), ActLike)
             && AircraftTypeClass::As_Reference(AIRCRAFT_LONGBOW).Level <= (unsigned)Control.TechLevel
-            && Tracking().BQuantity[STRUCT_HELIPAD] > Tracking().AQuantity[AIRCRAFT_LONGBOW] + Tracking().AQuantity[AIRCRAFT_HIND]) {
+            && Tracking().BQuantity[STRUCT_HELIPAD]
+                   > Tracking().AQuantity[AIRCRAFT_LONGBOW] + Tracking().AQuantity[AIRCRAFT_HIND]) {
             BuildAircraft = AIRCRAFT_LONGBOW;
             return (TICKS_PER_SECOND);
         }
 
         if (Can_Build(&AircraftTypeClass::As_Reference(AIRCRAFT_HIND), ActLike)
             && AircraftTypeClass::As_Reference(AIRCRAFT_HIND).Level <= (unsigned)Control.TechLevel
-            && Tracking().BQuantity[STRUCT_HELIPAD] > Tracking().AQuantity[AIRCRAFT_LONGBOW] + Tracking().AQuantity[AIRCRAFT_HIND]) {
+            && Tracking().BQuantity[STRUCT_HELIPAD]
+                   > Tracking().AQuantity[AIRCRAFT_LONGBOW] + Tracking().AQuantity[AIRCRAFT_HIND]) {
             BuildAircraft = AIRCRAFT_HIND;
             return (TICKS_PER_SECOND);
         }
 
         if (Can_Build(&AircraftTypeClass::As_Reference(AIRCRAFT_MIG), ActLike)
             && AircraftTypeClass::As_Reference(AIRCRAFT_MIG).Level <= (unsigned)Control.TechLevel
-            && Tracking().BQuantity[STRUCT_AIRSTRIP] > Tracking().AQuantity[AIRCRAFT_MIG] + Tracking().AQuantity[AIRCRAFT_YAK]) {
+            && Tracking().BQuantity[STRUCT_AIRSTRIP]
+                   > Tracking().AQuantity[AIRCRAFT_MIG] + Tracking().AQuantity[AIRCRAFT_YAK]) {
             BuildAircraft = AIRCRAFT_MIG;
             return (TICKS_PER_SECOND);
         }
 
         if (Can_Build(&AircraftTypeClass::As_Reference(AIRCRAFT_YAK), ActLike)
             && AircraftTypeClass::As_Reference(AIRCRAFT_YAK).Level <= (unsigned)Control.TechLevel
-            && Tracking().BQuantity[STRUCT_AIRSTRIP] > Tracking().AQuantity[AIRCRAFT_MIG] + Tracking().AQuantity[AIRCRAFT_YAK]) {
+            && Tracking().BQuantity[STRUCT_AIRSTRIP]
+                   > Tracking().AQuantity[AIRCRAFT_MIG] + Tracking().AQuantity[AIRCRAFT_YAK]) {
             BuildAircraft = AIRCRAFT_YAK;
             return (TICKS_PER_SECOND);
         }
@@ -7457,7 +7471,8 @@ HouseTrackingClass const& HouseClass::Tracking(void) const
 */
 bool HouseClass::Has_Base(TypeSetClass<StructType> const& buildings)
 {
-    for (int index = 0; index < BuildingTypes.Count(); index++) {
+    int count = min(BuildingTypes.Count(), (int)buildings.Bits.size() * 32);
+    for (int index = 0; index < count; index++) {
         StructType type = StructType(index);
         if (buildings.Has(type) && (type <= STRUCT_TESLA || type >= STRUCT_COUNT)) {
             return (true);

@@ -1368,11 +1368,6 @@ inline LayerType operator++(LayerType& n)
 **	This enumerates the various bullet types. These types specify bullet's
 **	visual and explosive characteristics.
 */
-/*
-**	The most types that there can be of each kind. The number 65535 stands for no type in map files.
-*/
-#define MAX_TYPES 65535
-
 typedef enum BulletType : short
 {
     BULLET_NONE = -1,
@@ -1452,7 +1447,7 @@ typedef enum StructType : short
     **	for construction, follow this point. Typically, this is
     **	limited to civilian structures. Also, the following
     **	buildings are NEVER used in the availability bit field
-    **	record that each house maintains. i.e., STRUCTF_????
+    **	record that each house maintains.
     **	bit checking will never occur with the following
     **	building types.
     */
@@ -1527,7 +1522,6 @@ inline StructType operator++(StructType& n)
     n = (StructType)(((int)n) + 1);
     return n;
 }
-
 
 /**********************************************************************
 **	The overlays are enumerated here. An overlay functions similarly to
@@ -1616,7 +1610,6 @@ typedef enum InfantryType : short
 #endif
 } InfantryType;
 
-
 // PG inline InfantryType operator++(InfantryType &, int);
 
 /**********************************************************************
@@ -1668,7 +1661,6 @@ typedef enum UnitType : short
 
 // PG inline UnitType operator++(UnitType &, int);
 
-
 /**********************************************************************
 **	The naval vessels are enumerated below.
 */
@@ -1699,7 +1691,6 @@ typedef enum VesselType : short
 
 // inline VesselType operator++(VesselType &, int);
 
-
 /**********************************************************************
 **	The various aircraft types are enumerated here. These include helicopters
 **	as well as traditional aircraft.
@@ -1718,7 +1709,6 @@ typedef enum AircraftType : short
     AIRCRAFT_NONE = -1,
     AIRCRAFT_FIRST = 0
 } AircraftType;
-
 
 // PG inline AircraftType operator++(AircraftType &, int);
 

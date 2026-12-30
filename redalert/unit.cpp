@@ -3055,7 +3055,8 @@ int UnitClass::Mission_Harvest(void)
             if (nearest != NULL && Transmit_Message(RADIO_HELLO, nearest) == RADIO_ROGER) {
                 Status = HEADINGHOME;
                 if (nearest->House == PlayerPtr && (PlayerPtr->Capacity - PlayerPtr->Tiberium) < 300
-                    && PlayerPtr->Capacity > 500 && PlayerPtr->Tracking().ActiveBScan.Has_Any({STRUCT_REFINERY, STRUCT_CONST})) {
+                    && PlayerPtr->Capacity > 500
+                    && PlayerPtr->Tracking().ActiveBScan.Has_Any({STRUCT_REFINERY, STRUCT_CONST})) {
                     Speak(VOX_NEED_MO_CAPACITY);
                 }
             } else {

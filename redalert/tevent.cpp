@@ -344,7 +344,8 @@ bool TEventClass::operator()(TDEventClass& td,
         **	Ensure that there are no more factories left.
         */
         case TEVENT_NOFACTORIES:
-            if (hptr->Tracking().BScan.Has_Any({STRUCT_AIRSTRIP, STRUCT_TENT, STRUCT_WEAP, STRUCT_BARRACKS, STRUCT_CONST}))
+            if (hptr->Tracking().BScan.Has_Any(
+                    {STRUCT_AIRSTRIP, STRUCT_TENT, STRUCT_WEAP, STRUCT_BARRACKS, STRUCT_CONST}))
                 return (false);
             break;
 
@@ -477,7 +478,8 @@ bool TEventClass::operator()(TDEventClass& td,
         **	Verify that all buildings and units have been destroyed.
         */
         case TEVENT_ALL_DESTROYED:
-            if (HouseClass::Has_Base(hptr->Tracking().ActiveBScan) || !hptr->Tracking().ActiveUScan.Is_Empty() || !hptr->Tracking().ActiveIScan.Is_Empty()
+            if (HouseClass::Has_Base(hptr->Tracking().ActiveBScan) || !hptr->Tracking().ActiveUScan.Is_Empty()
+                || !hptr->Tracking().ActiveIScan.Is_Empty()
                 || !hptr->Tracking().ActiveVScan.Is_Empty())
                 return (false);
             break;
