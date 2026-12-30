@@ -56,6 +56,7 @@ public:
         bool Minimized;
         bool NoAudio;
         bool NoIntro;
+        bool LocalhostOnly;
     } Startup;
 };
 

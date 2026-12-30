@@ -1536,6 +1536,14 @@ bool Parse_Command_Line(int argc, char* argv[])
         }
 
         /*
+        **	Only accept network connections from this computer
+        */
+        if (stricmp(string, "-LOCALHOST") == 0) {
+            Settings.Startup.LocalhostOnly = true;
+            continue;
+        }
+
+        /*
         **	Allow "attract" mode
         */
         if (strstr(string, "-ATTRACT")) {
