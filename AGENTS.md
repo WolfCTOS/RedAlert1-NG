@@ -2,6 +2,17 @@
 
 These instructions apply to every AI agent working in this repository.
 
+## Finishing work on a branch
+
+The main branch is `vanilla`. When the work on a local branch is done, bring the branch up to date with `vanilla` and push the branch to GitHub. Do not leave finished work only on this computer.
+
+1. Commit the work on its own branch.
+2. Run `git fetch origin`, then merge `origin/vanilla` into the branch. Resolve every conflict as carefully as if the branch were going into `vanilla` now, keeping the intent of both sides.
+3. Build and test the merged result again, even if Git reported no conflicts.
+4. Push the branch to `origin` under its own name: `git push -u origin <branch>`. Name the branch, because some local branches track `origin/vanilla`.
+
+Do not merge the branch into `vanilla` or push to `vanilla` unless the user asks for it. The branch must be ready to merge without conflicts, but the user decides when it is merged.
+
 ## Running the game
 
 Start `vanillara` with `-MINIMIZED -NOAUDIO -NOINTRO` on every launch, so that it does not take the focus or make noise while the user is working, and reaches the main menu without waiting for a movie:
