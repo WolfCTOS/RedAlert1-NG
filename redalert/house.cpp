@@ -2774,6 +2774,57 @@ void HouseClass::Special_Weapon_AI(SpecialWeaponType id)
     }
 }
 
+/*
+**	Picks the object in a cell that the iron curtain or the chronosphere works on. This runs on the machines of
+**	all players, so the choice has to be the same everywhere and can't depend on where the mouse is.
+*/
+static TechnoClass* Special_Weapon_Target(HouseClass const* house, SpecialWeaponType id, CELL cell)
+{
+#ifdef REMASTER_BUILD
+    /*
+    **	Only the server runs the game here.
+    */
+    return (Map[cell].Cell_Techno(Keyboard->MouseQX - Map.TacPixelX, Keyboard->MouseQY - Map.TacPixelY));
+#else
+    TechnoClass* best = NULL;
+    int best_rank = 0;
+    int best_distance = 0;
+
+    for (ObjectClass* object = Map[cell].Cell_Occupier(); object != NULL && object->IsActive; object = object->Next) {
+        if (!object->Is_Techno()) {
+            continue;
+        }
+
+        /*
+        **	A vehicle goes before the building it is on, and before infantry.
+        */
+        int rank = 2;
+        if (object->What_Am_I() == RTTI_BUILDING) {
+            rank = 1;
+        } else if (object->What_Am_I() == RTTI_INFANTRY) {
+            rank = 0;
+        }
+
+        /*
+        **	The chronosphere can't move everything.
+        */
+        if (id == SPC_CHRONOSPHERE
+            && (!house->Is_Ally(object) || object->What_Am_I() == RTTI_BUILDING
+                || object->What_Am_I() == RTTI_AIRCRAFT)) {
+            continue;
+        }
+
+        int distance = Distance(object->Center_Coord(), Cell_Coord(cell));
+        if (best == NULL || rank > best_rank || (rank == best_rank && distance < best_distance)) {
+            best = (TechnoClass*)object;
+            best_rank = rank;
+            best_distance = distance;
+        }
+    }
+    return (best);
+#endif
+}
+
 /***********************************************************************************************
  * HouseClass::Place_Special_Blast -- Place a special blast effect at location specified.      *
  *                                                                                             *
@@ -2954,9 +3005,7 @@ bool HouseClass::Place_Special_Blast(SpecialWeaponType id, CELL cell)
 
     case SPC_IRON_CURTAIN:
         if (SuperWeapon[SPC_IRON_CURTAIN].Is_Ready()) {
-            int x = Keyboard->MouseQX - Map.TacPixelX;
-            int y = Keyboard->MouseQY - Map.TacPixelY;
-            TechnoClass* tech = Map[cell].Cell_Techno(x, y);
+            TechnoClass* tech = Special_Weapon_Target(this, SPC_IRON_CURTAIN, cell);
             if (tech) {
                 switch (tech->What_Am_I()) {
                 case RTTI_UNIT:
@@ -2989,9 +3038,7 @@ bool HouseClass::Place_Special_Blast(SpecialWeaponType id, CELL cell)
 
     case SPC_CHRONOSPHERE:
         if (SuperWeapon[SPC_CHRONOSPHERE].Is_Ready()) {
-            int x = Keyboard->MouseQX - Map.TacPixelX;
-            int y = Keyboard->MouseQY - Map.TacPixelY;
-            TechnoClass* tech = Map[cell].Cell_Techno(x, y);
+            TechnoClass* tech = Special_Weapon_Target(this, SPC_CHRONOSPHERE, cell);
             if (tech && Is_Ally(tech)) {
                 if (tech->What_Am_I() == RTTI_UNIT || tech->What_Am_I() == RTTI_INFANTRY ||
 #ifdef FIXIT_CARRIER //	checked - ajw 9/28/98
@@ -3013,7 +3060,9 @@ bool HouseClass::Place_Special_Blast(SpecialWeaponType id, CELL cell)
                             HouseClass* old_player_ptr = PlayerPtr;
                             Logic_Switch_Player_Context(this);
 #endif
-                            Map.IsTargettingMode = SPC_CHRONO2;
+                            if (this == PlayerPtr) {
+                                Map.IsTargettingMode = SPC_CHRONO2;
+                            }
 #ifdef REMASTER_BUILD
                             On_Special_Weapon_Targetting(PlayerPtr, Map.IsTargettingMode);
                             Logic_Switch_Player_Context(old_player_ptr);
