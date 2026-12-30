@@ -72,8 +72,9 @@ static ReplayFrameType PlaybackFrame;
 static ZipEntriesType RecordEntries;
 
 /*
-** The map of the replay that is being played back.
+** The recorded data and the map of the replay that is being played back. The file reads from the data.
 */
+static std::string PlaybackData;
 static std::string PlaybackMapName;
 static std::string PlaybackMap;
 
@@ -188,7 +189,7 @@ static bool Transfer_Scenario_State(CCFileClass& file, bool write, bool& is_cont
 }
 
 /*
-** Reads the list of files in a replay and its header. Afterwards, only the recorded data can be read from the file.
+** Reads the list of files in a replay and its header.
 */
 static bool Read_Header(CCFileClass& file, ZipEntriesType& entries, ReplayHeaderType& header)
 {
@@ -200,9 +201,8 @@ static bool Read_Header(CCFileClass& file, ZipEntriesType& entries, ReplayHeader
     if (data == NULL) {
         return false;
     }
-    file.Bias(data->DataPosition, data->Size);
 
-    if (!Transfer(file, false, header) || memcmp(header.Magic, ReplayMagic, sizeof(header.Magic)) != 0
+    if (!Zip_Read_Entry_Start(file, *data, &header, sizeof(header)) || memcmp(header.Magic, ReplayMagic, sizeof(header.Magic)) != 0
         || header.Version != REPLAY_VERSION || header.EventSize != sizeof(EventClass)
         || header.PlayerSize != sizeof(NodeNameType)) {
         return false;
@@ -280,26 +280,49 @@ static bool Begin_Replay(std::string const& map, bool is_continued)
            && Transfer_Scenario_State(Session.RecordFile, true, is_continued);
 }
 
+static bool Copy_Replay(char const* from, char const* to)
+{
+    CCFileClass source(from);
+    CCFileClass target(to);
+    ZipEntriesType entries;
+    ZipEntriesType copies;
+
+    if (!source.Open(READ) || !Zip_Read_Entries(source, entries) || !target.Open(WRITE)) {
+        return false;
+    }
+    for (size_t index = 0; index < entries.size(); index++) {
+        std::string data;
+        if (!Zip_Read_Entry(source, entries[index], data)
+            || !Zip_Add_Entry(target, copies, entries[index].Name.c_str(), data.data(), (int)data.size())) {
+            return false;
+        }
+    }
+    if (!Zip_Finish(target, copies)) {
+        return false;
+    }
+    target.Close();
+
+    /*
+    ** Make sure that it was really written, because it replaces the original.
+    */
+    std::string data;
+    return target.Open(READ) && Zip_Read_Entries(target, entries) && entries.size() == copies.size()
+           && entries.back().IsFinished && Zip_Read_Entry(target, entries.back(), data);
+}
+
 /*
-** Turns the file into a complete zip archive. If that fails or never happens, the game can still play it back.
+** Replaces the recorded file by a complete zip archive with the recorded data compressed. If that fails or never
+** happens, the game can still play it back.
 */
 static void Finish_Replay(void)
 {
-    if (RecordEntries.empty() || RecordEntries.back().IsFinished) {
-        return;
-    }
+    std::string const name = Session.RecordFile.File_Name();
+    std::string const copy = name + ".tmp";
 
-    /*
-    ** Seeking also flushes what was written, so that it can be read back.
-    */
-    ZipEntryType data = RecordEntries.back();
-    data.Size = Session.RecordFile.Seek(0, SEEK_END) - data.DataPosition;
-
-    CCFileClass file(Session.RecordFile.File_Name());
-    unsigned int crc = 0;
-    if (!file.Open(READ) || !Zip_Calculate_CRC(file, data, crc)
-        || !Zip_Finish(Session.RecordFile, RecordEntries, crc)) {
-        DBG_WARN("Could not finish replay '%s'", Session.RecordFile.File_Name());
+    Session.RecordFile.Close();
+    if (!Copy_Replay(name.c_str(), copy.c_str()) || !Rename_File(copy.c_str(), name.c_str())) {
+        DBG_WARN("Could not finish replay '%s'", name.c_str());
+        RawFileClass(copy.c_str()).Delete();
     }
 }
 
@@ -424,10 +447,7 @@ static char const* Load_Replay(void)
     /*
     ** Only a replay that wasn't finished has no checksum of the recorded data.
     */
-    file.Bias(0);
-    ZipEntryType const data = *Zip_Find_Entry(entries, REPLAY_ENTRY);
-    unsigned int crc = 0;
-    if (data.IsFinished && (!Zip_Calculate_CRC(file, data, crc) || crc != data.CRC)) {
+    if (!Read_Playback_Entry(entries, REPLAY_ENTRY, PlaybackData)) {
         return DAMAGED;
     }
 
@@ -452,7 +472,7 @@ static char const* Load_Replay(void)
         }
     }
 
-    file.Bias(data.DataPosition, data.Size);
+    file.Open_Data(&PlaybackData[0], (int)PlaybackData.size());
     file.Seek(sizeof(header), SEEK_SET);
     if (!Transfer_Scenario_State(file, false, IsPlaybackContinued)) {
         return DAMAGED;
@@ -515,7 +535,8 @@ void Stop_Playback(void)
         UnitBuildPenalty = SavedUnitBuildPenalty;
         IsPlaybackContinued = false;
         PlaybackMapName.clear();
-        PlaybackMap.clear();
+        std::string().swap(PlaybackMap);
+        std::string().swap(PlaybackData);
 
         if (HasPlaybackSpawner) {
             HasPlaybackSpawner = false;

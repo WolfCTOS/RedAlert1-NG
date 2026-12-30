@@ -149,7 +149,7 @@ A bar at the bottom of the map controls the playback. Click or drag its track to
 | `T` | Show or hide the money, kills, units and buildings of each player |
 | `H` | Show or hide the bar |
 
-A `.replay` file is an ordinary zip archive. Rename it to `.zip` to open it in a program that goes by the extension. It has these files:
+A `.replay` file is an ordinary, compressed zip archive. Rename it to `.zip` to open it in a program that goes by the extension. It has these files:
 
 | File | Contents |
 | --- | --- |
@@ -158,9 +158,9 @@ A `.replay` file is an ordinary zip archive. Rename it to `.zip` to open it in a
 | `spawn.xdp` and `spawnam.xdp` | The rules, if the client supplied them |
 | `replay.bin` | The recorded game, with the CRC-32 checksums of the map and `spawn.ini` |
 
-The game checks all the checksums, and doesn't play back a replay in which something was changed. It doesn't read archives that were compressed by another program. If your own rules differ from those of the replay, the game warns that it may not play back correctly.
+The game checks all the checksums, and doesn't play back a replay in which something was changed. If your own rules differ from those of the replay, the game warns that it may not play back correctly.
 
-If the game crashes, the replay isn't a complete archive, but the game can still play it back.
+The replay is compressed when the game ends. If the game crashes, the replay isn't a complete archive, but the game can still play it back.
 
 Replays only work with the version of the game that recorded them. To turn off recording, set `AutoSaveReplays` in `redalert.ini`:
 

@@ -5,8 +5,7 @@
 #include <string.h>
 
 static const char FILE_NAME[] = "test_zipfile.zip";
-static const char MAP[] = "[Basic]\nName=Test\n";
-static const char EVENTS[] = "RARP and the events";
+static const char MAP[] = "[Basic]\nName=Test\nName=Test\nName=Test\nName=Test\nName=Test\nName=Test\n";
 
 static int Failures = 0;
 
@@ -18,24 +17,38 @@ static void Check(bool ok, const char* what)
     }
 }
 
-static void Write_Archive(bool is_finished)
+static std::string Events()
+{
+    std::string events = "RARP and the events";
+    unsigned int random = 1;
+    for (int index = 0; index < 50000; index++) {
+        random = random * 1103515245 + 12345;
+        events += (char)(index % 20 < 12 ? index / 1000 : random >> 28);
+    }
+    return events;
+}
+
+static void Write_Archive(bool is_finished, std::string const& events)
 {
     RawFileClass file(FILE_NAME);
     ZipEntriesType entries;
 
     Check(file.Open(WRITE) != 0, "open for writing");
     Check(Zip_Add_Entry(file, entries, "Map.ini", MAP, sizeof(MAP) - 1), "add an entry");
-    Check(Zip_Begin_Entry(file, entries, "replay.bin"), "begin the last entry");
-    file.Write(EVENTS, 4);
-    file.Write(EVENTS + 4, sizeof(EVENTS) - 1 - 4);
     if (is_finished) {
-        Check(Zip_Finish(file, entries, Zip_CRC(EVENTS, sizeof(EVENTS) - 1)), "finish the archive");
+        Check(Zip_Add_Entry(file, entries, "replay.bin", events.data(), (int)events.size()), "add the last entry");
+        Check(Zip_Finish(file, entries), "finish the archive");
+    } else {
+        Check(Zip_Begin_Entry(file, entries, "replay.bin"), "begin the last entry");
+        file.Write(events.data(), 4);
+        file.Write(events.data() + 4, (int)events.size() - 4);
     }
 }
 
 static void Test_Read(bool is_finished)
 {
-    Write_Archive(is_finished);
+    std::string const expected = Events();
+    Write_Archive(is_finished, expected);
 
     RawFileClass file(FILE_NAME);
     ZipEntriesType entries;
@@ -55,10 +68,15 @@ static void Test_Read(bool is_finished)
 
     Check(map->IsFinished && Zip_Read_Entry(file, *map, data) && data == MAP, "contents of the first entry");
     Check(events->IsFinished == is_finished, "state of the last entry");
-    Check(Zip_Read_Entry(file, *events, data) && data == EVENTS, "contents of the last entry");
+    Check(events->IsCompressed == is_finished, "compression of the last entry");
+    Check(is_finished == (events->PackedSize < events->Size * 3 / 4), "size of the last entry");
+    Check(Zip_Read_Entry(file, *events, data) && data == expected, "contents of the last entry");
 
-    unsigned int crc = 0;
-    Check(Zip_Calculate_CRC(file, *events, crc) && crc == Zip_CRC(EVENTS, sizeof(EVENTS) - 1), "CRC of an entry");
+    char start[400];
+    Check(Zip_Read_Entry_Start(file, *events, start, sizeof(start))
+              && memcmp(start, expected.data(), sizeof(start)) == 0,
+          "start of the last entry");
+    Check(!Zip_Read_Entry_Start(file, *map, start, sizeof(start)), "start of a short entry");
 }
 
 /*
@@ -66,7 +84,7 @@ static void Test_Read(bool is_finished)
 */
 static void Test_Damage()
 {
-    Write_Archive(true);
+    Write_Archive(true, "RARP and the events, events, events, events, events, events");
 
     std::string archive;
     {
