@@ -534,9 +534,15 @@ void Destroy_Connection(int id, int error)
     Session.NumPlayers--;
 
     //------------------------------------------------------------------------
-    //	If we're the last player left, tell the user.
+    //	The last player left wins a spawned game at once, even if there are
+    //	computer players. The game can go on in other games, so tell the user.
     //------------------------------------------------------------------------
-    if (Session.NumPlayers == 1 && !Spawner.Is_Auto_Resign()) {
+    if (Spawner.Is_Auto_Resign()) {
+        if (Ipx.Num_Connections() == 0) {
+            PlayerWins = true;
+            HouseClass::End_Multiplayer_Game();
+        }
+    } else if (Session.NumPlayers == 1) {
         sprintf(txt, "%s", Text_String(TXT_JUST_YOU_AND_ME));
         Session.Messages.Add_Message(NULL, 0, txt, housep->RemapColor, TPF_TEXT, Rule.MessageDelay * TICKS_PER_MINUTE);
         Map.Flag_To_Redraw(false);

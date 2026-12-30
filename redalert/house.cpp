@@ -4230,8 +4230,9 @@ void HouseClass::Tally_Score(void)
         /*
         **	If this house was undefeated, it must have been the winner.
         ** (If no human houses are undefeated, the computer won.)
+        ** The base of a player who left may not have blown up yet.
         */
-        if (!hptr->IsDefeated) {
+        if (!hptr->IsDefeated && !hptr->IsDeparted) {
             Session.Score[score_index].Wins++;
             Session.Winner = score_index;
         }

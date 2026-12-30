@@ -1223,7 +1223,8 @@ static bool Is_Message_For(int recipient, int id)
 
 /*
 **	Can a message be sent to this recipient now? A player that sees the whole map can only send messages to
-**	everybody. QuickMatch games hide the names, so there are no messages to a single player.
+**	everybody. QuickMatch games have no messages to the first other player, which is the opponent in a game
+**	of two players.
 */
 static bool Can_Send_Message(int recipient)
 {
@@ -1231,7 +1232,7 @@ static bool Can_Send_Message(int recipient)
         return true;
     }
     if (Session.ObiWan || (recipient == MESSAGE_TO_ALLIES && PlayerPtr->IsDefeated)
-        || (recipient >= MESSAGE_TO_PLAYER && Spawner.IsQuickMatch)
+        || (recipient == MESSAGE_TO_PLAYER && Spawner.IsQuickMatch)
         || recipient >= MESSAGE_TO_PLAYER + MessageHouseCount) {
         return false;
     }
