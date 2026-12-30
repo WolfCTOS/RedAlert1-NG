@@ -68,6 +68,28 @@ void Get_Video_Mouse(int& x, int& y);
 void Toggle_Video_Fullscreen();
 void Reset_Video_Mode();
 unsigned Get_Free_Video_Memory();
+
+/*
+** A picture in the colors of the game that the graphics card scales to a part of the frame. Only for SDL3.
+**
+** The frame must hold a copy of the picture in that part. The scaled picture replaces the copy, and everything that
+** was drawn over it stays visible.
+*/
+struct VideoLayerType
+{
+    const unsigned char* Picture;
+    int PictureWidth;
+    int PictureHeight;
+    int PicturePitch;
+
+    Rect Area;                 // The part of the frame, in pixels of the frame.
+    const unsigned char* Copy; // What was drawn there. The rows are as long as the area is wide.
+};
+
+bool Is_Video_Layer_Supported();
+bool Show_Video_Layer(const VideoLayerType& layer);
+void Hide_Video_Layer();
+void Shift_Video_Layer(int y); // Moves it with the frame when the screen shakes.
 void Wait_Blit();
 
 /*

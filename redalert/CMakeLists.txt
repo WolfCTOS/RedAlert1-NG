@@ -151,6 +151,7 @@ set(REDALERT_SRC
     weapon.cpp
     winstub.cpp
     wolstrng.cpp
+    zoom.cpp
 )
 
 if(NETWORKING)

@@ -47,6 +47,9 @@
 
 #include <SDL3/SDL.h>
 #include <algorithm>
+#include <math.h>
+#include <string.h>
+#include <vector>
 
 extern WWKeyboardClass* Keyboard;
 static SDL_Window* window;
@@ -54,7 +57,9 @@ static SDL_Renderer* renderer;
 static SDL_Palette* palette;
 static SDL_PixelFormat pixel_format;
 static SDL_ScaleMode scale_mode = SDL_SCALEMODE_NEAREST;
+static bool palette_textures; // Can the graphics card look up the colors of the palette?
 static SDL_FRect render_dst;
+static void Release_Video_Layer();
 
 static struct
 {
@@ -363,10 +368,14 @@ bool Set_Video_Mode(int w, int h, int bits_per_pixel)
     DBG_INFO("  texture formats supported: (user preference '%s')", SDL_GetPixelFormatName(requested_pixel_format));
 
     pixel_format = SDL_PIXELFORMAT_UNKNOWN;
+    palette_textures = false;
     for (int i = 0; texture_formats != nullptr && texture_formats[i] != SDL_PIXELFORMAT_UNKNOWN; i++) {
         if (Is_Usable_Pixel_Format(texture_formats[i])
             && (pixel_format == SDL_PIXELFORMAT_UNKNOWN || texture_formats[i] == requested_pixel_format)) {
             pixel_format = texture_formats[i];
+        }
+        if (texture_formats[i] == SDL_PIXELFORMAT_INDEX8) {
+            palette_textures = true;
         }
 
         DBG_INFO("    %s", SDL_GetPixelFormatName(texture_formats[i]));
@@ -550,6 +559,7 @@ void Reset_Video_Mode(void)
         hwcursor.Surface = nullptr;
     }
 
+    Release_Video_Layer();
     SDL_DestroyRenderer(renderer);
     renderer = nullptr;
 
@@ -772,6 +782,368 @@ SurfaceMonitorClass::SurfaceMonitorClass()
 }
 
 /*
+** The layer, see VideoLayerType. It is drawn over the frame, so whatever the game drew over the copy of the picture is
+** drawn once more over the layer. That part is the overlay.
+*/
+class VideoLayerSDL3
+{
+public:
+    bool Show(const VideoLayerType& layer)
+    {
+        if (!Is_Supported() || layer.PictureWidth <= 0 || layer.PictureHeight <= 0 || layer.Area.Width <= 0
+            || layer.Area.Height <= 0) {
+            return false;
+        }
+
+        /*
+        ** The last row and column are repeated, because the card also uses the pixels next to the picture.
+        */
+        int width = layer.PictureWidth + 2;
+        int height = layer.PictureHeight + 2;
+        if (!Fit_Texture(picture, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STREAMING, width, height)
+            || !Fit_Texture(overlay,
+                            SDL_PIXELFORMAT_ARGB8888,
+                            SDL_TEXTUREACCESS_STREAMING,
+                            layer.Area.Width,
+                            layer.Area.Height)) {
+            return Fail();
+        }
+
+        SDL_Rect rect = {0, 0, width, height};
+        void* pixels;
+        int pitch;
+        if (!SDL_SetTexturePalette(picture, palette) || !SDL_LockTexture(picture, &rect, &pixels, &pitch)) {
+            return Fail();
+        }
+        for (int y = 0; y < height; y++) {
+            const unsigned char* source = layer.Picture + std::min(y, layer.PictureHeight - 1) * layer.PicturePitch;
+            unsigned char* dest = (unsigned char*)pixels + y * pitch;
+            memcpy(dest, source, layer.PictureWidth);
+            dest[layer.PictureWidth] = dest[layer.PictureWidth + 1] = source[layer.PictureWidth - 1];
+        }
+        SDL_UnlockTexture(picture);
+
+        pictureWidth = layer.PictureWidth;
+        pictureHeight = (float)layer.PictureWidth * layer.Area.Height / layer.Area.Width;
+        area = layer.Area;
+        copy.assign(layer.Copy, layer.Copy + (size_t)area.Width * area.Height);
+        shift = 0;
+        shown = true;
+        return true;
+    }
+
+    void Hide()
+    {
+        shown = false;
+    }
+
+    void Shift(int y)
+    {
+        shift = y;
+    }
+
+    bool Is_Supported() const
+    {
+        /*
+        ** Without this SDL would convert the picture for every change of the palette. The game scales it faster by
+        ** itself then.
+        */
+        return renderer != nullptr && !failed && palette_textures;
+    }
+
+    /*
+    ** Draws the layer on the frame, which was drawn before.
+    */
+    void Render(SDL_Surface* frame)
+    {
+        if (!shown || area.X < 0 || area.Y + shift < 0 || area.X + area.Width > frame->w || !Update_Overlay(frame)) {
+            return;
+        }
+
+        float scale_x = render_dst.w / frame->w;
+        float scale_y = render_dst.h / frame->h;
+        SDL_FRect dest = {render_dst.x + area.X * scale_x,
+                          render_dst.y + (area.Y + shift) * scale_y,
+                          area.Width * scale_x,
+                          area.Height * scale_y};
+        SDL_FRect source = {0.0f, 0.0f, pictureWidth, pictureHeight};
+        SDL_Texture* texture = picture;
+
+        SDL_Rect clip = {(int)render_dst.x, (int)render_dst.y, (int)ceilf(render_dst.w), (int)ceilf(render_dst.h)};
+        float scale = dest.w / source.w;
+
+        if (scale < 0.5f && Reduce()) {
+            /*
+            ** Mixing two pixels in each direction would skip some of them, so start from half the size.
+            */
+            texture = half;
+            source.w /= 2;
+            source.h /= 2;
+        }
+        SDL_SetTextureScaleMode(texture, scale > 1.0f ? SDL_SCALEMODE_PIXELART : SDL_SCALEMODE_LINEAR);
+        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
+        SDL_SetRenderClipRect(renderer, &clip);
+        SDL_RenderTexture(renderer, texture, &source, &dest);
+
+        SDL_SetTextureScaleMode(overlay, scale_mode);
+        SDL_SetTextureBlendMode(overlay, SDL_BLENDMODE_BLEND);
+        for (const SDL_Rect& part : parts) {
+            SDL_FRect from = {(float)part.x, (float)part.y, (float)part.w, (float)part.h};
+            SDL_FRect to = {
+                dest.x + part.x * scale_x, dest.y + part.y * scale_y, part.w * scale_x, part.h * scale_y};
+            SDL_RenderTexture(renderer, overlay, &from, &to);
+        }
+        SDL_SetRenderClipRect(renderer, nullptr);
+    }
+
+    /*
+    ** Draws the mouse if there is no hardware cursor.
+    */
+    void Render_Cursor(float scale_x, float scale_y)
+    {
+        if (Settings.Video.HardwareCursor || Get_Mouse_State() || hwcursor.Surface == nullptr) {
+            return;
+        }
+        int width = hwcursor.Surface->w;
+        int height = hwcursor.Surface->h;
+        void* data;
+        int pitch;
+        if (!Fit_Texture(cursor, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, width, height)
+            || !SDL_LockTexture(cursor, nullptr, &data, &pitch)) {
+            return;
+        }
+        for (int y = 0; y < height; y++) {
+            const unsigned char* row = (const unsigned char*)hwcursor.Surface->pixels + y * hwcursor.Surface->pitch;
+            Uint32* dest = (Uint32*)((char*)data + y * pitch);
+            for (int x = 0; x < width; x++) {
+                const SDL_Color& color = palette->colors[row[x]];
+                dest[x] = ((Uint32)color.r << 16) | ((Uint32)color.g << 8) | color.b | (row[x] != 0 ? 0xFF000000 : 0);
+            }
+        }
+        SDL_UnlockTexture(cursor);
+
+        int x, y;
+        Get_Video_Mouse(x, y);
+        SDL_FRect dest = {render_dst.x + (x - hwcursor.HotX) * scale_x,
+                          render_dst.y + (y - hwcursor.HotY) * scale_y,
+                          width * scale_x,
+                          height * scale_y};
+        SDL_SetTextureScaleMode(cursor, scale_mode);
+        SDL_SetTextureBlendMode(cursor, SDL_BLENDMODE_BLEND);
+        SDL_RenderTexture(renderer, cursor, nullptr, &dest);
+    }
+
+    /*
+    ** Has to be called before the renderer goes away.
+    */
+    void Release()
+    {
+        SDL_DestroyTexture(picture);
+        SDL_DestroyTexture(overlay);
+        SDL_DestroyTexture(half);
+        SDL_DestroyTexture(cursor);
+        picture = overlay = half = cursor = nullptr;
+        shown = false;
+        failed = false;
+    }
+
+private:
+    enum
+    {
+        BAND_HEIGHT = 32, // The overlay is updated in bands, since it often is only at the top or the bottom.
+        RUN = 4           // Number of pixels that are compared at once.
+    };
+
+    bool Fail()
+    {
+        DBG_WARN("Can't scale the map with the graphics card: %s", SDL_GetError());
+        failed = true;
+        shown = false;
+        return false;
+    }
+
+    /*
+    ** Makes sure that a texture is large enough. The overlay needs its exact size, the others may be larger.
+    */
+    bool Fit_Texture(SDL_Texture*& texture, SDL_PixelFormat format, SDL_TextureAccess access, int width, int height)
+    {
+        bool exact = &texture == &overlay || &texture == &cursor;
+        if (texture != nullptr
+            && (exact ? texture->w == width && texture->h == height : texture->w >= width && texture->h >= height)) {
+            return true;
+        }
+        if (!exact) {
+            width = (width + 255) & ~255;
+            height = (height + 255) & ~255;
+            if (texture != nullptr) {
+                width = std::max(width, texture->w);
+                height = std::max(height, texture->h);
+            }
+        }
+        SDL_DestroyTexture(texture);
+        texture = SDL_CreateTexture(renderer, format, access, width, height);
+        return texture != nullptr;
+    }
+
+    /*
+    ** Draws the picture at half its size.
+    */
+    bool Reduce()
+    {
+        int width = ((int)pictureWidth + 1) / 2 + 1;
+        int height = ((int)ceilf(pictureHeight) + 1) / 2 + 1;
+        width = std::min(width, ((int)picture->w) / 2);
+        height = std::min(height, ((int)picture->h) / 2);
+        if (!Fit_Texture(half, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, width, height)
+            || !SDL_SetRenderTarget(renderer, half)) {
+            return false;
+        }
+        SDL_FRect source = {0.0f, 0.0f, width * 2.0f, height * 2.0f};
+        SDL_FRect dest = {0.0f, 0.0f, (float)width, (float)height};
+        SDL_SetTextureScaleMode(picture, SDL_SCALEMODE_LINEAR);
+        SDL_SetTextureBlendMode(picture, SDL_BLENDMODE_NONE);
+        SDL_RenderTexture(renderer, picture, &source, &dest);
+        SDL_SetRenderTarget(renderer, nullptr);
+        return true;
+    }
+
+    static bool Is_Same(const unsigned char* a, const unsigned char* b)
+    {
+        unsigned x, y;
+        memcpy(&x, a, sizeof(x));
+        memcpy(&y, b, sizeof(y));
+        return x == y;
+    }
+
+    /*
+    ** Finds what was drawn over the copy of the picture and puts it in the overlay. A few pixels in a row have to be the
+    ** same as in the copy to count as part of it, as single ones are the same by accident. Returns false if hardly
+    ** anything of the copy is left, as in a menu or a movie.
+    */
+    bool Update_Overlay(SDL_Surface* frame)
+    {
+        parts.clear();
+        int width = area.Width;
+        int height = std::min(area.Height, frame->h - area.Y - shift);
+        int runs = width / RUN; // The pixels after the last run belong to that run.
+        int different = 0;
+        if (runs == 0 || height <= 0) {
+            return false;
+        }
+
+        const unsigned char* pixels =
+            (const unsigned char*)frame->pixels + (area.Y + shift) * frame->pitch + area.X;
+        const unsigned char* original = copy.data();
+
+        Uint32 colors[256];
+        for (int i = 0; i < 256; i++) {
+            const SDL_Color& color = palette->colors[i];
+            colors[i] = ((Uint32)color.r << 16) | ((Uint32)color.g << 8) | color.b;
+        }
+
+        for (int top = 0; top < height; top += BAND_HEIGHT) {
+            int bottom = std::min(top + BAND_HEIGHT, height);
+            int left = runs;
+            int right = -1;
+            int first = bottom;
+            int last = -1;
+            for (int y = top; y < bottom; y++) {
+                const unsigned char* row = pixels + y * frame->pitch;
+                const unsigned char* old = original + y * width;
+                if (memcmp(row, old, width) == 0) {
+                    continue;
+                }
+                first = std::min(first, y);
+                last = y;
+                for (int run = 0; run < runs; run++) {
+                    if (!Is_Run_Same(row, old, run, runs, width)) {
+                        left = std::min(left, run);
+                        right = std::max(right, run);
+                        different++;
+                    }
+                }
+            }
+            if (right < 0) {
+                continue;
+            }
+
+            SDL_Rect part;
+            part.x = left * RUN;
+            part.y = first;
+            part.w = (right == runs - 1 ? width : (right + 1) * RUN) - part.x;
+            part.h = last - first + 1;
+
+            void* data;
+            int pitch;
+            if (!SDL_LockTexture(overlay, &part, &data, &pitch)) {
+                return false;
+            }
+            for (int y = 0; y < part.h; y++) {
+                const unsigned char* row = pixels + (first + y) * frame->pitch;
+                const unsigned char* old = original + (first + y) * width;
+                Uint32* dest = (Uint32*)((char*)data + y * pitch);
+                for (int run = left; run <= right; run++) {
+                    Uint32 alpha = Is_Run_Same(row, old, run, runs, width) ? 0 : 0xFF000000;
+                    int end = run == runs - 1 ? width : (run + 1) * RUN;
+                    for (int x = run * RUN; x < end; x++) {
+                        *dest++ = colors[row[x]] | alpha;
+                    }
+                }
+            }
+            SDL_UnlockTexture(overlay);
+            parts.push_back(part);
+        }
+        return different < (runs * height) / 8 * 7;
+    }
+
+    static bool Is_Run_Same(const unsigned char* row, const unsigned char* old, int run, int runs, int width)
+    {
+        int x = run * RUN;
+        return Is_Same(row + x, old + x) && (run < runs - 1 || memcmp(row + x, old + x, width - x) == 0);
+    }
+
+    SDL_Texture* picture = nullptr; // The picture in the colors of the game.
+    SDL_Texture* overlay = nullptr; // What was drawn over it.
+    SDL_Texture* half = nullptr;    // The picture at half its size.
+    SDL_Texture* cursor = nullptr;
+    float pictureWidth = 0;
+    float pictureHeight = 0;
+    Rect area;
+    int shift = 0;
+    bool shown = false;
+    bool failed = false;
+    std::vector<unsigned char> copy;
+    std::vector<SDL_Rect> parts; // The parts of the overlay that are in use.
+};
+
+static VideoLayerSDL3 videoLayer;
+
+bool Is_Video_Layer_Supported()
+{
+    return videoLayer.Is_Supported();
+}
+
+bool Show_Video_Layer(const VideoLayerType& layer)
+{
+    return videoLayer.Show(layer);
+}
+
+void Hide_Video_Layer()
+{
+    videoLayer.Hide();
+}
+
+void Shift_Video_Layer(int y)
+{
+    videoLayer.Shift(y);
+}
+
+static void Release_Video_Layer()
+{
+    videoLayer.Release();
+}
+
+/*
 ** VideoSurfaceSDL3
 */
 class VideoSurfaceSDL3;
@@ -789,8 +1161,18 @@ public:
         SDL_SetSurfacePalette(surface, palette);
 
         if (flags & GBC_VISIBLE) {
-            windowSurface = SDL_CreateSurface(w, h, pixel_format);
-            texture = SDL_CreateTexture(renderer, pixel_format, SDL_TEXTUREACCESS_STREAMING, w, h);
+            if (palette_textures) {
+                texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STREAMING, w, h);
+                if (texture == nullptr || !SDL_SetTexturePalette(texture, palette)) {
+                    SDL_DestroyTexture(texture);
+                    texture = nullptr;
+                    palette_textures = false;
+                }
+            }
+            if (texture == nullptr) {
+                windowSurface = SDL_CreateSurface(w, h, pixel_format);
+                texture = SDL_CreateTexture(renderer, pixel_format, SDL_TEXTUREACCESS_STREAMING, w, h);
+            }
 
             /*
             ** The first palette entry is transparent for the cursor's sake, so don't blend the frame.
@@ -864,7 +1246,9 @@ public:
 
     void RenderSurface()
     {
-        SDL_BlitSurface(surface, NULL, windowSurface, NULL);
+        if (windowSurface != nullptr) {
+            SDL_BlitSurface(surface, NULL, windowSurface, NULL);
+        }
 
         if (Settings.Video.HardwareCursor) {
             /*
@@ -889,7 +1273,7 @@ public:
             } else {
                 SDL_ShowCursor();
             }
-        } else if (!Get_Mouse_State() && hwcursor.Surface != nullptr) {
+        } else if (windowSurface != nullptr && !Get_Mouse_State() && hwcursor.Surface != nullptr) {
             /*
             ** Draw software emulated cursor.
             */
@@ -906,9 +1290,17 @@ public:
             SDL_BlitSurface(hwcursor.Surface, nullptr, windowSurface, &dst);
         }
 
-        SDL_UpdateTexture(texture, NULL, windowSurface->pixels, windowSurface->pitch);
+        /*
+        ** The graphics card converts the colors if it can.
+        */
+        SDL_Surface* source = windowSurface != nullptr ? windowSurface : surface;
+        SDL_UpdateTexture(texture, NULL, source->pixels, source->pitch);
         SDL_RenderClear(renderer);
         SDL_RenderTexture(renderer, texture, NULL, &render_dst);
+        videoLayer.Render(surface);
+        if (windowSurface == nullptr) {
+            videoLayer.Render_Cursor(render_dst.w / surface->w, render_dst.h / surface->h);
+        }
         SDL_RenderPresent(renderer);
     }
 

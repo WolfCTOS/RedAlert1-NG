@@ -18,6 +18,7 @@ public:
         int Sensitivity;
         bool ControllerEnabled;
         int ControllerPointerSpeed;
+        bool WheelZoom;
     } Mouse;
 
     struct

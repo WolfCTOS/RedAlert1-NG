@@ -101,7 +101,7 @@ void ScrollClass::AI(KeyNumType& input, int x, int y)
 #if defined(SDL2_BUILD) || defined(SDL3_BUILD)
         if (Keyboard->Is_Analog_Scroll_Active()) {
             unsigned char scrollDirection = Keyboard->Get_Scroll_Direction();
-            int scrollDistance = (7 - Options.ScrollRate) * 20;
+            int scrollDistance = max(Screen_To_View((7 - Options.ScrollRate) * 20), 1);
             Scroll_Map((DirType)scrollDirection, scrollDistance, true);
         }
 #endif
@@ -188,7 +188,11 @@ void ScrollClass::AI(KeyNumType& input, int x, int y)
 				*/
                 direction = Facing_Dir(Dir_Facing(direction));
 
-                int distance = _rate[rate] / 2;
+                /*
+				**	The rates are for the normal size, so that the map moves over the screen at the same speed
+				**	when it is zoomed.
+				*/
+                int distance = max(Screen_To_View(_rate[rate] / 2), 1);
 
                 if (!Scroll_Map(direction, distance, false)) {
                     Override_Mouse_Shape((MouseType)(MOUSE_NO_N + control), false);
@@ -200,13 +204,13 @@ void ScrollClass::AI(KeyNumType& input, int x, int y)
 					**	the map if the delay counter indicates.
 					*/
                     if (Keyboard->Down(KN_LMOUSE) || IsAutoScroll) {
-                        distance = _rate[rate];
+                        distance = max(Screen_To_View(_rate[rate]), 1);
 
                         if (Debug_Map) {
                             Scroll_Map(direction, distance, true);
                             Counter = SCROLL_DELAY;
                         } else {
-                            distance = _rate[rate];
+                            distance = max(Screen_To_View(_rate[rate]), 1);
                             Scroll_Map(direction, distance, true);
 
                             if (Counter == 0 && player_scrolled) {

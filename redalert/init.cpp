@@ -1167,7 +1167,7 @@ bool Select_Game(bool fade)
                           0,                                    // BG		1,							// enable edit overflow
                           20,                                   // min,
                           MAX_MESSAGE_LENGTH - 14,              //    max for trimming overflow
-                          Lepton_To_Pixel(Map.TacLeptonWidth)); // Width in pixels of buffer
+                          Map.TacScreenWidth);                 // Width in pixels of buffer
 
 #ifndef REMASTER_BUILD
     if (!gameloaded && !Session.LoadGame) {

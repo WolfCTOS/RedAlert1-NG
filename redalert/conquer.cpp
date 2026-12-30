@@ -442,6 +442,7 @@ void Main_Game(int argc, char* argv[])
 #endif
             Stop_Playback();
         }
+        Map.Hide_Zoom_Layer();
     }
 
     /*
@@ -834,6 +835,23 @@ void Keyboard_Process(KeyNumType& input)
         Map.Zoom_Mode_Control();
         input = KN_NONE;
     }
+
+#ifndef REMASTER_BUILD
+    /*
+    **	Zooms the tactical map. The mouse wheel only does so while the mouse is over the map, elsewhere it
+    **	scrolls the sidebar.
+    */
+    bool wheel_zoom = Settings.Mouse.WheelZoom && Map.Is_Over_Tactical(Get_Mouse_X(), Get_Mouse_Y());
+    KeyNumType wheel = (KeyNumType)(key & ~(WWKEY_SHIFT_BIT | WWKEY_CTRL_BIT | WWKEY_ALT_BIT));
+    if (key != 0 && (key == OptionsClass::KeyZoomIn || (wheel_zoom && wheel == KN_MOUSEWHEEL_UP))) {
+        Map.Zoom_View(1);
+        input = key = KN_NONE;
+    }
+    if (key != 0 && (key == OptionsClass::KeyZoomOut || (wheel_zoom && wheel == KN_MOUSEWHEEL_DOWN))) {
+        Map.Zoom_View(-1);
+        input = key = KN_NONE;
+    }
+#endif
 
     /*
     **	Scrolls the sidebar up one slot.
@@ -2577,6 +2595,7 @@ void Play_Movie(char const* name, ThemeType theme, bool clrscrn, bool immediate)
     if (Debug_Map || Is_Replay_Seeking()) {
         return;
     }
+    Map.Hide_Zoom_Layer();
 #ifdef CHEAT_KEYS
 //	Mono_Printf("A\n");
 #endif // CHEAT_KEYS
@@ -4582,10 +4601,12 @@ void Shake_The_Screen(int shakes, HousesType house)
             HidPage.Blit(SeenPage, 0, 0, 0, 2, SeenPage.Get_Width(), SeenPage.Get_Height() - 2);
             break;
         }
+        Map.Shift_Zoom_Layer(newyoff * 2);
         Frame_Limiter();
     }
     if (is_shown) {
         HidPage.Blit(SeenPage);
+        Map.Shift_Zoom_Layer(0);
         Show_Mouse();
     }
 #endif
