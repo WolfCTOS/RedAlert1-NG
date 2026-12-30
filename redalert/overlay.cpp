@@ -240,9 +240,14 @@ bool OverlayClass::Mark(MarkType mark)
 }
 
 /*
-**	The number in the map file for a cell without an overlay.
+**	The overlay of each cell is in one of these sections of the map file. The original one has a byte for each
+**	cell, and 255 stands for no overlay. The other has two bytes, and 65535 stands for no overlay. Maps only have
+**	it if they use a higher number than the original can store.
 */
+static char const* const OVERLAY_PACK = "OverlayPack";
+static char const* const OVERLAY_PACK_WIDE = "OverlayPack2";
 static unsigned char const OVERLAY_PACK_NONE = 255;
+static unsigned short const OVERLAY_PACK_WIDE_NONE = MAX_TYPES;
 
 /***********************************************************************************************
  * OverlayClass::Read_INI -- Reads the overlay data from an INI file.                          *
@@ -263,7 +268,9 @@ static unsigned char const OVERLAY_PACK_NONE = 255;
 void OverlayClass::Read_INI(CCINIClass& ini)
 {
     if (NewINIFormat > 1) {
-        int len = ini.Get_UUBlock("OverlayPack", _staging_buffer, sizeof(_staging_buffer));
+        bool is_wide = ini.Is_Present(OVERLAY_PACK_WIDE);
+        int len =
+            ini.Get_UUBlock(is_wide ? OVERLAY_PACK_WIDE : OVERLAY_PACK, _staging_buffer, sizeof(_staging_buffer));
 
         if (len > 0) {
             BufferStraw bpipe(_staging_buffer, len);
@@ -271,13 +278,21 @@ void OverlayClass::Read_INI(CCINIClass& ini)
             uncomp.Get_From(&bpipe);
 
             for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
-                /*
-                **	Maps have one byte for each cell. Skip overlays that don't exist.
-                */
-                unsigned char number = OVERLAY_PACK_NONE;
-                uncomp.Get(&number, sizeof(number));
+                int number;
+                if (is_wide) {
+                    unsigned short wide = htole16(OVERLAY_PACK_WIDE_NONE);
+                    uncomp.Get(&wide, sizeof(wide));
+                    number = le16toh(wide);
+                } else {
+                    unsigned char narrow = OVERLAY_PACK_NONE;
+                    uncomp.Get(&narrow, sizeof(narrow));
+                    number = (narrow == OVERLAY_PACK_NONE) ? OVERLAY_PACK_WIDE_NONE : narrow;
+                }
 
-                if (number < OverlayTypes.Count()) {
+                /*
+                **	Skip overlays that don't exist.
+                */
+                if (number != OVERLAY_PACK_WIDE_NONE && number < OverlayTypes.Count()) {
                     OverlayType classid = OverlayType(number);
 
                     if (Session.Type == GAME_NORMAL || !OverlayTypeClass::As_Reference(classid).IsCrate) {
@@ -350,31 +365,46 @@ void OverlayClass::Read_INI(CCINIClass& ini)
     }
 }
 
-void OverlayClass::Write_INI(CCINIClass& ini)
+template <class T> static void Write_Overlay_Pack(CCINIClass& ini, char const* section, T none)
 {
-    /*
-    **	First, clear out all existing unit data from the ini file.
-    */
-    ini.Clear(INI_Name());
-    ini.Clear("OverlayPack");
-
     BufferPipe bpipe(_staging_buffer, sizeof(_staging_buffer));
     LCWPipe comppipe(LCWPipe::COMPRESS);
 
     comppipe.Put_To(&bpipe);
 
     int total = 0;
-    CellClass* cellptr = &Map[(CELL)0];
-    for (CELL index = 0; index < MAP_CELL_TOTAL; index++) {
-        unsigned char number = OVERLAY_PACK_NONE;
-        if (cellptr->Overlay >= OVERLAY_FIRST && cellptr->Overlay < OVERLAY_PACK_NONE) {
-            number = (unsigned char)cellptr->Overlay;
-        }
-        total += comppipe.Put(&number, sizeof(number));
-        cellptr++;
+    for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
+        OverlayType overlay = Map[cell].Overlay;
+        unsigned short number = (overlay >= OVERLAY_FIRST && overlay < none) ? (unsigned short)overlay : none;
+        number = htole16(number);
+        total += comppipe.Put(&number, sizeof(T));
     }
     if (total) {
-        ini.Put_UUBlock("OverlayPack", _staging_buffer, total);
+        ini.Put_UUBlock(section, _staging_buffer, total);
+    }
+}
+
+void OverlayClass::Write_INI(CCINIClass& ini)
+{
+    /*
+    **	First, clear out all existing unit data from the ini file.
+    */
+    ini.Clear(INI_Name());
+    ini.Clear(OVERLAY_PACK);
+    ini.Clear(OVERLAY_PACK_WIDE);
+
+    bool is_wide = false;
+    for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
+        is_wide = is_wide || Map[cell].Overlay >= OVERLAY_PACK_NONE;
+    }
+
+    /*
+    **	The original section is always there, so that other programs can still load the map. The high numbers are
+    **	missing in it.
+    */
+    Write_Overlay_Pack<unsigned char>(ini, OVERLAY_PACK, OVERLAY_PACK_NONE);
+    if (is_wide) {
+        Write_Overlay_Pack<unsigned short>(ini, OVERLAY_PACK_WIDE, OVERLAY_PACK_WIDE_NONE);
     }
 
     //	for (CELL index = 0; index < MAP_CELL_TOTAL; index++) {
