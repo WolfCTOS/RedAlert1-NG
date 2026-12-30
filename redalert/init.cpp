@@ -365,6 +365,11 @@ bool Init_Game(int, char*[])
     Init_Bulk_Data();
 
     /*
+    **	Remember the rules as they are now, so that every scenario can start with them.
+    */
+    Rule.Save_Defaults();
+
+    /*
     **	Initialize the multiplayer score values
     */
     Session.GamesPlayed = 0;
@@ -1014,6 +1019,9 @@ bool Select_Game(bool fade)
                     Keyboard->Clear();
                     Play_Movie(VQ_SIZZLE, THEME_NONE, true);
                     Play_Movie(VQ_SIZZLE2, THEME_NONE, true);
+                    Play_Movie(VQ_SIZZLE3, THEME_NONE, true);
+                    Play_Movie(VQ_SIZZLE4, THEME_NONE, true);
+                    Play_Movie(VQ_INTROX, THEME_NONE, true);
                     //						Play_Movie(VQ_INTRO_MOVIE, THEME_NONE, false);		// has transitino picture to
                     //briefing
                 }
@@ -2366,25 +2374,34 @@ void Update_Object_Heaps(void)
 static void Init_Object_Heaps(void)
 {
     /*
-    **	The maximums in the rules are meant for eight players, so make room for more. A player can use a
-    **	factory for each of the five kinds of objects.
+    **	Initialize the game object heaps.
+    **
+    **	The maximums are only the size to start with for the objects of the players, and for what they
+    **	need to fight and to produce. The teams don't grow, and their maximum is meant for eight players.
     */
-    int const scale = MAX_PLAYERS / 8;
-    Vessels.Set_Heap(Rule.VesselMax * scale);
-    Units.Set_Heap(Rule.UnitMax * scale);
-    Factories.Set_Heap(scale > 1 ? max(Rule.FactoryMax, MAX_PLAYERS * 5) : Rule.FactoryMax);
+    Vessels.Allow_Growth();
+    Units.Allow_Growth();
+    Infantry.Allow_Growth();
+    Buildings.Allow_Growth();
+    Aircraft.Allow_Growth();
+    Factories.Allow_Growth();
+    Bullets.Allow_Growth();
+    Anims.Allow_Growth();
+    Vessels.Set_Heap(Rule.VesselMax);
+    Units.Set_Heap(Rule.UnitMax);
+    Factories.Set_Heap(Rule.FactoryMax);
     Terrains.Set_Heap(Rule.TerrainMax);
     Templates.Set_Heap(Rule.TemplateMax);
     Smudges.Set_Heap(Rule.SmudgeMax);
     Overlays.Set_Heap(Rule.OverlayMax);
-    Infantry.Set_Heap(Rule.InfantryMax * scale);
-    Bullets.Set_Heap(Rule.BulletMax * scale);
-    Buildings.Set_Heap(Rule.BuildingMax * scale);
-    Anims.Set_Heap(Rule.AnimMax * scale);
-    Aircraft.Set_Heap(Rule.AircraftMax * scale);
+    Infantry.Set_Heap(Rule.InfantryMax);
+    Bullets.Set_Heap(Rule.BulletMax);
+    Buildings.Set_Heap(Rule.BuildingMax);
+    Anims.Set_Heap(Rule.AnimMax);
+    Aircraft.Set_Heap(Rule.AircraftMax);
     Triggers.Set_Heap(Rule.TriggerMax);
     TeamTypes.Set_Heap(Rule.TeamTypeMax);
-    Teams.Set_Heap(Rule.TeamMax * scale);
+    Teams.Set_Heap(Rule.TeamMax * (MAX_PLAYERS / 8));
     Houses.Set_Heap(HOUSE_MAX);
     TriggerTypes.Set_Heap(Rule.TrigTypeMax);
     //	Weapons.Set_Heap(Rule.WeaponMax);
@@ -2712,12 +2729,15 @@ static void Init_Secondary_Mixfiles(void)
     if (GeneralMix == NULL)
         GeneralMix = new MFCD("GENERAL.MIX", &FastKey); // Never cached.
 
+    /*
+    **	Each disc has one of these, but an installation can have both.
+    */
     if (CCFileClass("MOVIES1.MIX").Is_Available()) {
         MoviesMix = new MFCD("MOVIES1.MIX", &FastKey); // Never cached.
-    } else {
-        MoviesMix = new MFCD("MOVIES2.MIX", &FastKey); // Never cached.
     }
-    assert(MoviesMix != NULL);
+    if (CCFileClass("MOVIES2.MIX").Is_Available()) {
+        Movies2Mix = new MFCD("MOVIES2.MIX", &FastKey); // Never cached.
+    }
 
     /*
     **	Register the score mixfile.

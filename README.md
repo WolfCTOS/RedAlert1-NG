@@ -31,6 +31,13 @@ git submodule update --init
 
 A [CMakePresets.json](CMakePresets.json) file is provided that contains presets for common build configurations and is used by our CI scripts to build the release builds. These presets require the [Ninja](https://ninja-build.org/) build tool to be available in the system PATH in order to be used.
 
+The `vanillara-debug` preset is for development on Windows. It uses Visual Studio instead of Ninja and builds only VanillaRA, as a 64-bit Debug build without optimizations:
+
+```sh
+cmake --preset vanillara-debug
+cmake --build --preset vanillara-debug
+```
+
 We also provide an example [CMakeUserPresets.json](resources/CMakeUserPresets.json.example) that can be copied to the root source directory and renamed. You can edit this file to create your own development presets that won't be included in git commits. A few example presets are provided which override the release presets to build a "debug" configuration.
 
 To build using a preset, add `--preset preset_name` to the CMake command line examples below.
@@ -150,8 +157,9 @@ Skirmish and network games can have up to 16 players, including computer players
 | Key | Sends a message to |
 | --- | --- |
 | F1 to F7 | The first seven other players |
-| F8 | Everybody |
+| F8 or Enter | Everybody |
 | Shift+F1 to Shift+F8 | The other players 8 to 15 |
+| Backspace | Your allies |
 
 - The keys follow the order of the names on the radar, without you and the computer players. They stay the same during the whole game, also if a player leaves.
 - While you type, Tab changes the recipient and Shift+Tab goes back. The order is everybody, your allies, and then the other players. The text that you typed stays.
