@@ -134,6 +134,26 @@ GameHeight=720
 
 The sidebar gets more rows on a higher screen if the art for it is present, for example in the `EXPAND3.MIX` of the CnCNet version. Like that version, VanillaRA loads `EXPAND3.MIX` to `EXPAND9.MIX`, `MOVIES-1.MIX` to `MOVIES-10.MIX`, `MOVIES-TLF.MIX`, `CAMPAIGN.MIX`, `AFTERMATH.MIX` and `COUNTERSTRIKE.MIX` when they exist.
 
+#### Zooming in VanillaRA
+
+The battlefield can be zoomed in to twice its normal size and out to half of it. The sidebar, the radar, the tabs and the menus keep their size.
+
+- The mouse wheel zooms while the mouse is over the battlefield, towards the point under the mouse. Over the sidebar it still scrolls the sidebar.
+- `Page Up` zooms in and `Page Down` zooms out, like in the Remastered Collection.
+
+Zooming out stops when the whole width or height of the map is visible, so a small map on a high resolution can't be zoomed out. The zoom is kept for the next mission, but not after the game is closed. It only changes what you see yourself, so players in a network game can each use their own zoom.
+
+The keys are set like the other hotkeys, in the `[SDLHotkeys]` section of `redalert.ini` with their SDL scan codes, and `MouseWheelZoom=no` turns off zooming with the wheel:
+
+```ini
+[Mouse]
+MouseWheelZoom=yes
+
+[SDLHotkeys]
+KeyZoomIn=75
+KeyZoomOut=78
+```
+
 ### Starting Red Alert from a client
 
 `vanillara.exe -SPAWN` starts the game that is described in `spawn.ini`, without showing the menu. The file has the format that the CnCNet 5 client writes. The game exits when the match is over.

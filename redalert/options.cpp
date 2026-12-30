@@ -68,6 +68,9 @@ char const* const OptionsClass::HotkeyName = "SDLHotkeys";
 char const* const OptionsClass::HotkeyName = "WinHotkeys";
 #endif
 
+KeyNumType OptionsClass::KeyZoomIn = KN_PGUP;
+KeyNumType OptionsClass::KeyZoomOut = KN_PGDN;
+
 /***********************************************************************************************
  * OptionsClass::OptionsClass -- The default constructor for the options class.                *
  *                                                                                             *
@@ -634,6 +637,8 @@ void OptionsClass::Load_Settings(void)
     KeyTeam8 = (KeyNumType)ini.Get_Int(HotkeyName, "KeyTeam8", KeyTeam8);
     KeyTeam9 = (KeyNumType)ini.Get_Int(HotkeyName, "KeyTeam9", KeyTeam9);
     KeyTeam10 = (KeyNumType)ini.Get_Int(HotkeyName, "KeyTeam10", KeyTeam10);
+    KeyZoomIn = (KeyNumType)ini.Get_Int(HotkeyName, "KeyZoomIn", KeyZoomIn);
+    KeyZoomOut = (KeyNumType)ini.Get_Int(HotkeyName, "KeyZoomOut", KeyZoomOut);
 
     KeyForceMove1 = (KeyNumType)(KeyForceMove1 & ~WWKEY_VK_BIT);
     KeyForceMove2 = (KeyNumType)(KeyForceMove2 & ~WWKEY_VK_BIT);
@@ -684,6 +689,8 @@ void OptionsClass::Load_Settings(void)
     KeyTeam8 = (KeyNumType)(KeyTeam8 & ~WWKEY_VK_BIT);
     KeyTeam9 = (KeyNumType)(KeyTeam9 & ~WWKEY_VK_BIT);
     KeyTeam10 = (KeyNumType)(KeyTeam10 & ~WWKEY_VK_BIT);
+    KeyZoomIn = (KeyNumType)(KeyZoomIn & ~WWKEY_VK_BIT);
+    KeyZoomOut = (KeyNumType)(KeyZoomOut & ~WWKEY_VK_BIT);
 }
 
 /***********************************************************************************************
@@ -792,6 +799,8 @@ void OptionsClass::Save_Settings(void)
     ini.Put_Int(HotkeyName, "KeyTeam8", KeyTeam8);
     ini.Put_Int(HotkeyName, "KeyTeam9", KeyTeam9);
     ini.Put_Int(HotkeyName, "KeyTeam10", KeyTeam10);
+    ini.Put_Int(HotkeyName, "KeyZoomIn", KeyZoomIn);
+    ini.Put_Int(HotkeyName, "KeyZoomOut", KeyZoomOut);
 
     /*
     **	Write the INI data out to a file.

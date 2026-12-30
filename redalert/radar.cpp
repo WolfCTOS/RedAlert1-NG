@@ -1409,6 +1409,8 @@ void RadarClass::Radar_Cursor(int forced)
 {
     static int _last_pos = -1;
     static int _last_frame = -1;
+    static int _last_width = 0;
+    static int _last_height = 0;
     GraphicViewPortClass* oldpage;
     int x1, y1, x2, y2;
 
@@ -1421,10 +1423,17 @@ void RadarClass::Radar_Cursor(int forced)
     int barlen = 6;
 
     /*
+    ** The size of the view changes when it is zoomed.
+    */
+    int width = min((int)Lepton_To_Cell(TacLeptonWidth), MapCellWidth);
+    int height = min((int)Lepton_To_Cell(TacLeptonHeight), MapCellHeight);
+
+    /*
     ** If the current tactical cell is invalid or we haven't moved and we are not forced to redraw then
     ** just skip the redraw process.
     */
-    if (tac_cell != -1 && _last_pos == tac_cell && _last_frame == SpecialRadarFrame && !forced)
+    if (tac_cell != -1 && _last_pos == tac_cell && _last_frame == SpecialRadarFrame && _last_width == width
+        && _last_height == height && !forced)
         return;
 
     if (_last_pos != -1) {
@@ -1438,10 +1447,7 @@ void RadarClass::Radar_Cursor(int forced)
         int last_cell_y = Cell_Y(_last_pos);
 
         Cell_XY_To_Radar_Pixel(last_cell_x, last_cell_y, x1, y1);
-        Cell_XY_To_Radar_Pixel(last_cell_x + min((int)Lepton_To_Cell(TacLeptonWidth), MapCellWidth),
-                               last_cell_y + min((int)Lepton_To_Cell(TacLeptonHeight), MapCellHeight),
-                               x2,
-                               y2);
+        Cell_XY_To_Radar_Pixel(last_cell_x + _last_width, last_cell_y + _last_height, x2, y2);
         x2--;
         y2--;
 
@@ -1466,10 +1472,7 @@ void RadarClass::Radar_Cursor(int forced)
     ** of where they should.
     */
     Cell_XY_To_Radar_Pixel(tac_cell_x, tac_cell_y, x1, y1);
-    Cell_XY_To_Radar_Pixel(tac_cell_x + min((int)Lepton_To_Cell(TacLeptonWidth), MapCellWidth),
-                           tac_cell_y + min((int)Lepton_To_Cell(TacLeptonHeight), MapCellHeight),
-                           x2,
-                           y2);
+    Cell_XY_To_Radar_Pixel(tac_cell_x + width, tac_cell_y + height, x2, y2);
     x2--;
     y2--;
 
@@ -1512,6 +1515,8 @@ void RadarClass::Radar_Cursor(int forced)
     Set_Logic_Page(oldpage);
     _last_pos = tac_cell;
     _last_frame = SpecialRadarFrame;
+    _last_width = width;
+    _last_height = height;
     RadarCursorRedraw = false;
 }
 

@@ -610,6 +610,15 @@ void Fill_In_Data(void)
     */
     Map.Zone_Reset(MZONEF_ALL);
 
+#ifndef REMASTER_BUILD
+    /*
+    **	How far the map can be zoomed out depends on its size.
+    */
+    if (!Debug_Map) {
+        Map.Refit_View(Map.IsSidebarActive || !Options.ToggleSidebar);
+    }
+#endif
+
     /*
     **	Since the sidebar starts up activated, adjust the home start position so that
     **	the right edge of the map will still be visible.
@@ -956,7 +965,7 @@ void Do_Win(void)
     /*
     **	Determine a cosmetic center point for the text.
     */
-    int x = Map.TacPixelX + (Lepton_To_Pixel(Map.TacLeptonWidth) / 2);
+    int x = Map.TacPixelX + (Map.TacScreenWidth / 2);
 
     /*
     ** Hack section.  If it's allied scenario 10, variation A, then skip the
@@ -1237,7 +1246,7 @@ void Do_Lose(void)
     /*
     **	Determine a cosmetic center point for the text.
     */
-    int x = Map.TacPixelX + (Lepton_To_Pixel(Map.TacLeptonWidth) / 2);
+    int x = Map.TacPixelX + (Map.TacScreenWidth / 2);
 
     /*
     **	Announce win to player.
@@ -1333,7 +1342,7 @@ void Do_Draw(void)
     /*
     **	Determine a cosmetic center point for the text.
     */
-    int x = Map.TacPixelX + (Lepton_To_Pixel(Map.TacLeptonWidth) / 2);
+    int x = Map.TacPixelX + (Map.TacScreenWidth / 2);
 
     /*
     **	Announce win to player.

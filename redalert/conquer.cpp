@@ -735,6 +735,23 @@ void Keyboard_Process(KeyNumType& input)
         input = KN_NONE;
     }
 
+#ifndef REMASTER_BUILD
+    /*
+    **	Zooms the tactical map. The mouse wheel only does so while the mouse is over the map, elsewhere it
+    **	scrolls the sidebar.
+    */
+    bool wheel_zoom = Settings.Mouse.WheelZoom && Map.Is_Over_Tactical(Get_Mouse_X(), Get_Mouse_Y());
+    KeyNumType wheel = (KeyNumType)(key & ~(WWKEY_SHIFT_BIT | WWKEY_CTRL_BIT | WWKEY_ALT_BIT));
+    if (key != 0 && (key == OptionsClass::KeyZoomIn || (wheel_zoom && wheel == KN_MOUSEWHEEL_UP))) {
+        Map.Zoom_View(1);
+        input = key = KN_NONE;
+    }
+    if (key != 0 && (key == OptionsClass::KeyZoomOut || (wheel_zoom && wheel == KN_MOUSEWHEEL_DOWN))) {
+        Map.Zoom_View(-1);
+        input = key = KN_NONE;
+    }
+#endif
+
     /*
     **	Scrolls the sidebar up one slot.
     */
@@ -4279,7 +4296,8 @@ static void Do_Record_Playback(void)
         /*
         **	Save the map's location
         */
-        Session.RecordFile.Write(&Map.DesiredTacticalCoord, sizeof(Map.DesiredTacticalCoord));
+        coord = Map.Unzoomed_Position(Map.DesiredTacticalCoord, 1);
+        Session.RecordFile.Write(&coord, sizeof(coord));
 
         /*
         **	Save the current object list count
@@ -4329,6 +4347,7 @@ static void Do_Record_Playback(void)
         **	Read & set the map's location.
         */
         if (Session.RecordFile.Read(&coord, sizeof(coord)) == sizeof(coord)) {
+            coord = Map.Unzoomed_Position(coord, -1);
             if (coord != Map.DesiredTacticalCoord) {
                 Map.Set_Tactical_Position(coord);
             }

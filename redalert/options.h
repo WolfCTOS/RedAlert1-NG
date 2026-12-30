@@ -150,6 +150,12 @@ public:
     KeyNumType KeyTeam9;
     KeyNumType KeyTeam10;
 
+    /*
+    **	These are static because this object is written to saved games as a whole.
+    */
+    static KeyNumType KeyZoomIn;
+    static KeyNumType KeyZoomOut;
+
     void Adjust_Palette(PaletteClass const& oldpal,
                         PaletteClass& newpal,
                         fixed brightness,

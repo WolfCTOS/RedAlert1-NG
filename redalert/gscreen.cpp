@@ -386,7 +386,7 @@ void GScreenClass::Render(void)
         ** This way, they'll Blit along with the rest of the map.
         */
         if (Session.Messages.Num_Messages() > 0) {
-            Session.Messages.Set_Width(Lepton_To_Cell(Map.TacLeptonWidth) * ICON_PIXEL_W);
+            Session.Messages.Set_Width(Map.TacScreenWidth / ICON_PIXEL_W * ICON_PIXEL_W);
         }
         Session.Messages.Draw();
 
