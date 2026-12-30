@@ -169,6 +169,12 @@ Replays only work with the version of the game that recorded them. To turn off r
 AutoSaveReplays=no
 ```
 
+#### Soylent Green in VanillaRA
+
+The Soylent Green cheat of the PlayStation version turns ore into civilians, which scream when a harvester collects them. Right click these sidebar buttons in order during a game: Repair, Sell, Map, Map, Sell, Repair. They stand in for the X, O, triangle, triangle, O, X of the PlayStation. A beep confirms the code, and entering it again turns the cheat off.
+
+It only changes what you see and hear. Gems, the value of the ore and the radar stay the same, and it does not put network games or recordings out of sync.
+
 ### Starting Red Alert from a client
 
 `vanillara.exe -SPAWN` starts the game that is described in `spawn.ini`, without showing the menu. The file has the format that the CnCNet 5 client writes. The game exits when the match is over.
