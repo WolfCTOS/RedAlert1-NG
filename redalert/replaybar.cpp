@@ -822,7 +822,7 @@ static void Draw_Stats(void)
 {
     enum
     {
-        MAX_CARDS = 8
+        MAX_CARDS = MAX_PLAYERS
     };
     HouseClass const* houses[MAX_CARDS];
     int count = 0;
@@ -861,12 +861,18 @@ static void Draw_Stats(void)
     }
 
     RectType card;
-    card.W = CARD_WIDTH * r;
     card.H = (rows * CARD_ROW_HEIGHT + 4) * r;
+
+    /*
+    ** Cards that don't fit below each other go in more columns. Those are narrower if there is no room for them.
+    */
+    int const per_column = max((available + 2 * r) / (card.H + 2 * r), 1);
+    int const columns = (count + per_column - 1) / per_column;
+    card.W = min(CARD_WIDTH * r, (View_Width() - 2 * r) / columns - 2 * r);
     card.X = View_Width() - card.W - 2 * r;
     card.Y = top;
 
-    for (int index = 0; index < count && card.Y + card.H <= top + available; index++) {
+    for (int index = 0; index < count; index++) {
         HouseClass const* house = houses[index];
         RemapControlType* color = &ColorRemaps[house->IsDefeated ? PCOLOR_GREY : house->RemapColor];
         int units = house->CurUnits + house->CurInfantry + house->CurVessels + house->CurAircraft;
@@ -907,6 +913,10 @@ static void Draw_Stats(void)
             Fancy_Text_Print("%d Buildings", left, y, color, TBLACK, style, (int)house->CurBuildings);
         }
         card.Y += card.H + 2 * r;
+        if ((index + 1) % per_column == 0) {
+            card.X -= card.W + 2 * r;
+            card.Y = top;
+        }
     }
 }
 

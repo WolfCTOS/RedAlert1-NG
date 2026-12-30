@@ -160,6 +160,7 @@ public:
         return (IsEdit);
     }
     void Set_Edit_Color(PlayerColorType color);
+    void Set_Edit_To(char const* to, int width);
 
     //.....................................................................
     // Maintenance routines
@@ -212,6 +213,7 @@ private:
     int OverflowStart;                         // 1st index for overflow trimming
     int OverflowEnd;                           // last index for overflow trimming
     int Width;                                 // Maximum width in pixels of editable string
+    int EditWidth;                             // Maximum width of the edit field, including the 'to' field
 
     //.....................................................................
     // Buffers provided for messages.  They must be long enough for

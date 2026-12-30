@@ -628,7 +628,7 @@ int MessageListClass::Concat_Message(char const* name, int id, char const* txt, 
         width = String_Pixel_Width(concat_test) + name_width;
         min_chars = 10;
 
-        while (width >= Width - 8) {
+        while (width >= Width - 8 && msg[0] != '\0') {
 
             max_chars = (int)strlen(msg);
             if (max_chars < min_chars) {
@@ -786,6 +786,7 @@ MessageListClass::Add_Edit(PlayerColorType color, TextPrintType style, const cha
     EditLabel = new TextLabelClass(EditBuf, EditX, EditY, &ColorRemaps[color], style);
 
     Width = width;
+    EditWidth = width;
 
     if (EditLabel) {
         IsEdit = 1;
@@ -888,6 +889,29 @@ void MessageListClass::Set_Edit_Color(PlayerColorType color)
     }
 
 } // end of Set_Edit_Color
+
+/*
+**	Changes the 'to' field of the message that is being edited, but keeps the text that was typed.
+**	The width is the new maximum width of the edit field.
+*/
+void MessageListClass::Set_Edit_To(char const* to, int width)
+{
+    if (!IsEdit) {
+        return;
+    }
+
+    int const old_length = EditInitPos;
+    int const text_length = EditCurPos - EditInitPos;
+    int const length = min((int)strlen(to), (int)sizeof(EditBuf) - 1 - text_length);
+
+    memmove(EditBuf + length, EditBuf + old_length, text_length);
+    memcpy(EditBuf, to, length);
+    EditInitPos = length;
+    EditCurPos = length + text_length;
+    memset(EditBuf + EditCurPos, 0, sizeof(EditBuf) - EditCurPos);
+    EditWidth = width;
+    EditLabel->Set_Focus();
+}
 
 /***************************************************************************
  * MessageListClass::Manage -- Manages multiplayer messages                *
@@ -1088,7 +1112,7 @@ int MessageListClass::Input(KeyNumType& input)
                     */
                     Fancy_Text_Print(TXT_NONE, 0, 0, EditLabel->Color, TBLACK, EditLabel->Style);
                     int width = String_Pixel_Width(EditBuf);
-                    if (width >= Width - 10) {
+                    if (width >= EditWidth - 10) {
                         overflowed = true;
                         EditCurPos--;
                         EditBuf[EditCurPos] = 0;
@@ -1313,7 +1337,7 @@ int MessageListClass::Trim_Message(char* dest, char* src, int min_chars, int max
     // If no whitespace was found, just set 'i' to the min # characters
     //........................................................................
     if (!found) {
-        i = min_chars;
+        i = min(min_chars, len);
     }
 
     //------------------------------------------------------------------------

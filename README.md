@@ -141,6 +141,32 @@ GameHeight=720
 
 The sidebar gets more rows on a higher screen if the art for it is present, for example in the `EXPAND3.MIX` of the CnCNet version. Like that version, VanillaRA loads `EXPAND3.MIX` to `EXPAND9.MIX`, `MOVIES-1.MIX` to `MOVIES-10.MIX`, `MOVIES-TLF.MIX`, `CAMPAIGN.MIX`, `AFTERMATH.MIX` and `COUNTERSTRIKE.MIX` when they exist.
 
+#### Games with 16 players in VanillaRA
+
+Skirmish and network games can have up to 16 players, including computer players. Everybody in a network game needs a version that supports this, also in games with fewer players. The Remastered build still has the limit of eight players.
+
+- The new colors are white, black, flaming blue, bright green, magenta, bright yellow, navy and fire. White, black and flaming blue come from the [ra303p-iran](https://github.com/mvdhout1992/ra303p-iran) patch, and fire is based on a color of Nyerguds' Tiberian Dawn patches.
+- Players start on waypoints 0 to 15 of the map. If a map has fewer start waypoints than players, the others start on random positions. A game with more than eight players only uses waypoints 8 to 15 that are on passable ground inside the map.
+- Computer players only get the new colors in games with more than eight players.
+- The radar shows eight names at a time. The map button goes to the next page.
+- F1 to F8 and Shift+F1 to Shift+F8 send messages to the other players. See [Messages in network games of VanillaRA](#messages-in-network-games-of-vanillara).
+- `Players` in the `[Maximums]` section of the rules has no effect.
+
+#### Messages in network games of VanillaRA
+
+| Key | Sends a message to |
+| --- | --- |
+| F1 to F7 | The first seven other players |
+| F8 or Enter | Everybody |
+| Shift+F1 to Shift+F8 | The other players 8 to 15 |
+| Backspace | Your allies |
+
+- The keys follow the order of the names on the radar, without you and the computer players. They stay the same during the whole game, also if a player leaves.
+- While you type, Tab changes the recipient and Shift+Tab goes back. The order is everybody, your allies, and then the other players. The text that you typed stays.
+- A message to your allies only goes to players who are also allied with you.
+- The line has the color of the player who gets the message, and your own color if it goes to everybody or to your allies. It turns grey if the recipient is gone. The message can't be sent then, until you choose somebody else with Tab.
+- Defeated players and spectators who see the whole map can only send messages to everybody.
+
 #### Zooming in VanillaRA
 
 The battlefield can be zoomed in to four times its normal size and out to a third of it. The sidebar, the radar, the tabs and the menus keep their size.
@@ -206,9 +232,10 @@ It only changes what you see and hear. Gems, the value of the ore and the radar 
 
 `vanillara.exe -SPAWN` starts the game that is described in `spawn.ini`, without showing the menu. The file has the format that the CnCNet 5 client writes. The game exits when the match is over.
 
-- Skirmish games, network games with up to eight players and computer players, and single player missions are supported, as are starting positions, handicaps, teams and spectators.
+- Skirmish games, network games with up to 16 players and computer players, and single player missions are supported, as are starting positions, handicaps, teams and spectators.
 - The rules come from `spawn.xdp` and `spawnam.xdp` if those files exist, instead of `rules.ini` and `aftrmath.ini`.
 - Network games connect directly, or through a CnCNet tunnel if the `[Tunnel]` section has an address. All players need this version of the game. It can't play together with the original game.
+- Colors 8 to 15 are white, black, flaming blue, bright green, magenta, bright yellow, navy and fire. The sections for houses go up to `Multi16`, and alliances up to `HouseAllyFifteen`. Alliances use house numbers 12 to 27 for `Multi1` to `Multi16`.
 - The results of a multiplayer game are written to `stats.dmp`.
 - Cooperative maps with `IsCoopMode=yes` are supported, see [docs/coop-mode.md](docs/coop-mode.md). Saved multiplayer games are not.
 - The game is recorded as a replay, which can be played back from the menu without the client.

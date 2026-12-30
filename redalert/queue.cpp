@@ -102,7 +102,22 @@ bool bReconnectDialogCancelled;
 static unsigned int GameCRC;
 static unsigned int CRC[32] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-static const char* ColorNames[8] = {"Yellow", "LtBlue", "Red", "Green", "Orange", "Grey", "Blue", "Brown"};
+static const char* ColorNames[] = {"Yellow",
+                                   "LtBlue",
+                                   "Red",
+                                   "Green",
+                                   "Orange",
+                                   "Grey",
+                                   "Blue",
+                                   "Brown",
+                                   "White",
+                                   "Black",
+                                   "FlamingBlue",
+                                   "BrightGreen",
+                                   "Magenta",
+                                   "BrightYellow",
+                                   "Navy",
+                                   "Fire"};
 
 //...........................................................................
 // Mono debugging variables:
@@ -1149,7 +1164,7 @@ static RetcodeType Wait_For_Players(int first_time,
         // possible to go into an infinite loop processing modem messages.
         //---------------------------------------------------------------------
         messages_this_loop = 0;
-        message_limit = 5;
+        message_limit = max(5, net->Num_Connections());
 
         while ((messages_this_loop++ < message_limit) && net->Get_Private_Message(multi_packet_buf, &packetlen, &id)) {
 
@@ -2185,7 +2200,7 @@ static int Process_Reconnect_Dialog(CDTimerClass<SystemTimerClass>* timeout_time
 {
     static int displayed_time = 0; // time value currently displayed
     int new_time;
-    int oldest_index; // index of person requiring a reconnect
+    int oldest_index = 0; // index of person requiring a reconnect
     int i, j;
 
     //------------------------------------------------------------------------
@@ -3820,7 +3835,7 @@ static void Print_CRCs(EventClass* ev)
     //
     // Houses
     //
-    for (house = HOUSE_MULTI1; house <= HOUSE_MULTI8; house++) {
+    for (house = HOUSE_MULTI1; house < HOUSE_MULTI1 + MAX_PLAYERS; house++) {
         GameCRC = 0;
         housep = HouseClass::As_Pointer(house);
         if (housep) {
@@ -3843,7 +3858,7 @@ static void Print_CRCs(EventClass* ev)
     //
     // Infantry
     //
-    for (house = HOUSE_MULTI1; house <= HOUSE_MULTI8; house++) {
+    for (house = HOUSE_MULTI1; house < HOUSE_MULTI1 + MAX_PLAYERS; house++) {
         housep = HouseClass::As_Pointer(house);
         if (housep) {
             GameCRC = 0;
@@ -3878,7 +3893,7 @@ static void Print_CRCs(EventClass* ev)
     //
     // Units
     //
-    for (house = HOUSE_MULTI1; house <= HOUSE_MULTI8; house++) {
+    for (house = HOUSE_MULTI1; house < HOUSE_MULTI1 + MAX_PLAYERS; house++) {
         housep = HouseClass::As_Pointer(house);
         if (housep) {
             GameCRC = 0;
@@ -3908,7 +3923,7 @@ static void Print_CRCs(EventClass* ev)
     //
     // Vessels
     //
-    for (house = HOUSE_MULTI1; house <= HOUSE_MULTI8; house++) {
+    for (house = HOUSE_MULTI1; house < HOUSE_MULTI1 + MAX_PLAYERS; house++) {
         housep = HouseClass::As_Pointer(house);
         if (housep) {
             GameCRC = 0;
@@ -3941,7 +3956,7 @@ static void Print_CRCs(EventClass* ev)
     //
     // Buildings
     //
-    for (house = HOUSE_MULTI1; house <= HOUSE_MULTI8; house++) {
+    for (house = HOUSE_MULTI1; house < HOUSE_MULTI1 + MAX_PLAYERS; house++) {
         housep = HouseClass::As_Pointer(house);
         if (housep) {
             GameCRC = 0;

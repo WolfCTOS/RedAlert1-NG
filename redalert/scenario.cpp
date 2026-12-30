@@ -2714,7 +2714,7 @@ bool Read_Scenario_INI(char* fname, bool)
         **	If Ghosts are disabled and we're not editing, remove computer players
         **	(Must be done after all objects are read in from the INI)
         */
-        if ((Session.Options.AIPlayers + Session.Players.Count() < Rule.MaxPlayers) && !Debug_Map) {
+        if ((Session.Options.AIPlayers + Session.Players.Count() < MAX_PLAYERS) && !Debug_Map) {
             Remove_AI_Players();
         }
 
@@ -2954,7 +2954,7 @@ void Write_Scenario_INI(char* fname)
 void Assign_Houses(void)
 {
     int assigned[MAX_PLAYERS];
-    int color_used[8];
+    int color_used[MAX_MPLAYER_COLORS];
     int i, j;
     HousesType house;
     HouseClass* housep;
@@ -2968,6 +2968,8 @@ void Assign_Houses(void)
     //------------------------------------------------------------------------
     for (i = 0; i < MAX_PLAYERS; i++) {
         assigned[i] = 0;
+    }
+    for (i = 0; i < MAX_MPLAYER_COLORS; i++) {
         color_used[i] = 0;
     }
 
@@ -3046,8 +3048,13 @@ void Assign_Houses(void)
     }
 
     //------------------------------------------------------------------------
-    // Now assign computer players to the remaining houses.
+    // Now assign computer players to the remaining houses. They only get the
+    // extra colors if there are too many players for the original eight.
     //------------------------------------------------------------------------
+    int last_color = 7;
+    if (Session.Players.Count() + Session.Options.AIPlayers > 8) {
+        last_color = MAX_MPLAYER_COLORS - 1;
+    }
     for (i = Session.Players.Count(); i < Session.Players.Count() + Session.Options.AIPlayers; i++) {
         house = (HousesType)(i + HOUSE_MULTI1);
         housep = HouseClass::As_Pointer(house);
@@ -3061,7 +3068,7 @@ void Assign_Houses(void)
         // Pick a color for this house; keep looping until we find one.
         //.....................................................................
         while (true) {
-            color = Random_Pick(0, 7);
+            color = Random_Pick(0, last_color);
             if (color_used[color] == false) {
                 break;
             }
@@ -3167,7 +3174,7 @@ static void Remove_AI_Players(void)
 /***********************************************************************************************
  * Ally_Start_Waypoints -- Allies players according to the waypoints they start on.            *
  *                                                                                             *
- *    The map's [AutoAllyWaypoints] section gives start waypoints 0-7 a team letter. Players    *
+ *    The map's [AutoAllyWaypoints] section gives start waypoints 0-15 a team letter. Players   *
  *    that start on waypoints with the same letter begin the game allied. Create_Units must    *
  *    have run, since it sets the center of each house to its start waypoint.                  *
  *                                                                                             *
@@ -3186,7 +3193,7 @@ static void Remove_AI_Players(void)
  *=============================================================================================*/
 static bool Ally_Start_Waypoints(CCINIClass& ini)
 {
-    const int WAYPOINT_COUNT = 8;
+    const int WAYPOINT_COUNT = MAX_PLAYERS;
     char teams[WAYPOINT_COUNT];
     for (int index = 0; index < WAYPOINT_COUNT; index++) {
         char entry[4];
@@ -3424,7 +3431,7 @@ static void Create_Units(bool official)
 #ifdef REMASTER_BUILD
     const unsigned int MAX_STORED_WAYPOINTS = 26;
 #else
-    const unsigned int MAX_STORED_WAYPOINTS = 8;
+    const unsigned int MAX_STORED_WAYPOINTS = MAX_PLAYERS;
 #endif
 
     bool taken[MAX_STORED_WAYPOINTS + MAX_PLAYERS];
@@ -3457,6 +3464,16 @@ static void Create_Units(bool official)
     // in 1vs1 on A Path Beyond as the corner spawns are the first 4, with the remaster logic you also spawn at
     // the other 4 spawns in 1vs1 randomly
     for (int waycount = 0; waycount < max(4, Session.Players.Count() + Session.Options.AIPlayers); waycount++) {
+#endif
+#ifndef REMASTER_BUILD
+        /*
+        ** Maps for eight players can use the later waypoints for something else, so only start there if it is possible.
+        */
+        if (waycount >= 8 && Scen.Waypoint[waycount] != -1
+            && (!Map.In_Radar(Scen.Waypoint[waycount])
+                || !Map[Scen.Waypoint[waycount]].Is_Clear_To_Move(SPEED_TRACK, true, true))) {
+            continue;
+        }
 #endif
         if (Scen.Waypoint[waycount] != -1) {
             waypts[num_waypts] = Scen.Waypoint[waycount];
