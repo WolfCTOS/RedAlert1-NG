@@ -321,6 +321,7 @@ bool ScenarioClass::Set_Global_To(int global, bool value)
  *=============================================================================================*/
 bool Start_Scenario(char* name, bool briefing)
 {
+    Map.Hide_Zoom_Layer();
     if (Session.Type != GAME_NORMAL || Session.Play) {
         briefing = false;
     }
@@ -954,6 +955,7 @@ void Clear_Scenario(void)
  *=============================================================================================*/
 void Do_Win(void)
 {
+    Map.Hide_Zoom_Layer();
     Map.Set_Default_Mouse(MOUSE_NORMAL);
     Hide_Mouse();
     Theme.Queue_Song(THEME_QUIET);
@@ -1244,6 +1246,7 @@ void Do_Win(void)
  *=============================================================================================*/
 void Do_Lose(void)
 {
+    Map.Hide_Zoom_Layer();
     Map.Set_Default_Mouse(MOUSE_NORMAL);
     Hide_Mouse();
 
@@ -1350,6 +1353,7 @@ void Do_Lose(void)
  *=============================================================================================*/
 void Do_Draw(void)
 {
+    Map.Hide_Zoom_Layer();
     Map.Set_Default_Mouse(MOUSE_NORMAL);
     Hide_Mouse();
 

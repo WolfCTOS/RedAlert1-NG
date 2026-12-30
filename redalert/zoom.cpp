@@ -22,6 +22,9 @@
 **  - Screen pixels are what the mouse and the rest of the interface use. TacScreenWidth and
 **    TacScreenHeight are the size of the map on the screen.
 **
+** If the video backend can do it, the graphics card does the scaling. The hidden page then only gets a rough
+** copy of the scaled map, which tells the backend where something else was drawn over the map.
+**
 ** Both start at TacPixelX and TacPixelY. Without zoom they are the same and the map is drawn straight
 ** to the hidden page.
 **
@@ -29,6 +32,7 @@
 */
 
 #include "function.h"
+#include "common/video.h"
 #include <algorithm>
 #include <math.h>
 #include <vector>
@@ -62,6 +66,18 @@ int DisplayClass::View_To_Screen(int pixels) const
     return (pixels);
 }
 
+void DisplayClass::Show_Zoom_Layer(void)
+{
+}
+
+void DisplayClass::Hide_Zoom_Layer(void)
+{
+}
+
+void DisplayClass::Shift_Zoom_Layer(int)
+{
+}
+
 #else
 
 static GraphicBufferClass ZoomPage;
@@ -71,6 +87,13 @@ static int ZoomPageHeight = 0;
 static GraphicViewPortClass* ZoomOldPage = NULL;
 static bool IsZoomRedraw = false;
 static bool WasZoomed = false;
+
+/*
+** The map for the graphics card. It is only passed on with the frame it belongs to.
+*/
+static std::vector<unsigned char> ZoomCopy;
+static std::vector<int> ZoomCopyColumns;
+static bool IsZoomLayerPending = false;
 
 /*
 ** The point that stays in place during a zoom. The screen position is relative to the map.
@@ -568,6 +591,108 @@ void ZoomScalerClass::Scale(unsigned char const* source,
     }
 }
 
+#ifdef SDL3_BUILD
+/*
+** Puts the zoomed map on the hidden page without interpolation, for when the graphics card scales it.
+*/
+static bool Copy_Zoomed_Map(void)
+{
+    int width = Map.TacScreenWidth;
+    int height = Map.TacScreenHeight;
+    if (!Is_Video_Layer_Supported() || width + Map.TacPixelX > LogicPage->Get_Width()
+        || height + Map.TacPixelY > LogicPage->Get_Height() || !LogicPage->Lock()) {
+        return (false);
+    }
+
+    int view_width = Lepton_To_Pixel(Map.TacLeptonWidth);
+    int view_height = Lepton_To_Pixel(Map.TacLeptonHeight);
+    int source_stride = ZoomPage.Get_Width() + ZoomPage.Get_XAdd() + ZoomPage.Get_Pitch();
+    int dest_stride = LogicPage->Get_Width() + LogicPage->Get_XAdd() + LogicPage->Get_Pitch();
+    unsigned char const* source =
+        (unsigned char const*)ZoomPage.Get_Offset() + Map.TacPixelY * source_stride + Map.TacPixelX;
+    unsigned char* dest = (unsigned char*)LogicPage->Get_Offset() + Map.TacPixelY * dest_stride + Map.TacPixelX;
+
+    ZoomCopy.resize((size_t)width * height);
+    ZoomCopyColumns.resize(width);
+    for (int x = 0; x < width; x++) {
+        ZoomCopyColumns[x] = (2 * x + 1) * view_width / (2 * width);
+    }
+
+    int const* columns = &ZoomCopyColumns[0];
+    int last = -1;
+    for (int y = 0; y < height; y++) {
+        int line = min((2 * y + 1) * view_width / (2 * width), view_height - 1);
+        unsigned char* copy = &ZoomCopy[(size_t)y * width];
+        if (line == last) {
+            memcpy(copy, copy - width, width);
+        } else {
+            unsigned char const* row = source + line * source_stride;
+            int x = 0;
+            for (; x + 4 <= width; x += 4) {
+                int const* column = columns + x;
+                copy[x] = row[column[0]];
+                copy[x + 1] = row[column[1]];
+                copy[x + 2] = row[column[2]];
+                copy[x + 3] = row[column[3]];
+            }
+            for (; x < width; x++) {
+                copy[x] = row[columns[x]];
+            }
+            last = line;
+        }
+        memcpy(dest + y * dest_stride, copy, width);
+    }
+    LogicPage->Unlock();
+    return (true);
+}
+#endif
+
+/*
+** Has the graphics card show the map that was just copied to the visible page.
+*/
+void DisplayClass::Show_Zoom_Layer(void)
+{
+#ifdef SDL3_BUILD
+    if (!WasZoomed) {
+        Hide_Video_Layer();
+    } else if (IsZoomLayerPending) {
+        int stride = ZoomPage.Get_Width() + ZoomPage.Get_XAdd() + ZoomPage.Get_Pitch();
+        VideoLayerType layer;
+        layer.Picture = (unsigned char const*)ZoomPage.Get_Offset() + Map.TacPixelY * stride + Map.TacPixelX;
+        layer.PictureWidth = Lepton_To_Pixel(Map.TacLeptonWidth);
+        layer.PictureHeight = Lepton_To_Pixel(Map.TacLeptonHeight);
+        layer.PicturePitch = stride;
+        layer.Area = Rect(Map.TacPixelX, Map.TacPixelY, TacScreenWidth, TacScreenHeight);
+        layer.Copy = &ZoomCopy[0];
+        if (!Show_Video_Layer(layer)) {
+            IsZoomRedraw = true;
+        }
+    }
+    IsZoomLayerPending = false;
+#endif
+}
+
+/*
+** Has to be called when something else than the map gets shown.
+*/
+void DisplayClass::Hide_Zoom_Layer(void)
+{
+#ifdef SDL3_BUILD
+    IsZoomLayerPending = false;
+    Hide_Video_Layer();
+#endif
+}
+
+/*
+** Moves the map up or down with the rest of the picture while the screen shakes.
+*/
+void DisplayClass::Shift_Zoom_Layer(int y)
+{
+#ifdef SDL3_BUILD
+    Shift_Video_Layer(y);
+#endif
+}
+
 /*
 ** Scales the zoomed map to the hidden page.
 */
@@ -578,6 +703,13 @@ void DisplayClass::End_Zoomed_Draw(void)
     }
     Set_Logic_Page(ZoomOldPage);
     ZoomOldPage = NULL;
+
+#ifdef SDL3_BUILD
+    if (Copy_Zoomed_Map()) {
+        IsZoomLayerPending = true;
+        return;
+    }
+#endif
 
     if (LogicPage->Lock()) {
         int width = min(TacScreenWidth, LogicPage->Get_Width() - TacPixelX);

@@ -174,6 +174,9 @@ public:
     */
     void Zoom_View(int direction);
     void Zoom_AI(void);
+    static void Show_Zoom_Layer(void);
+    static void Hide_Zoom_Layer(void);
+    static void Shift_Zoom_Layer(int y);
     void Refit_View(bool sidebar);
     void Center_View(int x, int y);
     bool Is_Over_Tactical(int x, int y) const;

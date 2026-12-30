@@ -442,6 +442,7 @@ void Main_Game(int argc, char* argv[])
 #endif
             Stop_Playback();
         }
+        Map.Hide_Zoom_Layer();
     }
 
     /*
@@ -2597,6 +2598,7 @@ void Play_Movie(char const* name, ThemeType theme, bool clrscrn, bool immediate)
     if (Debug_Map || Is_Replay_Seeking()) {
         return;
     }
+    Map.Hide_Zoom_Layer();
 #ifdef CHEAT_KEYS
 //	Mono_Printf("A\n");
 #endif // CHEAT_KEYS
@@ -4602,10 +4604,12 @@ void Shake_The_Screen(int shakes, HousesType house)
             HidPage.Blit(SeenPage, 0, 0, 0, 2, SeenPage.Get_Width(), SeenPage.Get_Height() - 2);
             break;
         }
+        Map.Shift_Zoom_Layer(newyoff * 2);
         Frame_Limiter();
     }
     if (is_shown) {
         HidPage.Blit(SeenPage);
+        Map.Shift_Zoom_Layer(0);
         Show_Mouse();
     }
 #endif

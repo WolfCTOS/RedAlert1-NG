@@ -437,6 +437,7 @@ void GScreenClass::Blit_Display(void)
     BStart(BENCH_BLIT_DISPLAY);
     WWMouse->Draw_Mouse(&HidPage);
     HidPage.Blit(SeenBuff, 0, 0, 0, 0, HidPage.Get_Width(), HidPage.Get_Height(), false);
+    DisplayClass::Show_Zoom_Layer();
     WWMouse->Erase_Mouse(&HidPage, false);
     BEnd(BENCH_BLIT_DISPLAY);
 }

@@ -749,6 +749,8 @@ bool Load_Game(const char* file_name)
         return (false);
     }
 
+    Map.Hide_Zoom_Layer();
+
     FileStraw fstraw(file);
 
     Call_Back();
