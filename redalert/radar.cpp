@@ -67,6 +67,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "spawner.h"
 
 // void const * RadarClass::CoverShape;
 RadarClass::RTacticalClass RadarClass::RadarButton;
@@ -2321,7 +2322,7 @@ bool RadarClass::Draw_House_Info(void)
         ** Print house's name below 'spy report'
         */
         txt[0] = 0;
-        sprintf(txt, "%s", ptr->IniName); // Text_String(ptr->Class->FullName));
+        sprintf(txt, "%s", Spawner.Shown_Name(ptr->IniName)); // Text_String(ptr->Class->FullName));
         //		sprintf(txt, "%s", ptr->Name());//Text_String(ptr->Class->FullName));
         if (strlen(txt)) {
             if (strlen(txt) > 9) {
@@ -2471,7 +2472,7 @@ void RadarClass::Draw_Names(void)
         */
         txt[0] = 0;
         //		sprintf(txt, "%s", ptr->Name());
-        sprintf(txt, "%s", ptr->IsHuman ? ptr->IniName : Text_String(TXT_COMPUTER));
+        sprintf(txt, "%s", ptr->IsHuman ? Spawner.Shown_Name(ptr->IniName) : Text_String(TXT_COMPUTER));
 
         if (strlen(txt) == 0) {
             strcpy(txt, "________");

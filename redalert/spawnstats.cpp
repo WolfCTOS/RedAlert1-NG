@@ -171,7 +171,7 @@ void SpawnerClass::Write_Statistics()
         ** Computer players have no name, and count as houses that the computer took over.
         */
         stats.Add_Field(Field_Name("NAM", i), (const char*)Names[i]);
-        stats.Add_Field("QUIT", (unsigned char)(strcmp(Names[i], player->IniName) != 0));
+        stats.Add_Field("QUIT", (unsigned char)(player->IsDeparted || strcmp(Names[i], player->IniName) != 0));
         stats.Add_Field(Field_Name("SID", i), _countries[Bound((int)player->ActLike, 0, ARRAY_SIZE(_countries) - 1)]);
         stats.Add_Field(Field_Name("COL", i), (unsigned char)player->RemapColor);
         stats.Add_Field(Field_Name("CRD", i), (int)(player->Credits + player->Tiberium));

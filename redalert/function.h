@@ -451,7 +451,7 @@ bool Remote_Connect(void);
 void Destroy_Connection(int id, int error);
 bool Process_Global_Packet(GlobalPacketType* packet, IPXAddressClass* address);
 unsigned int Compute_Name_CRC(char* name);
-void Net_Reconnect_Dialog(int reconn, int fresh, int oldest_index, unsigned int timeval);
+void Net_Reconnect_Dialog(int reconn, int fresh, int oldest_index, unsigned int timeval, char const* waiting_for);
 
 /*
 ** NULLDLG.CPP
@@ -486,6 +486,7 @@ bool Queue_Mission(TargetClass whom,
 void Exit_Session(void);
 bool Queue_Options(void);
 bool Queue_Exit(void);
+char const* Lagging_Player(void);
 void Queue_AI(void);
 void Add_CRC(unsigned int* crc, unsigned int val);
 
