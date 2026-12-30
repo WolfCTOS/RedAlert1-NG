@@ -34,6 +34,7 @@
 #define DEFINES_H
 
 #include "endianness.h"
+#include "houseset.h"
 
 /**********************************************************************
 **	Language control: define the desired language for this build.
@@ -1153,7 +1154,7 @@ typedef enum MPHType : unsigned char
 **	The houses that can be played are listed here. Each has their own
 **	personality and strengths.
 */
-typedef enum HousesType : char
+typedef enum HousesType : short
 {
     HOUSE_NONE = -1,
     HOUSE_SPAIN,   //	Gold (unremapped)
@@ -1200,40 +1201,18 @@ inline HousesType operator++(HousesType& ht)
 #define HOUSEF_ALLIES                                                                                                  \
     (HOUSEF_ENGLAND | HOUSEF_SPAIN | HOUSEF_GREECE | HOUSEF_GERMANY | HOUSEF_FRANCE | HOUSEF_TURKEY | HOUSEF_GOOD)
 #define HOUSEF_SOVIET (HOUSEF_USSR | HOUSEF_UKRAINE | HOUSEF_BAD)
-#define HOUSEF_OTHERS                                                                                                  \
-    (HOUSEF_NEUTRAL | HOUSEF_JP | HOUSEF_MULTI1 | HOUSEF_MULTI2 | HOUSEF_MULTI3 | HOUSEF_MULTI4 | HOUSEF_MULTI5        \
-     | HOUSEF_MULTI6 | HOUSEF_MULTI7 | HOUSEF_MULTI8 | HOUSEF_MULTI_EXTRA)
-#define HOUSEF_NONE 0
+#define HOUSEF_NONE   No_Houses()
 
-#define HOUSEF_ENGLAND (1L << HOUSE_ENGLAND)
-#define HOUSEF_SPAIN   (1L << HOUSE_SPAIN)
-#define HOUSEF_GREECE  (1L << HOUSE_GREECE)
-#define HOUSEF_USSR    (1L << HOUSE_USSR)
-#define HOUSEF_UKRAINE (1L << HOUSE_UKRAINE)
-#define HOUSEF_GERMANY (1L << HOUSE_GERMANY)
-#define HOUSEF_FRANCE  (1L << HOUSE_FRANCE)
-#define HOUSEF_TURKEY  (1L << HOUSE_TURKEY)
-#define HOUSEF_GOOD    (1L << HOUSE_GOOD)
-#define HOUSEF_BAD     (1L << HOUSE_BAD)
-#define HOUSEF_NEUTRAL (1L << HOUSE_NEUTRAL)
-#define HOUSEF_JP      (1L << HOUSE_JP)
-#define HOUSEF_MULTI1  (1L << HOUSE_MULTI1)
-#define HOUSEF_MULTI2  (1L << HOUSE_MULTI2)
-#define HOUSEF_MULTI3  (1L << HOUSE_MULTI3)
-#define HOUSEF_MULTI4  (1L << HOUSE_MULTI4)
-#define HOUSEF_MULTI5  (1L << HOUSE_MULTI5)
-#define HOUSEF_MULTI6  (1L << HOUSE_MULTI6)
-#define HOUSEF_MULTI7  (1L << HOUSE_MULTI7)
-#define HOUSEF_MULTI8  (1L << HOUSE_MULTI8)
-
-/*
-**	The houses of players 9 to 16. The Remastered client only knows eight players.
-*/
-#ifdef REMASTER_BUILD
-#define HOUSEF_MULTI_EXTRA 0
-#else
-#define HOUSEF_MULTI_EXTRA (0xFFL << HOUSE_MULTI9)
-#endif
+#define HOUSEF_ENGLAND House_Set(HOUSE_ENGLAND)
+#define HOUSEF_SPAIN   House_Set(HOUSE_SPAIN)
+#define HOUSEF_GREECE  House_Set(HOUSE_GREECE)
+#define HOUSEF_USSR    House_Set(HOUSE_USSR)
+#define HOUSEF_UKRAINE House_Set(HOUSE_UKRAINE)
+#define HOUSEF_GERMANY House_Set(HOUSE_GERMANY)
+#define HOUSEF_FRANCE  House_Set(HOUSE_FRANCE)
+#define HOUSEF_TURKEY  House_Set(HOUSE_TURKEY)
+#define HOUSEF_GOOD    House_Set(HOUSE_GOOD)
+#define HOUSEF_BAD     House_Set(HOUSE_BAD)
 
 typedef enum PlayerColorType : char
 {

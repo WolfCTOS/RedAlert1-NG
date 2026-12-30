@@ -376,14 +376,14 @@ bool CCINIClass::Put_MPHType(char const* section, char const* entry, MPHType val
  * HISTORY:                                                                                    *
  *   07/03/1996 JLB : Created.                                                                 *
  *=============================================================================================*/
-int CCINIClass::Get_Owners(char const* section, char const* entry, int defvalue) const
+HouseSetClass CCINIClass::Get_Owners(char const* section, char const* entry, HouseSetClass const& defvalue) const
 {
-    char buffer[128];
-    int ownable = defvalue;
+    char buffer[MAX_LINE_LENGTH];
+    HouseSetClass ownable = defvalue;
 
     if (Get_String(section, entry, "", buffer, sizeof(buffer))) {
 
-        ownable = 0;
+        ownable = No_Houses();
         char* name = strtok(buffer, ",");
 
         while (name) {
@@ -414,9 +414,9 @@ int CCINIClass::Get_Owners(char const* section, char const* entry, int defvalue)
  * HISTORY:                                                                                    *
  *   07/03/1996 JLB : Created.                                                                 *
  *=============================================================================================*/
-bool CCINIClass::Put_Owners(char const* section, char const* entry, int value)
+bool CCINIClass::Put_Owners(char const* section, char const* entry, HouseSetClass value)
 {
-    char buffer[128];
+    char buffer[MAX_LINE_LENGTH];
 
     buffer[0] = '\0';
 
@@ -433,7 +433,7 @@ bool CCINIClass::Put_Owners(char const* section, char const* entry, int value)
     }
 
     for (HousesType house = HOUSE_FIRST; house < HOUSE_COUNT; house++) {
-        if ((value & (1 << house)) != 0) {
+        if (value.Has(house)) {
             if (buffer[0] != '\0') {
                 strcat(buffer, ",");
             }

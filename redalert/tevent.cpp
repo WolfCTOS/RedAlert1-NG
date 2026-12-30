@@ -568,7 +568,7 @@ void TEventClass::Read_INI(void)
     }
 
     /*
-    **	The original editor only set the lowest byte of a type number, so some maps have garbage in the rest.
+    **	The original editor only set the lowest byte of a type or house number, so some maps have garbage in the rest.
     */
     int count = 0;
     switch (Event) {
@@ -586,7 +586,11 @@ void TEventClass::Read_INI(void)
         count = AircraftTypes.Count();
         break;
     default:
-        return;
+        if (Event_Needs(Event) != NEED_HOUSE) {
+            return;
+        }
+        count = HouseTypes.Count();
+        break;
     }
     if (Data.Value < -1 || Data.Value >= count) {
         Data.Value = (signed char)Data.Value;

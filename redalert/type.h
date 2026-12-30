@@ -98,7 +98,7 @@ public:
         strncpy((char*)IniName, buf, sizeof(IniName));
         ((char&)IniName[sizeof(IniName) - 1]) = '\0';
     };
-    virtual int Get_Ownable(void) const;
+    virtual HouseSetClass Get_Ownable(void) const;
 
     void Code_Pointers(void)
     {
@@ -525,7 +525,7 @@ public:
     **	to take possession of an object type otherwise not normally allowed.
     **	This event usually occurs as a result of capture.
     */
-    int Ownable;
+    HouseSetClass Ownable;
 
     /*
     **	This is the small icon image that is used to display the object in
@@ -613,7 +613,7 @@ public:
     virtual void const* Get_Cameo_Data(void) const;
     virtual int Cost_Of(void) const;
     virtual int Time_To_Build(HousesType house) const;
-    virtual int Get_Ownable(void) const;
+    virtual HouseSetClass Get_Ownable(void) const;
     virtual bool Read_INI(CCINIClass& ini);
 
     /*

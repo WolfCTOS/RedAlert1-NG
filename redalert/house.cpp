@@ -404,7 +404,7 @@ void HouseClass::Debug_Dump(MonoClass* mono) const
     mono->Set_Cursor(38, 7);
     mono->Printf("%5d", UnitsLost);
     mono->Set_Cursor(44, 7);
-    mono->Printf("%08X", Allies);
+    mono->Printf("%08X", Allies.First_Houses());
     mono->Set_Cursor(71, 7);
     mono->Printf("%5d", (int)Attack);
 
@@ -656,7 +656,7 @@ HouseClass::HouseClass(HousesType house)
     , LAZone(ZONE_NONE)
     , LAEnemy(HOUSE_NONE)
     , ToCapture(TARGET_NONE)
-    , RadarSpied(0)
+    , RadarSpied()
     , PointTotal(0)
     , PreferredTarget(QUARRY_ANYTHING)
     , ScreenShakeTime(0)
@@ -670,7 +670,7 @@ HouseClass::HouseClass(HousesType house)
     , BuildAircraft(AIRCRAFT_NONE)
     , BuildVessel(VESSEL_NONE)
     , NukeDest(0)
-    , Allies(0)
+    , Allies()
     , DamageTime(TICKS_PER_MINUTE * Rule.DamageDelay)
     , TeamTime(TICKS_PER_MINUTE * Rule.TeamDelay)
     , TriggerTime(0)
@@ -769,7 +769,7 @@ HouseClass::~HouseClass(void)
 HouseStaticClass::HouseStaticClass(void)
     : IQ(0)
     , TechLevel(1)
-    , Allies(0)
+    , Allies()
     , MaxUnit(Rule.UnitMax / 6)
     , MaxBuilding(Rule.BuildingMax / 6)
     , MaxInfantry(Rule.InfantryMax / 6)
@@ -849,12 +849,12 @@ bool HouseClass::Can_Build(ObjectTypeClass const* type, HousesType house) const
     /*
     **	Special hack to get certain objects to exist for both sides in the game.
     */
-    int own = type->Get_Ownable();
+    HouseSetClass own = type->Get_Ownable();
 
     /*
     **	Check to see if this owner can build the object type specified.
     */
-    if (((1L << house) & own) == 0) {
+    if (!own.Has(house)) {
         return (false);
     }
 
@@ -1726,13 +1726,12 @@ void HouseClass::Super_Weapon_Handler(void)
     **	being destroyed is a good example of this.
     */
     if (SuperWeapon[SPC_SONAR_PULSE].Is_Present()) {
-        int usspy = 1 << (Class->House);
         bool present = false;
         bool powered = false;
         for (int q = 0; q < Buildings.Count() && !powered; q++) {
             BuildingClass* bldg = Buildings.Ptr(q);
             if ((*bldg == STRUCT_SUB_PEN) && (bldg->House->Class->House != Class->House)
-                && (bldg->Spied_By() & usspy)) {
+                && bldg->Spied_By().Has(Class->House)) {
                 present = true;
                 powered = !(bldg->House->Power_Fraction() < 1);
             }
@@ -2193,7 +2192,7 @@ bool HouseClass::Is_Ally(HousesType house) const
     assert(Houses.ID(this) == ID);
 
     if (house != HOUSE_NONE) {
-        return (((1 << house) & Allies) != 0);
+        return (Allies.Has(house));
     }
     return (false);
 }
@@ -2269,7 +2268,7 @@ void HouseClass::Make_Ally(HousesType house)
 
     if (Is_Allowed_To_Ally(house)) {
 
-        Allies |= (1L << house);
+        Allies.Set(house, true);
 
         /*
         **	Don't consider the newfound ally to be an enemy -- of course.
@@ -2279,7 +2278,7 @@ void HouseClass::Make_Ally(HousesType house)
         }
 
         if (ScenarioInit) {
-            Control.Allies |= (1L << house);
+            Control.Allies.Set(house, true);
         }
 
         if (Session.Type != GAME_NORMAL && !ScenarioInit) {
@@ -2373,20 +2372,20 @@ void HouseClass::Make_Enemy(HousesType house)
 
     if (house != HOUSE_NONE && Is_Ally(house)) {
         HouseClass* enemy = HouseClass::As_Pointer(house);
-        Allies &= ~(1L << house);
+        Allies.Set(house, false);
 
         if (ScenarioInit) {
-            Control.Allies &= !(1L << house);
+            Control.Allies.Set(house, false);
         }
 
         /*
         **	Breaking an alliance is a bilateral event.
         */
         if (enemy != NULL && enemy->Is_Ally(this)) {
-            enemy->Allies &= ~(1L << Class->House);
+            enemy->Allies.Set(Class->House, false);
 
             if (ScenarioInit) {
-                Control.Allies &= ~(1L << Class->House);
+                Control.Allies.Set(Class->House, false);
             }
         }
 
@@ -7494,7 +7493,7 @@ int HouseClass::Factory_Count(RTTIType rtti) const
     return (0);
 }
 
-static HouseTrackingClass HouseTracking[HOUSE_COUNT];
+static HouseTrackingClass HouseTracking[HOUSE_LIMIT];
 
 HouseTrackingClass& HouseClass::Tracking(void)
 {
@@ -7589,13 +7588,13 @@ void HouseClass::Read_INI(CCINIClass& ini)
         **	All houses are allied with the neutral house, unless the scenario turns that off.
         */
         bool allyneutral = ini.Get_Bool(hname, "AllyTheNeutralHouse", true);
-        int owners = ini.Get_Owners(hname, "Allies", (1 << HOUSE_NEUTRAL));
+        HouseSetClass owners = ini.Get_Owners(hname, "Allies", House_Set(HOUSE_NEUTRAL));
         p->Make_Ally(index);
         if (allyneutral) {
             p->Make_Ally(HOUSE_NEUTRAL);
         }
         for (HousesType h = HOUSE_FIRST; h < HOUSE_COUNT; h++) {
-            if ((owners & (1 << h)) != 0 && (h != HOUSE_NEUTRAL || allyneutral)) {
+            if (owners.Has(h) && (h != HOUSE_NEUTRAL || allyneutral)) {
                 p->Make_Ally(h);
             }
         }
@@ -7676,7 +7675,7 @@ void HouseClass::Write_INI(CCINIClass& ini)
                 ini.Put_Bool(name, "AllyTheNeutralHouse", false);
             }
 
-            ini.Put_Owners(name, "Allies", p->Control.Allies & ~((1 << p->Class->House) | (1 << HOUSE_NEUTRAL)));
+            ini.Put_Owners(name, "Allies", p->Control.Allies & ~(House_Set(p->Class->House) | House_Set(HOUSE_NEUTRAL)));
         }
     }
 }
@@ -8053,7 +8052,7 @@ void HouseClass::Update_Spied_Power_Plants(void)
             if (tech && tech->What_Am_I() == RTTI_BUILDING) {
                 BuildingClass* bldg = (BuildingClass*)tech;
                 if (!bldg->IsOwnedByPlayer && *bldg == STRUCT_POWER || *bldg == STRUCT_ADVANCED_POWER) {
-                    if (bldg->Spied_By() & (1 << (PlayerPtr->Class->House))) {
+                    if (bldg->Spied_By().Has(PlayerPtr->Class->House)) {
                         bldg->Mark(MARK_CHANGE);
                     }
                 }
@@ -8258,7 +8257,7 @@ CELL HouseClass::Random_Cell_In_Zone(ZoneType zone) const
  * HISTORY:                                                                                    *
  *   09/12/2019 JAS : Created.                                                                 *
  *=============================================================================================*/
-unsigned HouseClass::Get_Ally_Flags()
+HouseSetClass HouseClass::Get_Ally_Flags()
 {
     return Allies;
 }

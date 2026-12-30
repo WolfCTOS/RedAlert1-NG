@@ -2087,7 +2087,7 @@ int MapEditClass::Load_Scenario(void)
                               MFCD::Retrieve("EBTN-DN.SHP"));
         for (HousesType h = HOUSE_FIRST; h < HOUSE_COUNT; h++) {
             allies.Add_Item(HouseTypeClass::As_Reference(h).IniName);
-            if (hdata[house].Allies & (1L << h)) {
+            if (hdata[house].Allies.Has(h)) {
                 allies.Check_Item(h, true);
             }
         }
@@ -2185,7 +2185,7 @@ int MapEditClass::Load_Scenario(void)
                 sourcebtn.Set_Selected_Index(hstatic->Edge);
                 maxunit.Set_Value(hstatic->MaxUnit + hstatic->MaxInfantry);
                 for (HousesType h = HOUSE_FIRST; h < HOUSE_COUNT; h++) {
-                    allies.Check_Item(h, hstatic->Allies & (1L << h));
+                    allies.Check_Item(h, hstatic->Allies.Has(h));
                 }
                 smarties.Set_Value(hstatic->IQ);
 
@@ -2506,9 +2506,9 @@ int MapEditClass::Load_Scenario(void)
                 hstatic->IQ = smarties.Get_Value();
                 for (HousesType h = HOUSE_FIRST; h < HOUSE_COUNT; h++) {
                     if (allies.Is_Checked(h)) {
-                        hstatic->Allies |= (1L << h);
+                        hstatic->Allies.Set(h, true);
                     } else {
-                        hstatic->Allies &= ~(1L << h);
+                        hstatic->Allies.Set(h, false);
                     }
                 }
             }

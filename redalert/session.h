@@ -299,7 +299,7 @@ typedef struct
     {
         struct BITFIELD_STRUCT
         {
-            HousesType House;                  // player's House
+            unsigned char House;               // player's House, in one byte so older versions can read the packet
             PlayerColorType Color;             // player's color or SIGNOFF ID
             unsigned int MinVersion;           // min version this game supports
             unsigned int MaxVersion;           // max version this game supports
@@ -377,7 +377,7 @@ typedef struct GlobalPacketType
         } GameInfo;
         struct
         {
-            HousesType House;        // player's House
+            unsigned char House;     // player's House, in one byte so older versions can read the packet
             PlayerColorType Color;   // player's color
             unsigned int NameCRC;    // CRC of player's game's name
             unsigned int MinVersion; // game's min supported version

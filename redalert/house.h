@@ -84,7 +84,7 @@ public:
     **	start. Various forces during play may adjust the ally state
     **	of this house.
     */
-    int Allies;
+    HouseSetClass Allies;
 
     /*
     **	This is the maximum number allowed to be built by this house. The
@@ -474,9 +474,9 @@ public:
     ** For multiplayer games, each house needs to keep track of how many
     ** objects of each other house they've killed.
     */
-    unsigned UnitsKilled[HOUSE_COUNT];
+    unsigned UnitsKilled[HOUSE_LIMIT];
     unsigned UnitsLost;
-    unsigned BuildingsKilled[HOUSE_COUNT];
+    unsigned BuildingsKilled[HOUSE_LIMIT];
     unsigned BuildingsLost;
 
     /*
@@ -525,7 +525,7 @@ public:
     ** This is used for the other side to be able to update their radar
     ** map based on the cells that this house's units reveal.
     */
-    int RadarSpied;
+    HouseSetClass RadarSpied;
 
     /*
     ** Running score, based on units destroyed and units lost.
@@ -655,7 +655,7 @@ public:
     }
 
     // Added so the ally flags could be sent to client machines - 09 / 12 / 2019 JAS
-    unsigned Get_Ally_Flags();
+    HouseSetClass Get_Ally_Flags();
 
     bool Fire_Sale(void);
     bool Is_Hack_Prevented(RTTIType rtti, int value) const;
@@ -691,7 +691,7 @@ public:
 
     bool Is_Ally(HouseClass const* house) const;
     bool Is_Ally(ObjectClass const* object) const;
-    unsigned int Get_Allies(void) const
+    HouseSetClass Get_Allies(void) const
     {
         return Allies;
     }
@@ -866,7 +866,7 @@ private:
     **	this house. It is presumed that any house that isn't an ally, is therefore
     **	an enemy. A house is always considered allied with itself.
     */
-    unsigned Allies;
+    HouseSetClass Allies;
 
     /*
     **	General low-power related damaged is doled out whenever this timer

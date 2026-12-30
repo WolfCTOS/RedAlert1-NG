@@ -1595,7 +1595,7 @@ bool DisplayClass::Map_Cell(CELL cell, HouseClass* house, bool check_radar_spied
     if (Session.Type != GAME_GLYPHX_MULTIPLAYER) {
         // Original code. ST - 8/15/2019 10:26AM
         if (house && house != PlayerPtr) {
-            if (house->RadarSpied & (1 << (PlayerPtr->Class->House)))
+            if (house->RadarSpied.Has(PlayerPtr->Class->House))
                 house = PlayerPtr;
             if ((Session.Type == GAME_NORMAL || Spawner.IsAllyReveal) && house->Is_Ally(PlayerPtr))
                 house = PlayerPtr;
@@ -1607,7 +1607,7 @@ bool DisplayClass::Map_Cell(CELL cell, HouseClass* house, bool check_radar_spied
             for (int i = 0; i < Session.Players.Count(); i++) {
                 HouseClass* player_ptr = HouseClass::As_Pointer(Session.Players[i]->Player.ID);
                 if (player_ptr->IsHuman) {
-                    if (house->RadarSpied & (1 << (player_ptr->Class->House))) {
+                    if (house->RadarSpied.Has(player_ptr->Class->House)) {
                         Map_Cell(cell, player_ptr, false, false);
                     }
                 }

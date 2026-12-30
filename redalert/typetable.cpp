@@ -520,7 +520,11 @@ static void Add_Techno(TypeTableClass& table, TechnoTypeClass const& type)
     for (int index = 0; index < type.Prerequisite.Count(); index++) {
         table.Add("Prerequisite", BuildingTypeClass::As_Reference(type.Prerequisite[index]).Name());
     }
-    table.Add("Owner", type.Ownable);
+    for (int index = 0; index < HouseTypes.Count(); index++) {
+        if (type.Ownable.Has(index)) {
+            table.Add("Owner", HouseTypes.Ptr(index)->Name());
+        }
+    }
     table.Add("DoubleOwned", (int)type.IsDoubleOwned);
     table.Add("Cost", type.Cost);
     table.Add("Points", type.Points);

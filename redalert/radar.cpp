@@ -111,7 +111,7 @@ RadarClass::RadarClass(void)
     , IsRadarActive(false)
     , IsRadarActivating(false)
     , IsRadarDeactivating(false)
-    , IsRadarJammedByPlayerMask(0U)
+    , IsRadarJammedByPlayerMask()
     , SpecialRadarFrame(0)
     , RadarAnimFrame(0)
     , RadarX(0)
@@ -468,8 +468,7 @@ void RadarClass::Draw_It(bool forced)
         }
     }
 
-    int shift = (int)_house;
-    if (IsRadarActivating || IsRadarDeactivating || (IsRadarJammedByPlayerMask & (1 << shift))) {
+    if (IsRadarActivating || IsRadarDeactivating || IsRadarJammedByPlayerMask.Has(_house)) {
         Radar_Anim();
         Map.Repair.Draw_Me(true);
         Map.Upgrade.Draw_Me(true);
@@ -1013,13 +1012,13 @@ void RadarClass::Plot_Radar_Pixel(CELL cell)
         **	Determine what (if any) vehicle or unit should be rendered in this blip.
         */
         int color = TBLACK; // Color of the pixel to plot.
-        unsigned int housebit = 1u << PlayerPtr->Class->House;
-        unsigned int celljammed = (*this)[cell].Jammed;
-        unsigned int jammed = celljammed & ~housebit;
+        HousesType house = PlayerPtr->Class->House;
+        HouseSetClass const& celljammed = (*this)[cell].Jammed;
+        bool jammed = !(celljammed & ~House_Set(house)).Is_Empty();
         if (!jammed && ((*this)[cell].IsMapped || Debug_Unshroud)) {
             // 		if (!jammed && ((*this)[cell].IsVisible || Debug_Unshroud)) {
             color = cellptr->Cell_Color(true);
-            if ((celljammed & housebit) && (color == TBLACK)) {
+            if (celljammed.Has(house) && (color == TBLACK)) {
                 color = BLACK; // FadingWayDark[color];
                 usjamming = true;
             }
@@ -1343,8 +1342,7 @@ void RadarClass::Cell_XY_To_Radar_Pixel(int cellx, int celly, int& x, int& y)
  *=============================================================================================*/
 bool RadarClass::Jam_Cell(CELL cell, HouseClass* house /*KO, bool shadeit*/)
 {
-    unsigned int jam = 1u << house->Class->House;
-    (*this)[cell].Jammed |= jam;
+    (*this)[cell].Jammed.Set(house->Class->House, true);
 
     /*
     ** Updated for client/server multiplayer. ST - 8/12/2019 11:00AM
@@ -1385,9 +1383,8 @@ bool RadarClass::Jam_Cell(CELL cell, HouseClass* house /*KO, bool shadeit*/)
  *=============================================================================================*/
 bool RadarClass::UnJam_Cell(CELL cell, HouseClass* house)
 {
-    unsigned int jam = 1u << house->Class->House;
     (*this)[cell].Redraw_Objects();
-    (*this)[cell].Jammed &= ~jam;
+    (*this)[cell].Jammed.Set(house->Class->House, false);
     Radar_Pixel(cell);
     return (true);
 }
@@ -2224,7 +2221,7 @@ bool RadarClass::Next_Names_Page(void)
 bool RadarClass::Spy_Next_House(void)
 {
     bool tospy = false;
-    int spiedby = (1 << (PlayerPtr->Class->House));
+    HousesType spiedby = PlayerPtr->Class->House;
 
     IsPlayerNames = false;
     IsToRedraw = true;
@@ -2253,7 +2250,7 @@ bool RadarClass::Spy_Next_House(void)
     while (house < maxhouse && !tospy) {
         HouseClass* hptr = HouseClass::As_Pointer(house);
         if (hptr && hptr->IsActive && hptr != PlayerPtr) {
-            if (hptr->RadarSpied & spiedby) {
+            if (hptr->RadarSpied.Has(spiedby)) {
                 tospy = true;
                 SpyingOn = house;
                 break;
@@ -2309,7 +2306,7 @@ bool RadarClass::Draw_House_Info(void)
     y += 7 * RESFACTOR;
 
     HouseClass* ptr = HouseClass::As_Pointer(SpyingOn);
-    if (ptr && (ptr->RadarSpied & (1 << (PlayerPtr->Class->House)))) {
+    if (ptr && ptr->RadarSpied.Has(PlayerPtr->Class->House)) {
         PlayerColorType c_idx;
         RemapControlType* color;
         TextPrintType style;
@@ -2600,18 +2597,12 @@ bool RadarClass::Get_Jammed(HouseClass* player) const
     assert(player);
     if (player->IsGPSActive)
         return (false);
-    int shift = (int)player->Class->House;
-    return (IsRadarJammedByPlayerMask & (1 << shift)) ? true : false;
+    return (IsRadarJammedByPlayerMask.Has(player->Class->House));
 }
 
 void RadarClass::Set_Jammed(HousesType house, bool jam)
 {
-    int shift = (int)house;
-    if (jam) {
-        IsRadarJammedByPlayerMask |= (1 << shift);
-    } else {
-        IsRadarJammedByPlayerMask &= ~(1 << shift);
-    }
+    IsRadarJammedByPlayerMask.Set(house, jam);
 }
 
 void RadarClass::Set_Jammed(HouseClass* player, bool jam)

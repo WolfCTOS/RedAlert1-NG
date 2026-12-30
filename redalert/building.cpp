@@ -528,7 +528,7 @@ void BuildingClass::Draw_It(int x, int y, WindowNumberType window) const
     /*
     ** If this is a factory that we're spying on, show what it's producing
     */
-    if ((Spied_By() & (1 << (PlayerPtr->Class->House)) && Is_Selected_By_Player())
+    if ((Spied_By().Has(PlayerPtr->Class->House) && Is_Selected_By_Player())
         || ((window == WINDOW_VIRTUAL) && (Session.Type != GAME_NORMAL))) {
 
         /*
@@ -1194,8 +1194,8 @@ bool BuildingClass::Unlimbo(COORDINATE coord, DirType dir)
             Map.Flag_To_Redraw(false);
         }
 
-        if ((Class->Ownable & (HOUSEF_GOOD | HOUSEF_BAD)) != (HOUSEF_GOOD | HOUSEF_BAD)) {
-            if (Class->Ownable & HOUSEF_GOOD) {
+        if (!Class->Ownable.Has(HOUSE_GOOD) || !Class->Ownable.Has(HOUSE_BAD)) {
+            if (Class->Ownable.Has(HOUSE_GOOD)) {
                 ActLike = HOUSE_GREECE;
             } else {
                 ActLike = HOUSE_USSR;
@@ -1368,8 +1368,8 @@ ResultType BuildingClass::Take_Damage(int& damage, int distance, WarheadType war
             ** Destruction of a radar facility or advanced communications
             ** center will cause the spiedby field to change...
             */
-            if (SpiedBy) {
-                SpiedBy = 0;
+            if (!SpiedBy.Is_Empty()) {
+                SpiedBy = No_Houses();
                 StructType struc = *this;
                 if (struc == STRUCT_RADAR /* || struc == STRUCT_EYE */) {
                     Update_Radar_Spied();
@@ -1914,7 +1914,7 @@ void BuildingClass::Active_Click_With(ActionType action, CELL cell)
         OutList.Add(EventClass(EventClass::SELL, TargetClass(this)));
 
         COORDINATE coord = Map.Pixel_To_Coord(Get_Mouse_X(), Get_Mouse_Y());
-        OutList.Add(EventClass(ANIM_MOVE_FLASH, PlayerPtr->Class->House, coord, 1 << PlayerPtr->Class->House));
+        OutList.Add(EventClass(ANIM_MOVE_FLASH, PlayerPtr->Class->House, coord, ANIM_VIEW_OWNER));
     }
 }
 
@@ -3264,8 +3264,8 @@ bool BuildingClass::Captured(HouseClass* newowner)
         ** Make sure the capturer isn't spying on his own building, and if
         ** it was a radar facility, update the target house's RadarSpied field.
         */
-        if (SpiedBy & (1 << (newowner->Class->House))) {
-            SpiedBy -= (1 << (newowner->Class->House));
+        if (SpiedBy.Has(newowner->Class->House)) {
+            SpiedBy.Set(newowner->Class->House, false);
             if (*this == STRUCT_RADAR) {
                 Update_Radar_Spied();
             }
@@ -3404,8 +3404,8 @@ bool BuildingClass::Captured(HouseClass* newowner)
         ** If it was spied upon by the player who just captured it, clear the
         ** spiedby flag for that house.
         */
-        if (SpiedBy & (1 << (newowner->Class->House))) {
-            SpiedBy &= ~(1 << (newowner->Class->House));
+        if (SpiedBy.Has(newowner->Class->House)) {
+            SpiedBy.Set(newowner->Class->House, false);
         }
 
         /*
@@ -5390,7 +5390,7 @@ CELL BuildingClass::Check_Point(CheckPointType cp) const
  *=============================================================================================*/
 void BuildingClass::Update_Radar_Spied(void)
 {
-    House->RadarSpied = 0;
+    House->RadarSpied = No_Houses();
     for (int index = 0; index < Buildings.Count(); index++) {
         BuildingClass* obj = Buildings.Ptr(index);
         if (obj && !obj->IsInLimbo && obj->House == House) {
@@ -6136,7 +6136,7 @@ void BuildingClass::Remove_Gap_Effect(void)
 
 short const* BuildingClass::Overlap_List(bool redraw) const
 {
-    if ((Spied_By() & (1 << PlayerPtr->Class->House)) != 0 && Is_Selected_By_Player()) {
+    if (Spied_By().Has(PlayerPtr->Class->House) && Is_Selected_By_Player()) {
         if (*this == STRUCT_BARRACKS || *this == STRUCT_TENT) {
             static short const _list[] = {-1, 2, (MAP_CELL_W * 1) - 1, (MAP_CELL_W * 1) + 2, REFRESH_EOL};
             return (_list);
@@ -6149,9 +6149,9 @@ short const* BuildingClass::Overlap_List(bool redraw) const
     return (TechnoClass::Overlap_List(redraw));
 }
 
-unsigned BuildingClass::Spied_By() const
+HouseSetClass BuildingClass::Spied_By() const
 {
-    unsigned spiedby = TechnoClass::Spied_By();
+    HouseSetClass spiedby = TechnoClass::Spied_By();
 
     /*
     ** If it's an ore refinery or other such storage-capable building,

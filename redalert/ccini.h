@@ -78,7 +78,7 @@ public:
     VocType Get_VocType(char const* section, char const* entry, VocType defvalue) const;
     WarheadType Get_WarheadType(char const* section, char const* entry, WarheadType defvalue) const;
     WeaponType Get_WeaponType(char const* section, char const* entry, WeaponType defvalue) const;
-    int Get_Owners(char const* section, char const* entry, int defvalue) const;
+    HouseSetClass Get_Owners(char const* section, char const* entry, HouseSetClass const& defvalue) const;
     CrateType Get_CrateType(char const* section, char const* entry, CrateType defvalue) const;
 
     bool Put_Buildings(char const* section, char const* entry, PrerequisiteListClass const& value);
@@ -91,7 +91,7 @@ public:
     bool Put_MPHType(char const* section, char const* entry, MPHType value);
     bool Put_VQType(char const* section, char const* entry, VQType value);
     bool Put_OverlayType(char const* section, char const* entry, OverlayType value);
-    bool Put_Owners(char const* section, char const* entry, int value);
+    bool Put_Owners(char const* section, char const* entry, HouseSetClass value);
     bool Put_SourceType(char const* section, char const* entry, SourceType value);
     bool Put_TerrainType(char const* section, char const* entry, TerrainType value);
     bool Put_TheaterType(char const* section, char const* entry, TheaterType value);

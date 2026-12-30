@@ -2931,7 +2931,7 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
             //..................................................................
             if (Session.Players[i]->Address == Session.GAddress) {
                 strcpy(Session.Players[i]->Name, Session.GPacket.Name);
-                Session.Players[i]->Player.House = Session.GPacket.PlayerInfo.House;
+                Session.Players[i]->Player.House = (HousesType)Session.GPacket.PlayerInfo.House;
                 Session.Players[i]->Player.Color = Session.GPacket.PlayerInfo.Color;
 
                 playerlist->Colors[i] = &ColorRemaps[Session.GPacket.PlayerInfo.Color];
@@ -2972,7 +2972,7 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
             who = new NodeNameType;
             strcpy(who->Name, Session.GPacket.Name);
             who->Address = Session.GAddress;
-            who->Player.House = Session.GPacket.PlayerInfo.House;
+            who->Player.House = (HousesType)Session.GPacket.PlayerInfo.House;
             who->Player.Color = Session.GPacket.PlayerInfo.Color;
             Session.Players.Add(who);
 
@@ -2990,7 +2990,7 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
             sprintf(item,
                     "%s\t%s",
                     Session.GPacket.Name,
-                    Text_String(HouseTypeClass::As_Reference(Session.GPacket.PlayerInfo.House).Full_Name()));
+                    Text_String(HouseTypeClass::As_Reference((HousesType)Session.GPacket.PlayerInfo.House).Full_Name()));
 #endif // OLDWAY
             playerlist->Add_Item(item,
                                  (who->Player.Color == PCOLOR_DIALOG_BLUE) ? &ColorRemaps[PCOLOR_REALLY_BLUE]
@@ -3025,7 +3025,7 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
     else if (Session.GPacket.Command == NET_CONFIRM_JOIN) {
         if ((*joinstate) != JOIN_CONFIRMED) {
             strcpy(Session.GameName, Session.GPacket.Name);
-            Session.House = Session.GPacket.PlayerInfo.House;
+            Session.House = (HousesType)Session.GPacket.PlayerInfo.House;
             Session.ColorIdx = Session.GPacket.PlayerInfo.Color;
 
             (*joinstate) = JOIN_CONFIRMED;
@@ -4800,7 +4800,7 @@ static JoinEventType Get_NewGame_Responses(ColorListClass* playerlist, int* colo
             who = new NodeNameType;
             strcpy(who->Name, Session.GPacket.Name);
             who->Address = Session.GAddress;
-            who->Player.House = Session.GPacket.PlayerInfo.House;
+            who->Player.House = (HousesType)Session.GPacket.PlayerInfo.House;
             Session.Players.Add(who);
 
             //..................................................................
@@ -4835,7 +4835,7 @@ static JoinEventType Get_NewGame_Responses(ColorListClass* playerlist, int* colo
             sprintf(item,
                     "%s\t%s",
                     Session.GPacket.Name,
-                    Text_String(HouseTypeClass::As_Reference(Session.GPacket.PlayerInfo.House).Full_Name()));
+                    Text_String(HouseTypeClass::As_Reference((HousesType)Session.GPacket.PlayerInfo.House).Full_Name()));
 #endif // OLDWAY
             playerlist->Add_Item(item,
                                  (who->Player.Color == PCOLOR_DIALOG_BLUE) ? &ColorRemaps[PCOLOR_REALLY_BLUE]

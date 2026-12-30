@@ -141,7 +141,7 @@ struct TEventClass
         struct
         {
 #ifdef __BIG_ENDIAN__
-            unsigned char __padding_1[3];
+            unsigned char __padding_1[2];
 #endif
 
             HousesType House; // Used for house specific events.

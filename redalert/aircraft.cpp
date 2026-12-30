@@ -4507,9 +4507,9 @@ void AircraftClass::Look(bool incremental)
     }
 }
 
-unsigned AircraftClass::Spied_By() const
+HouseSetClass AircraftClass::Spied_By() const
 {
-    unsigned spiedby = FootClass::Spied_By();
+    HouseSetClass spiedby = FootClass::Spied_By();
 
     /*
     ** Aircraft inherit the spied by flags of the helipad they've landed on
