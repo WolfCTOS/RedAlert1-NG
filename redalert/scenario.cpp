@@ -67,6 +67,7 @@
 #include "factory.h"
 #include "carry.h"
 #include "common/framelimit.h"
+#include "common/xstraw.h"
 
 extern int PreserveVQAScreen;
 
@@ -2238,7 +2239,18 @@ bool Read_Scenario_INI(char* fname, bool)
     CCFileClass file(fname);
     //	file.Cache();
 
-    int result = ini.Load(file, true);
+    /*
+    ** A replay has its own copy of the map.
+    */
+    void const* map_data = NULL;
+    int map_size = 0;
+    int result;
+    if (Get_Playback_Map(fname, map_data, map_size)) {
+        BufferStraw straw(map_data, map_size);
+        result = ini.Load(straw, true);
+    } else {
+        result = ini.Load(file, true);
+    }
     if (result == 0) {
         //		Mono_Printf("ini.Load failed");
         GlyphX_Debug_Print("Failed to load scenario file");

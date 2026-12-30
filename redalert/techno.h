@@ -264,6 +264,7 @@ public:
         , IronCurtainCountDown(x)
         , House(x)
         , Crew(x)
+        , CloakingDevice(x)
         , CloakDelay(x)
         , PrimaryFacing(x)
         , Arm(x){};
@@ -277,6 +278,7 @@ public:
         , IronCurtainCountDown(x)
         , House(x)
         , Crew(x)
+        , CloakingDevice(x)
         , CloakDelay(x)
         , PrimaryFacing(x)
         , Arm(x){};
