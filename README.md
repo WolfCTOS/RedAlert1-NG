@@ -184,14 +184,15 @@ AutoSaveReplays=no
 
 VanillaRA keeps running, with sound, when it is minimized or another window has the focus. This needs an SDL build.
 
-Three command line switches let VanillaRA run without getting in the way, for example during automated testing:
+Four command line switches let VanillaRA run without getting in the way, for example during automated testing:
 
 - `-MINIMIZED` starts the game in a minimized window without taking the focus. It overrides fullscreen for that run without changing `redalert.ini`. It needs an SDL3 build.
 - `-NOAUDIO` runs the game without sound and without opening an audio device.
 - `-NOINTRO` skips the startup movie and goes straight to the main menu. On a first run, when `PlayIntro` in `redalert.ini` is not `no` yet, it also skips the automatic start of the first mission and leaves `PlayIntro` as it is. Mission movies still play.
+- `-LOCALHOST` binds the network socket to `127.0.0.1`, so that Windows Firewall does not ask for permission. Network games then only work between copies of the game on the same computer, started with `-SPAWN` and without a tunnel.
 
 ```sh
-vanillara -MINIMIZED -NOAUDIO -NOINTRO
+vanillara -MINIMIZED -NOAUDIO -NOINTRO -LOCALHOST
 ```
 
 ### Remastered

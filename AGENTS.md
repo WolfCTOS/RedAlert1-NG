@@ -15,21 +15,23 @@ Do not merge the branch into `vanilla` or push to `vanilla` unless the user asks
 
 ## Running the game
 
-Start `vanillara` with `-MINIMIZED -NOAUDIO -NOINTRO` on every launch, so that it does not take the focus or make noise while the user is working, and reaches the main menu without waiting for a movie:
+Start `vanillara` with `-MINIMIZED -NOAUDIO -NOINTRO -LOCALHOST` on every launch, so that it does not take the focus, make noise or cause firewall popups while the user is working, and reaches the main menu without waiting for a movie:
 
 ```sh
-vanillara -MINIMIZED -NOAUDIO -NOINTRO
+vanillara -MINIMIZED -NOAUDIO -NOINTRO -LOCALHOST
 ```
 
 - `-MINIMIZED` starts the game in a minimized window without taking the focus. The game keeps running while minimized. It needs an SDL3 build, which is the default.
 - `-NOAUDIO` runs the game without sound and without opening an audio device.
 - `-NOINTRO` skips the startup movie, and the automatic start of the first mission on a first run. Mission movies still play; the Escape key skips them.
+- `-LOCALHOST` binds the network socket to `127.0.0.1`, so that Windows Firewall does not show a popup for each new copy of the game. Network tests between copies on this computer work as usual: give every player `Ip=127.0.0.1` in `spawn.ini`. A build without this switch ignores it and still causes the popup, so merge `origin/vanilla` first if the branch does not have it.
 
 Leave out a switch only when the task needs what it turns off:
 
 - Leave out `-MINIMIZED` to take screenshots, to test the mouse, fullscreen or focus handling, or when the user wants to watch or play. A minimized window shows no picture, and the game treats the mouse as being in the middle of the screen.
 - Leave out `-NOAUDIO` to test sound, or when the user wants to hear the game.
 - Leave out `-NOINTRO` to test the startup movie or the first run.
+- Leave out `-LOCALHOST` to test with another computer, a CnCNet tunnel or the network game menu.
 
 `vanillatd` does not have these switches.
 
