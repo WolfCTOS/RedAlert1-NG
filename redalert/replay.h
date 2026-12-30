@@ -14,8 +14,9 @@
 #define REPLAY_H
 
 /*
-** Recording and playing back games. A replay holds the state a scenario was started with,
-** followed by the events that were executed in each game frame.
+** Recording and playing back games. A replay is a zip archive. It holds the state a scenario was
+** started with, followed by the events that were executed in each game frame. It also holds the map,
+** and the settings and rules of the spawner if that started the game.
 */
 
 /*
@@ -27,10 +28,17 @@ void Start_Recording(bool is_continued);
 void Stop_Recording(void);
 
 /*
-** Loads the state for the scenario in the file set in Session.RecordFile and enables playback.
+** Loads the state for the scenario in the file set in Session.RecordFile and enables playback. Tells
+** the user what is wrong if that fails.
 */
 bool Start_Playback(void);
 void Stop_Playback(void);
+
+/*
+** Returns the contents of the given scenario file if it is part of the replay that is being played
+** back.
+*/
+bool Get_Playback_Map(char const* filename, void const*& data, int& size);
 
 /*
 ** True if the replay that is being played back is of a scenario that followed on from another one.

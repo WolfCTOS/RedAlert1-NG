@@ -539,6 +539,8 @@ bool Start_Scenario(char* root, bool briefing = true);
 void Set_Scenario_Difficulty(int difficulty);
 HousesType Select_House(void);
 void Clear_Scenario(void);
+void Load_Rules(void);
+void Update_Object_Heaps(void);
 void Do_Briefing(char const* text);
 void Do_Lose(void);
 void Do_Win(void);
