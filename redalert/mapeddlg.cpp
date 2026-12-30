@@ -2570,45 +2570,12 @@ int MapEditClass::Load_Scenario(void)
         /*
         **	Change the theater:
         **	- 1st set the Theater global
+        **	- Then, re-initialize the TypeClasses for the new Theater
         **	- scan all cells to check their TType for compatibility with the new
         **	  theater; if not compatible, set TType to TEMPLATE_NONE & TIcon to 0
-        **	- Then, re-initialize the TypeClasses for the new Theater
         */
         TheaterType theater = TheaterType(theaterbtn.Current_Index());
         if (theater != orig_theater) {
-
-            unsigned char theater_mask; // template/terrain mask
-            TerrainClass* terrain;      // cell's terrain pointer
-
-            /*
-            **	Loop through all cells
-            */
-            for (CELL i = 0; i < MAP_CELL_TOTAL; i++) {
-
-                /*
-                **	If this cell has a template icon & that template isn't compatible
-                **	with this theater, set the icon to NONE
-                */
-                if ((*this)[i].TType != TEMPLATE_NONE) {
-                    theater_mask = TemplateTypeClass::As_Reference((*this)[i].TType).Theater;
-                    if ((theater_mask & (1 << theater)) == 0) {
-                        (*this)[i].TType = TEMPLATE_NONE;
-                        (*this)[i].TIcon = 0;
-                    }
-                }
-
-                /*
-                **	If this cell has terrain in it, and that terrain isn't compatible
-                **	with this theater, delete the terrain object.
-                */
-                terrain = (*this)[i].Cell_Terrain();
-                if (terrain != NULL) {
-                    theater_mask = terrain->Class->Theater;
-                    if ((theater_mask & (1 << theater)) == 0) {
-                        delete terrain;
-                    }
-                }
-            }
 
             /*
             ** Remove any old theater specific uncompressed shapes
@@ -2634,6 +2601,22 @@ int MapEditClass::Load_Scenario(void)
             AircraftTypeClass::Init(theater);
             VesselTypeClass::Init(theater);
             SmudgeTypeClass::Init(theater);
+
+            /*
+            **	Loop through all cells and remove what this theater has no artwork for.
+            */
+            for (CELL i = 0; i < MAP_CELL_TOTAL; i++) {
+                if ((*this)[i].TType != TEMPLATE_NONE
+                    && TemplateTypeClass::As_Reference((*this)[i].TType).Get_Image_Data() == NULL) {
+                    (*this)[i].TType = TEMPLATE_NONE;
+                    (*this)[i].TIcon = 0;
+                }
+
+                TerrainClass* terrain = (*this)[i].Cell_Terrain();
+                if (terrain != NULL && terrain->Class->Get_Image_Data() == NULL) {
+                    delete terrain;
+                }
+            }
 
             //		LastTheater = theater;
         }

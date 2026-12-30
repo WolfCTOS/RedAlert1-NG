@@ -463,7 +463,7 @@ typedef enum DiffType : unsigned char
 **	that the size specified is at least as large as the largest
 **	theater mixfile data block.
 */
-#define THEATER_BUFFER_SIZE 1100000L
+#define THEATER_BUFFER_SIZE 5500000L
 
 /**********************************************************************
 **	This is the size of the shape buffer. This buffer is used as a staging
@@ -3007,6 +3007,11 @@ typedef enum TheaterType : char
     THEATER_TEMPERATE,
     THEATER_SNOW,
     THEATER_INTERIOR,
+    THEATER_WINTER, // The theaters from here on come from the CnCNet patches.
+    THEATER_DESERT,
+    THEATER_JUNGLE,
+    THEATER_BARREN,
+    THEATER_CAVE,
 
     THEATER_COUNT,
     THEATER_FIRST = 0
@@ -3028,6 +3033,9 @@ typedef struct
     char Name[16];
     char Root[10];
     char Suffix[4];
+    bool IsLightShadow; // Are the shadows lighter, for bright ground such as snow?
+    bool IsSnowRadar;   // Does the radar show the ground in the snow colors?
+    bool IsClearRock;   // Are cells without a template or with a clear template impassable rock?
 } TheaterDataType;
 
 /**********************************************************************
