@@ -60,6 +60,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include <time.h>
 #include "replay.h"
 #include "spawner.h"
 #include "msgbox.h"
@@ -2744,6 +2745,59 @@ bool Read_Scenario_INI(char* fname, bool)
     return (true);
 }
 
+/*
+**	Writes the map and everything that is on it to the INI database.
+*/
+static void Put_Scenario_Objects(CCINIClass& ini)
+{
+    HouseClass::Write_INI(ini);
+    TeamTypeClass::Write_INI(ini);
+    TriggerTypeClass::Write_INI(ini);
+    Map.Write_INI(ini);
+    TerrainClass::Write_INI(ini);
+    UnitClass::Write_INI(ini);
+    VesselClass::Write_INI(ini);
+    InfantryClass::Write_INI(ini);
+    BuildingClass::Write_INI(ini);
+    Base.Write_INI(ini);
+    OverlayClass::Write_INI(ini);
+    SmudgeClass::Write_INI(ini);
+}
+
+/***********************************************************************************************
+ * Write_Map_Snapshot -- Writes the current state of the battlefield to a map file.            *
+ *                                                                                             *
+ *    The file starts as a copy of the scenario, so the rules in the scenario are kept. The    *
+ *    objects are replaced with the ones that exist now.                                       *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  bool; Was the file written?                                                        *
+ *                                                                                             *
+ * WARNINGS:   Replaces the previous snapshot.                                                 *
+ *=============================================================================================*/
+bool Write_Map_Snapshot(void)
+{
+    static char const* const BASIC = "Basic";
+    CCINIClass ini;
+
+    CCFileClass scenario(Scen.ScenarioName);
+    if (scenario.Is_Available()) {
+        ini.Load(scenario, true);
+    }
+
+    char name[64];
+    time_t now = time(NULL);
+    strftime(name, sizeof(name), "Map Snapshot %Y-%m-%d %H:%M", localtime(&now));
+    ini.Put_String(BASIC, "Name", name);
+    ini.Put_Int(BASIC, "NewINIFormat", 3);
+
+    Put_Scenario_Objects(ini);
+
+    CDFileClass file(MAP_SNAPSHOT_FILE_NAME);
+    return (ini.Save(file, true) != 0);
+}
+
 /***********************************************************************************************
  * Write_Scenario_INI -- Write the scenario INI file.                                          *
  *                                                                                             *
@@ -2810,18 +2864,7 @@ void Write_Scenario_INI(char* fname)
         ini.Put_Bool(BASIC, "IsCoopMode", Scen.IsCoopMode);
     }
 
-    HouseClass::Write_INI(ini);
-    TeamTypeClass::Write_INI(ini);
-    TriggerTypeClass::Write_INI(ini);
-    Map.Write_INI(ini);
-    TerrainClass::Write_INI(ini);
-    UnitClass::Write_INI(ini);
-    VesselClass::Write_INI(ini);
-    InfantryClass::Write_INI(ini);
-    BuildingClass::Write_INI(ini);
-    Base.Write_INI(ini);
-    OverlayClass::Write_INI(ini);
-    SmudgeClass::Write_INI(ini);
+    Put_Scenario_Objects(ini);
 
     if (strlen(Scen.BriefingText)) {
         ini.Put_TextBlock("Briefing", Scen.BriefingText);

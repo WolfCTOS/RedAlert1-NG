@@ -199,6 +199,17 @@ void ThemeClass::AI(void)
             **	If the pending song needs to be picked, then pick it now.
             */
             if (Pending == THEME_PICK_ANOTHER) {
+                /*
+                **	A song that can't be played ends at once. Wait a while before the next one, so
+                **	that missing music doesn't keep the game busy.
+                */
+                static CDTimerClass<SystemTimerClass> _delay;
+                if (_delay) {
+                    Sound_Callback();
+                    return;
+                }
+                _delay = TIMER_SECOND * 5;
+
                 Pending = Next_Song(Score);
             }
 
@@ -234,6 +245,19 @@ ThemeType ThemeClass::Next_Song(ThemeType theme) const
 {
     if (theme == THEME_NONE || theme == THEME_PICK_ANOTHER
         || (theme != THEME_QUIET && !_themes[theme].Repeat && !Options.IsScoreRepeat)) {
+        /*
+        **	Don't search forever if there are no songs to pick from.
+        */
+        int allowed = 0;
+        for (ThemeType index = THEME_FIRST; index < THEME_COUNT; index++) {
+            if (index != theme && Is_Allowed(index)) {
+                allowed++;
+            }
+        }
+        if (allowed == 0) {
+            return ((theme >= THEME_FIRST && Is_Allowed(theme)) ? theme : THEME_QUIET);
+        }
+
         if (Options.IsScoreShuffle) {
 
             /*

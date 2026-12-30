@@ -3558,7 +3558,9 @@ typedef enum : unsigned char
     SDLG_NONE,
     SDLG_OPTIONS,
     SDLG_SURRENDER,
-    SDLG_SPECIAL
+    SDLG_SPECIAL,
+    SDLG_QUICK_SAVE,
+    SDLG_QUICK_LOAD
 } SpecialDialogType;
 
 typedef enum : unsigned char
