@@ -78,6 +78,8 @@
 #include "replay.h"
 #include "spawner.h"
 #include "typetable.h"
+#include "synclog.h"
+#include "common/settings.h"
 #include "msgbox.h"
 #include "common/paths.h"
 #include "common/framelimit.h"
@@ -97,6 +99,9 @@ bool bReconnectDialogCancelled;
 //---------------------------------------------------------------------------
 //	GameCRC is the current computed CRC value for this frame.
 //	CRC[] is a record of our last 32 game CRC's.
+static bool IsSyncLogWritten;                // Was the log for a loss of sync written already?
+static char LaggingPlayer[MPLAYER_NAME_MAX]; // The player who holds up the game.
+
 // ColorNames is for debug output in Print_CRCs
 //---------------------------------------------------------------------------
 static unsigned int GameCRC;
@@ -636,9 +641,15 @@ static void Queue_AI_Multiplayer(void)
         MIXFILE_TIMEOUT = 3600 * 2,    // timeout waiting for mixfiles.
         FRAMESYNC_DLG_TIME = (3 * 60), // time until displaying reconnect dialog
         FRAMESYNC_TIMEOUT = (15 * 60), // timeout waiting for frame sync packet
+
+        // A spawned game gives up sooner on a player who doesn't respond.
+        SPAWNER_DLG_TIME = (2 * 60),
+        SPAWNER_START_TIMEOUT = (27 * 60),
+        SPAWNER_TIMEOUT = (17 * 60),
     };
 
     int timeout_factor = (Session.Type == GAME_INTERNET) ? 6 : 1;
+    int const dialog_time = Spawner.IsActive ? SPAWNER_DLG_TIME : FRAMESYNC_DLG_TIME * timeout_factor;
 
     //........................................................................
     // Variables for sending, receiving & parsing packets:
@@ -713,6 +724,9 @@ static void Queue_AI_Multiplayer(void)
 #endif // FIXIT_MULTI_SAVE
         for (i = 0; i < 32; i++)
             CRC[i] = 0;
+        Reset_Sync_Log();
+        IsSyncLogWritten = false;
+        LaggingPlayer[0] = '\0';
 
         //.....................................................................
         // If we've loaded a saved game:
@@ -739,8 +753,8 @@ static void Queue_AI_Multiplayer(void)
         rc = Wait_For_Players(1,
                               net,
                               MIXFILE_RESEND_DELTA,
-                              FRAMESYNC_DLG_TIME * timeout_factor,
-                              MIXFILE_TIMEOUT,
+                              dialog_time,
+                              Spawner.IsActive ? SPAWNER_START_TIMEOUT : MIXFILE_TIMEOUT,
                               multi_packet_buf,
                               my_sent,
                               their_frame,
@@ -872,12 +886,16 @@ static void Queue_AI_Multiplayer(void)
     else
 #endif
         iFramesyncTimeout = FRAMESYNC_TIMEOUT;
+    iFramesyncTimeout *= 2 * timeout_factor;
+    if (Spawner.IsActive) {
+        iFramesyncTimeout = SPAWNER_TIMEOUT;
+    }
 
     rc = Wait_For_Players(0,
                           net,
                           (Session.MaxAhead << 3),
-                          MAX(net->Response_Time() * 3, (unsigned int)(FRAMESYNC_DLG_TIME * timeout_factor)),
-                          iFramesyncTimeout * (2 * timeout_factor),
+                          MAX(net->Response_Time() * 3, (unsigned int)dialog_time),
+                          iFramesyncTimeout,
                           multi_packet_buf,
                           my_sent,
                           their_frame,
@@ -943,6 +961,96 @@ static void Queue_AI_Multiplayer(void)
     }
 #endif
 } // end of Queue_AI_Multiplayer
+
+/***************************************************************************
+ * Update_Lag_Warning -- Finds the player who holds up the game            *
+ *                                                                         *
+ * INPUT:                                                                  *
+ *		net				ptr to connection manager										*
+ *		their_frame		array containing frame #'s of other players				*
+ *		waited			ticks we have been waiting for this frame					*
+ *                                                                         *
+ * OUTPUT:                                                                 *
+ *		none.																						*
+ *                                                                         *
+ * WARNINGS:                                                               *
+ *		none.																						*
+ *=========================================================================*/
+#define MAX_LAG_WARNING_TIME 120
+static void Update_Lag_Warning(ConnManClass* net, int const* their_frame, int waited)
+{
+    static CDTimerClass<SystemTimerClass> _hold;
+    char const* name = "";
+
+    if (Settings.Options.LagWarningDuration <= 0 || Spawner.IsQuickMatch || _hold != 0) {
+        return;
+    }
+
+    if (waited >= MAX_LAG_WARNING_TIME - Settings.Options.LagWarningTime) {
+        name = LaggingPlayer;
+        for (int i = 0; i < net->Num_Connections(); i++) {
+            if (their_frame[i] + (int)Session.MaxAhead <= Frame) {
+                name = Ipx.Connection_Name(net->Connection_ID(i));
+                break;
+            }
+        }
+    }
+
+    if (strcmp(name, LaggingPlayer) != 0) {
+        if (name[0] != '\0') {
+            _hold = Settings.Options.LagWarningDuration * TIMER_SECOND / 1000;
+        }
+        snprintf(LaggingPlayer, sizeof(LaggingPlayer), "%s", name);
+        Map.Redraw_Tab();
+    }
+}
+
+char const* Lagging_Player(void)
+{
+    bool const is_network = !Session.Play && (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET);
+    return is_network ? LaggingPlayer : "";
+}
+
+/***************************************************************************
+ * Drop_Connection -- Removes a player from the connections and the arrays *
+ *                                                                         *
+ * INPUT:                                                                  *
+ *		net				ptr to connection manager; does nothing if NULL			*
+ *		house			the player															*
+ *		error			see Destroy_Connection											*
+ *		their_frame		array containing frame #'s of other players				*
+ *		their_sent		array containing command count of other players			*
+ *		their_recv		array containing # recv'd cmds from other players		*
+ *                                                                         *
+ * OUTPUT:                                                                 *
+ *		none.																						*
+ *                                                                         *
+ * WARNINGS:                                                               *
+ *		none.																						*
+ *=========================================================================*/
+static void Drop_Connection(ConnManClass* net,
+                            HousesType house,
+                            int error,
+                            int* their_frame,
+                            unsigned short* their_sent,
+                            unsigned short* their_recv)
+{
+    if (net == NULL || (Session.Type != GAME_IPX && Session.Type != GAME_INTERNET)) {
+        return;
+    }
+
+    int index = net->Connection_Index(house);
+    if (index == -1) {
+        return;
+    }
+
+    for (int i = index; i < net->Num_Connections() - 1; i++) {
+        their_frame[i] = their_frame[i + 1];
+        their_sent[i] = their_sent[i + 1];
+        their_recv[i] = their_recv[i + 1];
+    }
+    Destroy_Connection(house, error);
+}
 
 /***************************************************************************
  * Wait_For_Players -- Waits for other systems to come on-line             *
@@ -1049,6 +1157,13 @@ static RetcodeType Wait_For_Players(int first_time,
         //	Service the connections
         //---------------------------------------------------------------------
         net->Service();
+
+        //---------------------------------------------------------------------
+        //	Name the player who holds up the game
+        //---------------------------------------------------------------------
+        if (!first_time) {
+            Update_Lag_Warning(net, their_frame, dialog_time - (int)dialog_timer);
+        }
 
         //---------------------------------------------------------------------
         //	Pop up a reconnect dialog if enough time goes by
@@ -1928,6 +2043,7 @@ static RetcodeType Process_Receive_Packet(ConnManClass* net,
         //.....................................................................
         i = Breakup_Receive_Packet(multi_packet_buf, packetlen);
         if (i == -1) {
+            Write_Event_Queue();
             return (RC_DOLIST_FULL);
         }
         //.....................................................................
@@ -2198,7 +2314,9 @@ static int Process_Reconnect_Dialog(CDTimerClass<SystemTimerClass>* timeout_time
                                     int reconn,
                                     int fresh)
 {
-    static int displayed_time = 0; // time value currently displayed
+    static int displayed_time = 0;       // time value currently displayed
+    static char displayed_names[256];    // names currently displayed
+    char names[sizeof(displayed_names)]; // players that aren't connected yet
     int new_time;
     int oldest_index = 0; // index of person requiring a reconnect
     int i, j;
@@ -2207,6 +2325,27 @@ static int Process_Reconnect_Dialog(CDTimerClass<SystemTimerClass>* timeout_time
     // Convert the timer to seconds
     //------------------------------------------------------------------------
     new_time = *timeout_timer / 60;
+
+    //------------------------------------------------------------------------
+    // List the players we haven't heard from when the game starts
+    //------------------------------------------------------------------------
+    names[0] = '\0';
+    if (!reconn && !Spawner.IsQuickMatch) {
+        for (i = 0; i < num_conn; i++) {
+            if (their_frame[i] == -1) {
+                size_t length = strlen(names);
+                snprintf(names + length,
+                         sizeof(names) - length,
+                         "%s%s",
+                         length != 0 ? ", " : "",
+                         Ipx.Connection_Name(Ipx.Connection_ID(i)));
+            }
+        }
+    }
+    if (strcmp(names, displayed_names) != 0) {
+        strcpy(displayed_names, names);
+        fresh = true;
+    }
 
     //------------------------------------------------------------------------
     // If the timer has changed, or 'fresh' is set, redraw the dialog
@@ -2225,7 +2364,7 @@ static int Process_Reconnect_Dialog(CDTimerClass<SystemTimerClass>* timeout_time
                 }
             }
         }
-        Net_Reconnect_Dialog(reconn, fresh, oldest_index, new_time);
+        Net_Reconnect_Dialog(reconn, fresh, oldest_index, new_time, names);
     }
     displayed_time = new_time;
 
@@ -2233,7 +2372,10 @@ static int Process_Reconnect_Dialog(CDTimerClass<SystemTimerClass>* timeout_time
     //	If user hits ESC, bail out
     //........................................................................
     if (Keyboard->Check()) {
-        if (Keyboard->Get() == KN_ESC) {
+        /*
+        ** A QuickMatch player can't back out before the match starts.
+        */
+        if (Keyboard->Get() == KN_ESC && (reconn || !Spawner.IsQuickMatch)) {
             /*
             ** Giving up counts as resigning, unless the match never started.
             */
@@ -3256,7 +3398,7 @@ static int Execute_DoList(int max_houses,
         if (!hptr) {
             continue;
         }
-        if (!hptr->IsHuman) {
+        if (!hptr->IsHuman || hptr->IsDeparted) {
             continue;
         }
 
@@ -3320,6 +3462,7 @@ static int Execute_DoList(int max_houses,
                         }
                     }
 
+                    Log_Sync_Event(DoList[j]);
                     if (DoList[j].ID == PlayerPtr->ID) {
                         DoList[j].Execute();
                     } else if (DoList[j].Type == EventClass::EXIT) {
@@ -3329,33 +3472,28 @@ static int Execute_DoList(int max_houses,
                         // connection ID.
                         //............................................................
 #ifdef NETWORKING
-                        if (Session.Type == GAME_MODEM || Session.Type == GAME_NULL_MODEM) {
-                            // PG Destroy_Null_Connection( house, 0 );
-                        } else if ((Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) && net) {
-                            index = net->Connection_Index(house);
-                            if (index != -1) {
-                                for (k = index; k < net->Num_Connections() - 1; k++) {
-                                    their_frame[k] = their_frame[k + 1];
-                                    their_sent[k] = their_sent[k + 1];
-                                    their_recv[k] = their_recv[k + 1];
-                                }
-                                if (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) {
-                                    Destroy_Connection(house, 0);
-                                }
-                            }
-                        }
+                        Drop_Connection(net, house, 0, their_frame, their_sent, their_recv);
 #endif
-                        //
-                        // Special case for recording playback: turn the house over
-                        // to the computer.
-                        //
-                        if (Session.Play && DoList[j].Type == EventClass::EXIT) {
-                            hptr->IsHuman = false;
-                            hptr->IQ = Rule.MaxIQ;
-                            hptr->Computer_Paranoid();
-                            strcpy(hptr->IniName, Text_String(TXT_COMPUTER));
-                            Session.NumPlayers--;
-                        }
+                        hptr->Remove_Player();
+                    }
+                }
+
+                //...............................................................
+                //	A player noticed that somebody is gone. Drop that player here too,
+                //	or the players would no longer agree on who is in the game.
+                //...............................................................
+                else if (DoList[j].Type == EventClass::REMOVE_PLAYER) {
+                    HousesType gone = (HousesType)DoList[j].Data.General.Value;
+                    HouseClass* goneptr = NULL;
+                    if (gone >= HOUSE_MULTI1 && gone < HOUSE_MULTI1 + Session.MaxPlayers) {
+                        goneptr = HouseClass::As_Pointer(gone);
+                    }
+                    if (goneptr != NULL && goneptr != PlayerPtr) {
+                        Log_Sync_Event(DoList[j]);
+#ifdef NETWORKING
+                        Drop_Connection(net, gone, 1, their_frame, their_sent, their_recv);
+#endif
+                        goneptr->Remove_Player();
                     }
                 }
 
@@ -3369,7 +3507,9 @@ static int Execute_DoList(int max_houses,
                     // going out of sync, if the games were saved at different
                     // frame numbers.
                     //............................................................
-                    if (!skip_crc || *skip_crc == 0) {
+                    // A replay has its own check.
+                    //............................................................
+                    if (!Session.Play && (!skip_crc || *skip_crc == 0)) {
                         check_crc = 1;
                     } else {
                         check_crc = 0;
@@ -3377,23 +3517,27 @@ static int Execute_DoList(int max_houses,
                     if (check_crc && DoList[j].Frame == Frame && DoList[j].Data.FrameInfo.Delay < 32) {
                         index = ((DoList[j].Frame - DoList[j].Data.FrameInfo.Delay) & 0x001f);
                         if (CRC[index] != DoList[j].Data.FrameInfo.CRC) {
-                            Print_CRCs(&DoList[j]);
-                            Spawner.On_Out_Of_Sync();
+                            if (!IsSyncLogWritten) {
+                                IsSyncLogWritten = true;
+                                Print_CRCs(&DoList[j]);
+                                Spawner.On_Out_Of_Sync();
+                            }
 
 #ifdef NETWORKING
-                            if (WWMessageBox().Process(TXT_OUT_OF_SYNC, TXT_CONTINUE, TXT_STOP) == 0) {
-                                if ((Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) && net) {
-                                    while (net->Num_Connections()) {
-                                        Keyboard->Check();
-                                        Destroy_Connection(net->Connection_ID(0), -1);
-                                    }
-                                }
-                                Map.Flag_To_Redraw(true);
-                            } else {
-                                return (0);
-                            }
+                            //....................................................
+                            //	Play on without the players who have another game.
+                            //	Everyone who agrees with us does the same.
+                            //....................................................
+                            char text[128];
+                            snprintf(text,
+                                     sizeof(text),
+                                     "Loss of sync detected, continuing without %s",
+                                     Spawner.Shown_Name(hptr->IniName));
+                            Session.Messages.Add_Message(
+                                NULL, 0, text, hptr->RemapColor, TPF_TEXT, Rule.MessageDelay * TICKS_PER_MINUTE);
+                            Drop_Connection(net, house, -1, their_frame, their_sent, their_recv);
+                            Map.Flag_To_Redraw(true);
 #endif
-                            return (1);
                         }
                     }
                 }
@@ -3401,6 +3545,7 @@ static int Execute_DoList(int max_houses,
                 //	Execute other commands
                 //...............................................................
                 else {
+                    Log_Sync_Event(DoList[j]);
                     DoList[j].Execute();
                 }
 
@@ -3485,6 +3630,15 @@ static void Clean_DoList(ConnManClass* net)
  * HISTORY:                                                                *
  *   08/14/1995 BRR : Created.                                             *
  *=========================================================================*/
+static bool Is_Recorded(EventClass const& event)
+{
+    /*
+    **	Commands that still arrived from a player who is gone are not executed.
+    */
+    HouseClass const* house = Houses.Raw_Ptr(event.ID);
+    return (unsigned)Frame >= event.Frame && !event.IsExecuted && house->IsHuman && !house->IsDeparted;
+}
+
 static void Queue_Record(void)
 {
     int i;
@@ -3500,7 +3654,7 @@ static void Queue_Record(void)
     //------------------------------------------------------------------------
     frame.EventCount = 0;
     for (i = 0; i < DoList.Count; i++) {
-        if ((unsigned)Frame >= DoList[i].Frame && !DoList[i].IsExecuted) {
+        if (Is_Recorded(DoList[i])) {
             frame.EventCount++;
         }
     }
@@ -3510,7 +3664,7 @@ static void Queue_Record(void)
     //------------------------------------------------------------------------
     Session.RecordFile.Write(&frame, sizeof(frame));
     for (i = 0; i < DoList.Count; i++) {
-        if ((unsigned)Frame >= DoList[i].Frame && !DoList[i].IsExecuted) {
+        if (Is_Recorded(DoList[i])) {
             Session.RecordFile.Write(&DoList[i], sizeof(EventClass));
         }
     }
@@ -4157,6 +4311,8 @@ static void Print_CRCs(EventClass* ev)
         snprintf(buffer, sizeof(buffer), "  Delay:        %d\n", ev->Data.FrameInfo.Delay);
         fc.Write(buffer, strlen(buffer));
     }
+
+    Write_Sync_Log(fc);
 } /* end of Print_CRCs */
 
 /***************************************************************************
