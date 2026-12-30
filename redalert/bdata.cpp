@@ -3649,6 +3649,11 @@ bool BuildingTypeClass::Read_INI(CCINIClass& ini)
         IsUnsellable = ini.Get_Bool(Name(), "Unsellable", IsUnsellable);
         IsBase = ini.Get_Bool(Name(), "BaseNormal", IsBase);
         Power = ini.Get_Int(Name(), "Power", (Power > 0) ? Power : -Drain);
+
+        /*
+        **	A scenario can turn a building that uses power into one that makes it.
+        */
+        Drain = 0;
         if (Power < 0) {
             Drain = -Power;
             Power = 0;

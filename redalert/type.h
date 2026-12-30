@@ -890,7 +890,8 @@ private:
     */
     void const* BuildupData;
 
-    friend class RulesClass; // Keeps BuildupData when it resets the rules.
+    friend class RulesClass;
+    friend struct ArtworkType; // Keeps BuildupData when it resets the rules.
 
     void Init_Anim(BStateType state, int start, int count, int rate) const;
 };

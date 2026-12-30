@@ -43,6 +43,7 @@ SpawnerClass::HouseSettings::HouseSettings()
 SpawnerClass::SpawnerClass()
     : IsRequested(false)
     , IsActive(false)
+    , IsHost(true)
     , IsAftermath(false)
     , IsAftermathFastBuild(false)
     , IsAllyReveal(false)
@@ -256,6 +257,7 @@ bool SpawnerClass::Read_Settings(CCINIClass& ini)
         break;
     }
 
+    IsHost = ini.Get_Bool(SETTINGS, "Host", true);
     Options.GameSpeed = Get_Int_In_Range(ini, SETTINGS, "GameSpeed", 1, 0, OptionsClass::MAX_SPEED_SETTING - 1);
 
     /*
@@ -624,6 +626,12 @@ void SpawnerClass::On_Out_Of_Sync()
 bool SpawnerClass::Can_Ally_With_Computer() const
 {
     return IsActive && !IsSinglePlayer && (IsFixAIAlly || Session.Type == GAME_SKIRMISH);
+}
+
+bool SpawnerClass::Is_Speed_Locked() const
+{
+    return IsActive && !IsHost && !Session.Play && (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET)
+           && Session.NumPlayers > 1;
 }
 
 bool SpawnerClass::Is_Paranoia_Disabled() const

@@ -884,48 +884,45 @@ void Keyboard_Process(KeyNumType& input)
     }
 
     /*
-    **	Teams are handled by the 10 special team keys. The manual comparison
-    **	to the KN numbers is because the Windows keyboard driver can vary
-    **	the base code number for the key depending on the shift or alt key
-    **	state!
+    **	Teams are handled by the 10 special team keys.
     */
-    if (input != 0 && (plain == Options.KeyTeam1 || plain == KN_1)) {
+    if (input != 0 && plain == Options.KeyTeam1) {
         Handle_Team(0, action);
         input = KN_NONE;
     }
-    if (input != 0 && (plain == Options.KeyTeam2 || plain == KN_2)) {
+    if (input != 0 && plain == Options.KeyTeam2) {
         Handle_Team(1, action);
         input = KN_NONE;
     }
-    if (input != 0 && (plain == Options.KeyTeam3 || plain == KN_3)) {
+    if (input != 0 && plain == Options.KeyTeam3) {
         Handle_Team(2, action);
         input = KN_NONE;
     }
-    if (input != 0 && (plain == Options.KeyTeam4 || plain == KN_4)) {
+    if (input != 0 && plain == Options.KeyTeam4) {
         Handle_Team(3, action);
         input = KN_NONE;
     }
-    if (input != 0 && (plain == Options.KeyTeam5 || plain == KN_5)) {
+    if (input != 0 && plain == Options.KeyTeam5) {
         Handle_Team(4, action);
         input = KN_NONE;
     }
-    if (input != 0 && (plain == Options.KeyTeam6 || plain == KN_6)) {
+    if (input != 0 && plain == Options.KeyTeam6) {
         Handle_Team(5, action);
         input = KN_NONE;
     }
-    if (input != 0 && (plain == Options.KeyTeam7 || plain == KN_7)) {
+    if (input != 0 && plain == Options.KeyTeam7) {
         Handle_Team(6, action);
         input = KN_NONE;
     }
-    if (input != 0 && (plain == Options.KeyTeam8 || plain == KN_8)) {
+    if (input != 0 && plain == Options.KeyTeam8) {
         Handle_Team(7, action);
         input = KN_NONE;
     }
-    if (input != 0 && (plain == Options.KeyTeam9 || plain == KN_9)) {
+    if (input != 0 && plain == Options.KeyTeam9) {
         Handle_Team(8, action);
         input = KN_NONE;
     }
-    if (input != 0 && (plain == Options.KeyTeam10 || plain == KN_0)) {
+    if (input != 0 && plain == Options.KeyTeam10) {
         Handle_Team(9, action);
         input = KN_NONE;
     }

@@ -50,6 +50,8 @@
 
 #include "function.h"
 #include "vortex.h"
+#include <string>
+#include <vector>
 
 /***********************************************************************************************
  * _Scale_To_256 -- Scales a 1..100 number into a 1..255 number.                               *
@@ -160,7 +162,7 @@ RulesClass::RulesClass(void)
     , IsMPAIPlayers(false)
     , IsMPCaptureTheFlag(false)
     , DropZoneRadius(4 * CELL_LEPTON_W)
-    , MessageDelay(".6")
+    , MessageDelay("1")
     , SavourDelay(".03")
     , AVMineDamage(1200)
     , APMineDamage(1000)
@@ -463,7 +465,6 @@ bool RulesClass::General(CCINIClass& ini)
         IsTreeTarget = ini.Get_Bool(GENERAL, "TreeTargeting", IsTreeTarget);
         IsSeparate = ini.Get_Bool(GENERAL, "SeparateAircraft", IsSeparate);
         DropZoneRadius = ini.Get_Lepton(GENERAL, "DropZoneRadius", DropZoneRadius);
-        MessageDelay = ini.Get_Fixed(GENERAL, "MessageDelay", MessageDelay);
         SavourDelay = ini.Get_Fixed(GENERAL, "SavourDelay", SavourDelay);
         AVMineDamage = ini.Get_Int(GENERAL, "AVMineDamage", AVMineDamage);
         APMineDamage = ini.Get_Int(GENERAL, "APMineDamage", APMineDamage);
@@ -1173,6 +1174,174 @@ template <class T> static void Restore_Techno_Types(TFixedIHeapClass<T>& heap, c
     }
 }
 
+/*
+**	The artwork that an object type started with, and the name of what it has now.
+*/
+struct ArtworkType
+{
+    ArtworkType(TechnoTypeClass* type);
+    void Load(TechnoTypeClass* type);
+
+    std::string Name;
+    std::string Current;
+    void const* Image;
+    void const* Cameo;
+    void const* Buildup;
+    BuildingTypeClass::AnimControlType Anim;
+    int MaxSize;
+};
+static std::vector<ArtworkType> _artwork;
+
+static void Set_Image(ObjectTypeClass* type, void const* image)
+{
+    if (type->ImageData != image) {
+        type->ImageData = image;
+
+        /*
+        **	These are the sizes of the frames of the old image.
+        */
+        delete[] type->DimensionData;
+        type->DimensionData = NULL;
+    }
+}
+
+static void const* Find_Shape(std::string const& name, char const* suffix = "SHP")
+{
+    return (MFCD::Retrieve((name + "." + suffix).c_str()));
+}
+
+ArtworkType::ArtworkType(TechnoTypeClass* type)
+    : Name(type->Graphic_Name())
+    , Current(Name)
+    , Image(type->ImageData)
+    , Cameo(type->CameoData)
+    , Buildup(NULL)
+    , MaxSize(0)
+{
+    memset(&Anim, 0, sizeof(Anim));
+    if (type->What_Am_I() == RTTI_BUILDINGTYPE) {
+        Buildup = ((BuildingTypeClass*)type)->BuildupData;
+        Anim = ((BuildingTypeClass*)type)->Anims[BSTATE_CONSTRUCTION];
+    } else if (type->What_Am_I() == RTTI_UNITTYPE) {
+        MaxSize = ((UnitTypeClass*)type)->MaxSize;
+    }
+}
+
+/*
+**	Gives the object type the artwork that belongs to its current name. It keeps the original artwork
+**	for the files that don't exist.
+*/
+void ArtworkType::Load(TechnoTypeClass* type)
+{
+    std::string const name = type->Graphic_Name();
+    BuildingTypeClass* building = type->What_Am_I() == RTTI_BUILDINGTYPE ? (BuildingTypeClass*)type : NULL;
+    UnitTypeClass* unit = type->What_Am_I() == RTTI_UNITTYPE ? (UnitTypeClass*)type : NULL;
+    bool const is_theater = building != NULL && building->IsTheater;
+
+    /*
+    **	The artwork of these buildings can have been loaded for another theater.
+    */
+    if (name == Current && !is_theater) {
+        return;
+    }
+    Current = name;
+
+    void const* image = NULL;
+    void const* cameo = NULL;
+    void const* buildup = NULL;
+    if (is_theater) {
+        char const* suffix = Theaters[Scen.Theater].Suffix;
+        image = Find_Shape(name, suffix);
+        buildup = Find_Shape(name + "MAKE", suffix);
+        if (image == NULL && name != Name) {
+            image = Find_Shape(name);
+            if (image == NULL) {
+                image = Find_Shape(Name, suffix);
+                buildup = Find_Shape(Name + "MAKE", suffix);
+            }
+        }
+    } else {
+        if (name != Name) {
+            image = Find_Shape(name);
+        }
+        if (image == NULL) {
+            image = Image;
+            buildup = Buildup;
+        } else {
+            buildup = Find_Shape(name + "MAKE");
+            if (buildup == NULL) {
+                buildup = Buildup;
+            }
+        }
+    }
+    if (name != Name) {
+        std::string icon = (type->What_Am_I() == RTTI_INFANTRYTYPE ? name.substr(0, 4) : name) + "ICON";
+        if (building != NULL && building->IsFake) {
+            icon[3] = 'F';
+        }
+        cameo = Find_Shape(icon);
+    }
+
+    Set_Image(type, image);
+    type->CameoData = cameo != NULL ? cameo : Cameo;
+
+    if (unit != NULL) {
+        unit->MaxSize = MaxSize;
+        if (image != Image) {
+            unit->MaxSize = max(max((int)Get_Build_Frame_Width(image), (int)Get_Build_Frame_Height(image)), 8);
+        }
+    }
+
+    if (building != NULL) {
+        building->BuildupData = buildup;
+        if (buildup == Buildup && !is_theater) {
+            building->Anims[BSTATE_CONSTRUCTION] = Anim;
+        } else if (buildup != NULL) {
+            int const count = Get_Build_Frame_Count(buildup);
+            int const time = is_theater ? 5 * TICKS_PER_SECOND : (int)(Rule.BuildupTime * TICKS_PER_MINUTE);
+            building->Init_Anim(BSTATE_CONSTRUCTION, 0, count, count > 0 ? time / count : 1);
+        }
+    }
+}
+
+template <class T> static void Save_Artworks(TFixedIHeapClass<T>& heap)
+{
+    for (int index = 0; index < heap.Count(); index++) {
+        _artwork.push_back(ArtworkType(heap.Ptr(index)));
+    }
+}
+
+template <class T> static void Load_Artworks(TFixedIHeapClass<T>& heap, size_t& entry)
+{
+    for (int index = 0; index < heap.Count(); index++) {
+        _artwork[entry++].Load(heap.Ptr(index));
+    }
+}
+
+/***********************************************************************************************
+ * RulesClass::Load_Changed_Artwork -- Load the artwork that the scenario asks for.            *
+ *                                                                                             *
+ *    The artwork of the objects is loaded when the game starts. The rules of a scenario can   *
+ *    change it with the "Image" setting. This also undoes the changes of an earlier scenario. *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   Call this after the rules and the theater of the scenario are set.              *
+ *=============================================================================================*/
+void RulesClass::Load_Changed_Artwork(void)
+{
+    if (!_artwork.empty()) {
+        size_t entry = 0;
+        Load_Artworks(UnitTypes, entry);
+        Load_Artworks(InfantryTypes, entry);
+        Load_Artworks(VesselTypes, entry);
+        Load_Artworks(AircraftTypes, entry);
+        Load_Artworks(BuildingTypes, entry);
+    }
+}
+
 /***********************************************************************************************
  * RulesClass::Save_Defaults -- Remember the current rules for Reset.                          *
  *                                                                                             *
@@ -1322,5 +1491,16 @@ void RulesClass::Reset(void)
         if (itype->IsCivilian) {
             itype->GraphicName[0] = '\0';
         }
+    }
+
+    /*
+    **	The first scenario hasn't changed the artwork yet.
+    */
+    if (_artwork.empty()) {
+        Save_Artworks(UnitTypes);
+        Save_Artworks(InfantryTypes);
+        Save_Artworks(VesselTypes);
+        Save_Artworks(AircraftTypes);
+        Save_Artworks(BuildingTypes);
     }
 }
