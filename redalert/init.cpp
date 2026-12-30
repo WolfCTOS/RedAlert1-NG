@@ -1167,6 +1167,10 @@ bool Select_Game(bool fade)
     }
 #endif
 
+#ifdef NETWORKING
+    Assign_Message_Keys();
+#endif
+
     if (Session.Type != GAME_NORMAL && Session.Type != GAME_SKIRMISH && !Session.Play) {
         Session.Create_Connections();
     }

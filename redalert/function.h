@@ -220,6 +220,9 @@ void Unselect_All_Except(ObjectClass* object);
 void Play_Movie(char const* name, ThemeType theme = THEME_NONE, bool clrscrn = true, bool immediate = false);
 void Play_Movie(VQType name, ThemeType theme = THEME_NONE, bool clrscrn = true, bool immediate = false);
 bool Main_Loop(void);
+#ifdef NETWORKING
+void Assign_Message_Keys(void);
+#endif
 TheaterType Theater_From_Name(char const* name);
 void Main_Game(int argc, char* argv[]);
 int VQ_Call_Back(unsigned char* buffer = NULL, int frame = 0);

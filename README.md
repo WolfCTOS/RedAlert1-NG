@@ -142,8 +142,22 @@ Skirmish and network games can have up to 16 players, including computer players
 - Players start on waypoints 0 to 15 of the map. If a map has fewer start waypoints than players, the others start on random positions. A game with more than eight players only uses waypoints 8 to 15 that are on passable ground inside the map.
 - Computer players only get the new colors in games with more than eight players.
 - The radar shows eight names at a time. The map button goes to the next page.
-- F1 to F8 only send messages to the first seven other players and to everybody.
+- F1 to F8 and Shift+F1 to Shift+F8 send messages to the other players. See [Messages in network games of VanillaRA](#messages-in-network-games-of-vanillara).
 - `Players` in the `[Maximums]` section of the rules has no effect.
+
+#### Messages in network games of VanillaRA
+
+| Key | Sends a message to |
+| --- | --- |
+| F1 to F7 | The first seven other players |
+| F8 | Everybody |
+| Shift+F1 to Shift+F8 | The other players 8 to 15 |
+
+- The keys follow the order of the names on the radar, without you and the computer players. They stay the same during the whole game, also if a player leaves.
+- While you type, Tab changes the recipient and Shift+Tab goes back. The order is everybody, your allies, and then the other players. The text that you typed stays.
+- A message to your allies only goes to players who are also allied with you.
+- The line has the color of the player who gets the message, and your own color if it goes to everybody or to your allies. It turns grey if the recipient is gone. The message can't be sent then, until you choose somebody else with Tab.
+- Defeated players and spectators who see the whole map can only send messages to everybody.
 
 #### Replays in VanillaRA
 
