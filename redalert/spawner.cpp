@@ -612,6 +612,13 @@ void SpawnerClass::On_Connection_Lost(HousesType house)
 void SpawnerClass::On_Out_Of_Sync()
 {
     IsOutOfSync = true;
+
+    /*
+    **	The snapshots of the players can be compared to find out what went wrong.
+    */
+    if (IsActive) {
+        Write_Map_Snapshot();
+    }
 }
 
 bool SpawnerClass::Can_Ally_With_Computer() const
