@@ -2497,6 +2497,11 @@ bool Read_Scenario_INI(char* fname, bool)
     Call_Back();
 
     /*
+    **	The rules of the scenario can give an object other artwork. Some of it depends on the theater.
+    */
+    Rule.Load_Changed_Artwork();
+
+    /*
     **	Read in and place the 3D terrain objects.
     */
     TerrainClass::Read_INI(ini);

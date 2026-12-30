@@ -2343,7 +2343,10 @@ void HouseClass::Make_Ally(HousesType house)
                 }
             }
 
-            if (IsHuman) {
+            /*
+            **	Computer players ally with each other in both directions, so show that only once.
+            */
+            if (IsHuman || hptr == NULL || hptr->IsHuman || Class->House < house) {
                 sprintf(buffer, Text_String(TXT_HAS_ALLIED), IniName, HouseClass::As_Pointer(house)->IniName);
                 //				sprintf(buffer, Text_String(TXT_HAS_ALLIED), Session.Players[Class->House -
                 //HOUSE_MULTI1]->Name, Session.Players[((HouseClass::As_Pointer(house))->Class->House) -

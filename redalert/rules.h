@@ -63,6 +63,7 @@ public:
 
     void Save_Defaults(void);
     void Reset(void);
+    void Load_Changed_Artwork(void);
     bool Process(CCINIClass& file);
     bool General(CCINIClass& ini);
     bool MPlayer(CCINIClass& ini);
@@ -422,7 +423,7 @@ public:
     /*
     **	This is the delay that multiplayer messages will remain on the screen.
     */
-    fixed MessageDelay;
+    fixed MessageDelay; // Not read from the rules, so that all messages can be read.
 
     /*
     **	Savour delay between when scenario detects end and the actual

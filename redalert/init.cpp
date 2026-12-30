@@ -1019,6 +1019,9 @@ bool Select_Game(bool fade)
                     Keyboard->Clear();
                     Play_Movie(VQ_SIZZLE, THEME_NONE, true);
                     Play_Movie(VQ_SIZZLE2, THEME_NONE, true);
+                    Play_Movie(VQ_SIZZLE3, THEME_NONE, true);
+                    Play_Movie(VQ_SIZZLE4, THEME_NONE, true);
+                    Play_Movie(VQ_INTROX, THEME_NONE, true);
                     //						Play_Movie(VQ_INTRO_MOVIE, THEME_NONE, false);		// has transitino picture to
                     //briefing
                 }
@@ -2486,12 +2489,15 @@ static void Init_Secondary_Mixfiles(void)
     if (GeneralMix == NULL)
         GeneralMix = new MFCD("GENERAL.MIX", &FastKey); // Never cached.
 
+    /*
+    **	Each disc has one of these, but an installation can have both.
+    */
     if (CCFileClass("MOVIES1.MIX").Is_Available()) {
         MoviesMix = new MFCD("MOVIES1.MIX", &FastKey); // Never cached.
-    } else {
-        MoviesMix = new MFCD("MOVIES2.MIX", &FastKey); // Never cached.
     }
-    assert(MoviesMix != NULL);
+    if (CCFileClass("MOVIES2.MIX").Is_Available()) {
+        Movies2Mix = new MFCD("MOVIES2.MIX", &FastKey); // Never cached.
+    }
 
     /*
     **	Register the score mixfile.

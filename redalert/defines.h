@@ -358,6 +358,39 @@ typedef enum VQType
     VQ_RETALIATION_WINS,
     VQ_RETALIATION_ANTS,
 
+    /*
+    **	The movies of the console versions and the last sneak peeks. Maps refer to them by number, so these
+    **	are the numbers that the CnCNet version uses.
+    */
+    VQ_ALLX1 = 150,
+    VQ_ALLX2,
+    VQ_ALLX3,
+    VQ_ALLX4,
+    VQ_ALLX2W,
+    VQ_ALLX1W,
+    VQ_ALLX3W,
+    VQ_ALLX4W,
+    VQ_ALLXEND,
+    VQ_ANTBRF,
+    VQ_CHRONTNK,
+    VQ_GPSLNCH,
+    VQ_INTROX,
+    VQ_NUKETRUK,
+    VQ_SNOWFILD,
+    VQ_SOVEXP1,
+    VQ_SOVEXP2,
+    VQ_SOVEXP3,
+    VQ_SOVEXP4,
+    VQ_SOVEXP1W,
+    VQ_SOVEXP2W,
+    VQ_SOVEXP3W,
+    VQ_SOVEXP4W,
+    VQ_SOVXEND,
+    VQ_TANESCP,
+    VQ_TESLATNK,
+    VQ_SIZZLE3,
+    VQ_SIZZLE4,
+
     VQ_COUNT,
     VQ_FIRST = 0
 } VQType;
