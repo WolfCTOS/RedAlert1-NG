@@ -25,6 +25,8 @@ cmake --build --preset vanillara-debug
 
 The first two commands are only needed once in a new clone or worktree. The game is built as `build/vanillara-debug/Debug/vanillara.exe`.
 
+A Debug build checks the asserts in the code. When one fails, the game writes it to stderr and to `ASSERT.TXT` in its working directory, and exits with code 1. Without `-MINIMIZED` it first shows a message and waits until that is closed.
+
 Do not make any other build unless the user asks for it: no Release or RelWithDebInfo build, no x86 build, no Remastered DLLs, no `vanillatd`, and no Linux, macOS or MinGW build. If a change also affects one of those, for example because it is in `common/`, say in your report that it was not built.
 
 ## Running the game
