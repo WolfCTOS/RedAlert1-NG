@@ -239,6 +239,11 @@ bool OverlayClass::Mark(MarkType mark)
     return (false);
 }
 
+/*
+**	The number in the map file for a cell without an overlay.
+*/
+static unsigned char const OVERLAY_PACK_NONE = 255;
+
 /***********************************************************************************************
  * OverlayClass::Read_INI -- Reads the overlay data from an INI file.                          *
  *                                                                                             *
@@ -266,11 +271,14 @@ void OverlayClass::Read_INI(CCINIClass& ini)
             uncomp.Get_From(&bpipe);
 
             for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
-                OverlayType classid;
+                /*
+                **	Maps have one byte for each cell. Skip overlays that don't exist.
+                */
+                unsigned char number = OVERLAY_PACK_NONE;
+                uncomp.Get(&number, sizeof(number));
 
-                uncomp.Get(&classid, sizeof(classid));
-
-                if (classid != OVERLAY_NONE) {
+                if (number < OverlayTypes.Count()) {
+                    OverlayType classid = OverlayType(number);
 
                     if (Session.Type == GAME_NORMAL || !OverlayTypeClass::As_Reference(classid).IsCrate) {
 
@@ -358,7 +366,11 @@ void OverlayClass::Write_INI(CCINIClass& ini)
     int total = 0;
     CellClass* cellptr = &Map[(CELL)0];
     for (CELL index = 0; index < MAP_CELL_TOTAL; index++) {
-        total += comppipe.Put(&cellptr->Overlay, sizeof(cellptr->Overlay));
+        unsigned char number = OVERLAY_PACK_NONE;
+        if (cellptr->Overlay >= OVERLAY_FIRST && cellptr->Overlay < OVERLAY_PACK_NONE) {
+            number = (unsigned char)cellptr->Overlay;
+        }
+        total += comppipe.Put(&number, sizeof(number));
         cellptr++;
     }
     if (total) {

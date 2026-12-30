@@ -1368,7 +1368,7 @@ inline LayerType operator++(LayerType& n)
 **	This enumerates the various bullet types. These types specify bullet's
 **	visual and explosive characteristics.
 */
-typedef enum BulletType : char
+typedef enum BulletType : short
 {
     BULLET_NONE = -1,
 
@@ -1406,7 +1406,7 @@ inline BulletType operator++(BulletType& n)
 **	All game buildings (structures) are enumerated here. This includes
 **	civilian structures as well.
 */
-typedef enum StructType : char
+typedef enum StructType : short
 {
     STRUCT_NONE = -1,
     STRUCT_ADVANCED_TECH,
@@ -1562,7 +1562,7 @@ inline StructType operator++(StructType& n)
 **	a transparent icon. It is placed over the terrain but usually falls
 **	"under" buildings, trees, and units.
 */
-typedef enum OverlayType : char
+typedef enum OverlayType : short
 {
     OVERLAY_NONE = -1,
     OVERLAY_SANDBAG_WALL,  // Piled sandbags.
@@ -1601,7 +1601,7 @@ typedef enum OverlayType : char
 **	This specifies the infantry in the game. The "E" designation is
 **	similar to the army classification of enlisted soldiers.
 */
-typedef enum InfantryType : char
+typedef enum InfantryType : short
 {
     INFANTRY_NONE = -1,
     INFANTRY_E1,        // Mini-gun armed.
@@ -1652,7 +1652,7 @@ typedef enum InfantryType : char
 **	The game units are enumerated here. These include not only traditional
 **	vehicles, but also hovercraft and gunboats.
 */
-typedef enum UnitType : char
+typedef enum UnitType : short
 {
     UNIT_NONE = -1,
     UNIT_HTANK,       // Mammoth tank.
@@ -1712,7 +1712,7 @@ typedef enum UnitType : char
 /**********************************************************************
 **	The naval vessels are enumerated below.
 */
-typedef enum VesselType : char
+typedef enum VesselType : short
 {
     VESSEL_NONE = -1,
 
@@ -1749,7 +1749,7 @@ typedef enum VesselType : char
 **	The various aircraft types are enumerated here. These include helicopters
 **	as well as traditional aircraft.
 */
-typedef enum AircraftType : char
+typedef enum AircraftType : short
 {
     AIRCRAFT_TRANSPORT, // Transport helicopter.
     AIRCRAFT_BADGER,    // Badger bomber.
@@ -2207,7 +2207,7 @@ inline TemplateType operator++(TemplateType& n)
 **	objects function similar to buildings in that they can be driven
 **	behind and can take damage on an individual basis.
 */
-typedef enum TerrainType : char
+typedef enum TerrainType : short
 {
     TERRAIN_NONE = -1,
     TERRAIN_TREE1,
@@ -2260,7 +2260,7 @@ typedef enum TerrainType : char
 **	drawn over the underlying terrain in order to give the effect of
 **	alterations to the terrain. Craters are a good example of this.
 */
-typedef enum SmudgeType : char
+typedef enum SmudgeType : short
 {
     SMUDGE_NONE = -1,
     SMUDGE_CRATER1,
@@ -2289,7 +2289,7 @@ typedef enum SmudgeType : char
 **	Animations are enumerated here. Animations are the high speed and
 **	short lived effects that occur with explosions and fire.
 */
-typedef enum AnimType : char
+typedef enum AnimType : short
 {
     ANIM_NONE = -1,
     ANIM_FBALL1,        // Large fireball explosion (bulges rightward).
@@ -2717,7 +2717,7 @@ typedef enum BoxStyleEnum : unsigned char
 **	These are the different "warhead" types that can be assigned to the
 **	various projectiles in the game.
 */
-typedef enum WarheadType : char
+typedef enum WarheadType : short
 {
     WARHEAD_NONE = -1,
 
@@ -2741,7 +2741,7 @@ typedef enum WarheadType : char
 **	by the projectile it launches, the damage it does, and the rate of
 **	fire.
 */
-typedef enum WeaponType : char
+typedef enum WeaponType : short
 {
     WEAPON_NONE = -1,
 

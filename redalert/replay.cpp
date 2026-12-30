@@ -54,7 +54,7 @@ struct ReplayHeaderType
 };
 
 static char const ReplayMagic[4] = {'R', 'A', 'R', 'P'};
-static unsigned int const REPLAY_VERSION = 3;
+static unsigned int const REPLAY_VERSION = 4;
 
 /*
 ** Is the current file one that was named by Start_Recording()?

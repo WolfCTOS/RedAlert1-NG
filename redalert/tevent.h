@@ -137,7 +137,7 @@ struct TEventClass
         struct
         {
 #ifdef __BIG_ENDIAN__
-            unsigned char __padding_1[3];
+            unsigned char __padding_1[2];
 #endif
 
             union
@@ -146,8 +146,15 @@ struct TEventClass
                 UnitType Unit;         // Used for unit type checking.
                 InfantryType Infantry; //	Used for infantry type checking.
                 AircraftType Aircraft; // Used for aircraft type checking.
-                HousesType House;      // Used for house specific events.
             };
+        };
+        struct
+        {
+#ifdef __BIG_ENDIAN__
+            unsigned char __padding_2[3];
+#endif
+
+            HousesType House; // Used for house specific events.
         };
         int Value; // Used for other events that need data.
     } Data;
