@@ -110,6 +110,19 @@ void TabClass::Draw_It(bool complete)
         */
         CC_Draw_Shape(TabShape, 0, 0, 0, WINDOW_MAIN, SHAPE_NORMAL);
         Draw_Credits_Tab();
+
+        /*
+        ** Name the player who holds up a network game.
+        */
+        if (Lagging_Player()[0] != '\0') {
+            Fancy_Text_Print("Lag: %s",
+                             (EVA_WIDTH + 4) * RESFACTOR,
+                             0,
+                             &ColorRemaps[PCOLOR_GOLD],
+                             TBLACK,
+                             TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_NOSHADOW,
+                             Lagging_Player());
+        }
         LogicPage->Draw_Line(0, tab_height - (1 * RESFACTOR), rightx, tab_height - (1 * RESFACTOR), BLACK);
         Fancy_Text_Print(TXT_TAB_BUTTON_CONTROLS,
                          (EVA_WIDTH / 2) * RESFACTOR,

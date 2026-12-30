@@ -1212,7 +1212,8 @@ static void Message_Input(KeyNumType& input)
 #ifdef NETWORKING
             /*
             **	For a network game:
-            **	F1-F7 = "To <name> (house):" (only allowed if we're not in ObiWan mode)
+            **	F1-F7 = "To <name> (house):" (only allowed if we're not in ObiWan mode, and
+            **	not in QuickMatch games because they hide the names)
             **	F8 = "To All:"
             */
             if (input == (KN_F1 + Session.MaxPlayers - 1)) {
@@ -1225,7 +1226,7 @@ static void Message_Input(KeyNumType& input)
 
                 Map.Flag_To_Redraw(false);
 
-            } else if ((input - KN_F1) < Ipx.Num_Connections() && !Session.ObiWan) {
+            } else if ((input - KN_F1) < Ipx.Num_Connections() && !Session.ObiWan && !Spawner.IsQuickMatch) {
                 id = Ipx.Connection_ID(input - KN_F1);
                 Session.MessageAddress = (*(Ipx.Connection_Address(id)));
                 sprintf(txt, Text_String(TXT_TO), Ipx.Connection_Name(id));
@@ -1286,6 +1287,19 @@ static void Message_Input(KeyNumType& input)
             Map.Flag_To_Redraw(false);
         }
         Map.DisplayClass::IsToRedraw = true;
+    }
+
+    /*
+    **	Drop a message that isn't allowed in a game with restricted chat.
+    */
+    if (rc == 3 || rc == 4) {
+        if (!Spawner.Can_Send_Chat(rc == 3 ? Session.Messages.Get_Edit_Buf() : Session.Messages.Get_Overflow_Buf())) {
+            if (rc == 4) {
+                Session.Messages.Clear_Overflow_Buf();
+            }
+            Map.Flag_To_Redraw(true);
+            rc = 0;
+        }
     }
 
     /*
@@ -1533,6 +1547,61 @@ void Call_Back(void)
     }
 }
 
+#ifdef NETWORKING
+/***********************************************************************************************
+ * Check_Spectator_Command -- Leaves the game if a player asks the spectators to.              *
+ *                                                                                             *
+ *    A player who is still in the game can type "!spec" to make all spectators and defeated   *
+ *    players leave, or "!spec name" for one of them.                                          *
+ *                                                                                             *
+ * INPUT:   text     -- The message that was received.                                         *
+ *                                                                                             *
+ *          address  -- The address of the player who sent it.                                 *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+static void Check_Spectator_Command(char const* text, IPXAddressClass& address)
+{
+    static char const _command[] = "!spec";
+    static int _exit_frame = -1; // Prevents leaving twice.
+    int const length = sizeof(_command) - 1;
+
+    if (!Spawner.IsActive || !PlayerPtr->IsDefeated || strnicmp(text, _command, length) != 0
+        || (text[length] != ' ' && text[length] != '\0') || (_exit_frame != -1 && _exit_frame <= Frame)) {
+        return;
+    }
+
+    bool is_player = false;
+    for (int i = 0; i < Ipx.Num_Connections(); i++) {
+        int id = Ipx.Connection_ID(i);
+        if (address == *Ipx.Connection_Address(id)) {
+            HouseClass const* sender = HouseClass::As_Pointer((HousesType)id);
+            is_player = sender != NULL && !sender->IsDefeated;
+        }
+    }
+    if (!is_player) {
+        return;
+    }
+
+    /*
+    **	A part of the name is enough.
+    */
+    char wanted[MAX_MESSAGE_LENGTH];
+    char name[MPLAYER_NAME_MAX];
+    snprintf(wanted, sizeof(wanted), "%s", text + length);
+    snprintf(name, sizeof(name), "%s", PlayerPtr->IniName);
+    _strlwr(wanted);
+    _strlwr(name);
+    char const* who = strtok(wanted, " ");
+    if (who == NULL || strstr(name, who) != NULL) {
+        _exit_frame = Frame;
+        Queue_Exit();
+    }
+}
+#endif
+
 void IPX_Call_Back(void)
 {
 #ifdef NETWORKING // PG
@@ -1569,6 +1638,8 @@ void IPX_Call_Back(void)
 
                     if (Session.GPacket.Command == NET_MESSAGE) {
                         bool msg_ok = false;
+
+                        Check_Spectator_Command(Session.GPacket.Message.Buf, Session.GAddress);
 
                         /*
                         ** If NetProtect is set, make sure this message came from within

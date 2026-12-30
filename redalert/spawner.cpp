@@ -44,6 +44,7 @@ SpawnerClass::SpawnerClass()
     : IsRequested(false)
     , IsActive(false)
     , IsHost(true)
+    , IsChatMuted(false)
     , IsAftermath(false)
     , IsAftermathFastBuild(false)
     , IsAllyReveal(false)
@@ -54,6 +55,7 @@ SpawnerClass::SpawnerClass()
     , IsForcedAlliances(false)
     , IsNoScreenShake(false)
     , IsParabombsInMultiplayer(false)
+    , IsQuickMatch(false)
     , IsSuperTeslaFix(false)
     , HumanCount(0)
     , HouseCount(0)
@@ -258,6 +260,7 @@ bool SpawnerClass::Read_Settings(CCINIClass& ini)
     }
 
     IsHost = ini.Get_Bool(SETTINGS, "Host", true);
+    IsChatMuted = ini.Get_Bool(SETTINGS, "Diff", false);
     Options.GameSpeed = Get_Int_In_Range(ini, SETTINGS, "GameSpeed", 1, 0, OptionsClass::MAX_SPEED_SETTING - 1);
 
     /*
@@ -320,6 +323,7 @@ bool SpawnerClass::Read_Settings(CCINIClass& ini)
     IsForcedAlliances = ini.Get_Bool(SETTINGS, "ForcedAlliances", false);
     IsNoScreenShake = ini.Get_Bool(SETTINGS, "NoScreenShake", false);
     IsParabombsInMultiplayer = ini.Get_Bool(SETTINGS, "ParabombsInMultiplayer", false);
+    IsQuickMatch = ini.Get_Bool(SETTINGS, "QuickMatch", false);
     IsSuperTeslaFix = ini.Get_Bool(SETTINGS, "SuperTeslaFix", true);
 
     return true;
@@ -630,8 +634,52 @@ bool SpawnerClass::Can_Ally_With_Computer() const
 
 bool SpawnerClass::Is_Speed_Locked() const
 {
-    return IsActive && !IsHost && !Session.Play && (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET)
-           && Session.NumPlayers > 1;
+    return IsActive && (!IsHost || IsQuickMatch) && !Session.Play
+           && (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) && Session.NumPlayers > 1;
+}
+
+bool SpawnerClass::Is_Auto_Resign() const
+{
+    return IsActive && !IsSinglePlayer && !In_Coop_Mode();
+}
+
+const char* SpawnerClass::Shown_Name(const char* name) const
+{
+    return IsQuickMatch ? "Player" : name;
+}
+
+bool SpawnerClass::Can_Send_Chat(const char* text) const
+{
+    static const char* const _allowed[] = {
+        "f",        "b",         "fb",         "fb?",        "front",      "back",     "base",      "home",
+        "help",     "chinook",   "cy",         "nook",       "heli",       "south",    "north",     "east",
+        "west",     "bottom",    "top",        "left",       "right",      "ally",     "a",         "yellow",
+        "blue",     "red",       "green",      "orange",     "grey",       "gray",     "teal",      "brown",
+        "go",       "gogo",      "attack",     "ally me",    "go south",   "go north", "i tank",    "i build",
+        "you tank", "you build", "make tanks", "make helis", "tank",       "build",    "ref",       "refinery",
+        "ore",      "ore space", "ref space",  "space",      "make depot", "depot",    "v2",        "make v2",
+        "make cy",  "take cy",   "take depot", "repair",     "engi",       "use engi", "send cy",   "need cy",
+        "wait",     "spec",      "specs",      "n",          "s",          "apc",      "transport", "make boats",
+        "boats",    "cruisers",  "gg",
+    };
+
+    if (!IsChatMuted) {
+        return true;
+    }
+    if (PlayerPtr->IsDefeated) {
+        return false;
+    }
+
+    size_t length = strlen(text);
+    while (length > 0 && text[length - 1] == ' ') {
+        length--;
+    }
+    for (int i = 0; i < ARRAY_SIZE(_allowed); i++) {
+        if (strlen(_allowed[i]) == length && strnicmp(_allowed[i], text, length) == 0) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool SpawnerClass::Is_Paranoia_Disabled() const

@@ -291,6 +291,12 @@ public:
     unsigned IsGiverUpper : 1;
 
     /*
+    **	Is the player of this house gone? Other players can notice that on another frame, so this may not
+    **	change anything in the game itself. Remove_Player does that at the same time for everyone.
+    */
+    unsigned IsDeparted : 1;
+
+    /*
     **	If this computer controlled house has reason to be mad at humans,
     **	then this flag will be true. Such a condition prevents alliances with
     **	a human and encourages the computers players to ally amongst themselves.
@@ -897,6 +903,7 @@ public:
     ** and infantry for a house is destroyed.
     */
     void MPlayer_Defeated(void);
+    void Remove_Player(void);
 
     /*
     **	Scores a finished multiplayer game and closes its connections.

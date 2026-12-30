@@ -591,6 +591,7 @@ HouseClass::HouseClass(HousesType house)
     , IsBuiltSomething(false)
     , IsResigner(false)
     , IsGiverUpper(false)
+    , IsDeparted(false)
     , IsParanoid(false)
     , IsToLook(true)
     , IsQueuedMovementToggle(false)
@@ -1305,8 +1306,9 @@ void HouseClass::AI(void)
     ** through each object's AI before it will be properly set. In a cooperative
     ** mission the triggers decide the outcome.
     */
-    if (!Uses_Solo_Logic() && !IsDefeated && !ActiveBScan && !ActiveAScan && !UScan && !ActiveIScan
-        && !ActiveVScan && Frame > 0) {
+    bool const has_navy_or_aircraft = (ActiveAScan || ActiveVScan) && !Spawner.IsQuickMatch;
+    if (!Uses_Solo_Logic() && !IsDefeated && !ActiveBScan && !UScan && !ActiveIScan && !has_navy_or_aircraft
+        && Frame > 0) {
         MPlayer_Defeated();
     }
 
@@ -3993,6 +3995,44 @@ void HouseClass::MPlayer_Defeated(void)
         }
 
         End_Multiplayer_Game();
+    }
+}
+
+/***************************************************************************
+ * HouseClass::Remove_Player -- Decides what happens to a house without player *
+ *                                                                         *
+ * Call this on the same frame for all players that are left. The house    *
+ * blows up in a spawned game, and is taken over by the computer in other  *
+ * games.                                                                  *
+ *                                                                         *
+ * INPUT:                                                                  *
+ *		none.                                                               *
+ *                                                                         *
+ * OUTPUT:                                                                 *
+ *		none.                                                               *
+ *                                                                         *
+ * WARNINGS:                                                               *
+ *		none.                                                               *
+ *=========================================================================*/
+void HouseClass::Remove_Player(void)
+{
+    if (!IsDeparted) {
+        IsDeparted = true;
+        Session.NumPlayers--;
+    }
+
+    if (!IsHuman) {
+        return;
+    }
+
+    if (Spawner.Is_Auto_Resign()) {
+        if (!IsDefeated) {
+            Flag_To_Die();
+        }
+    } else {
+        IsHuman = false;
+        IQ = Rule.MaxIQ;
+        strcpy(IniName, Text_String(TXT_COMPUTER));
     }
 }
 
