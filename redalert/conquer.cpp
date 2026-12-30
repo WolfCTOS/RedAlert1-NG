@@ -1782,12 +1782,7 @@ bool Main_Loop()
             FrameTimer = framedelay;
         }
     } else {
-        if (Options.GameSpeed != 0) {
-            FrameTimer = Options.GameSpeed + (PlayerPtr->Difficulty == DIFF_EASY ? 1 : 0)
-                         - (PlayerPtr->Difficulty == DIFF_HARD ? 1 : 0);
-        } else {
-            FrameTimer = Options.GameSpeed + (PlayerPtr->Difficulty == DIFF_EASY ? 1 : 0);
-        }
+        FrameTimer = Options.GameSpeed;
     }
 
     /*

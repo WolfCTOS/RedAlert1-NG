@@ -509,6 +509,41 @@ public:
     bool IsFixAIAlly : 1;
 
     /*
+    **	Do computer players build a radar dome and air defenses before an enemy has aircraft? This
+    **	is the RemoveAITechupCheck setting of CnCNet's patches. ReenableAITechUpCheck in a map
+    **	turns it off again.
+    */
+    bool IsNoAirThreatCheck : 1;
+
+    /*
+    **	Does the computer pick another spot for a new unit if there is no clear cell near the
+    **	first one? A skirmish always does this, see HouseClass::Where_To_Go().
+    */
+    bool IsFixTopLeft : 1;
+
+    /*
+    **	Do harvesters always look for the nearest ore, instead of returning to the last patch?
+    */
+    bool IsHarvestClosest : 1;
+
+    /*
+    **	Are parabombs allowed in multiplayer games?
+    */
+    bool IsParabombsInMultiplayer : 1;
+
+    /*
+    **	Is the multiple factory bonus unlimited with Aftermath units enabled?
+    */
+    bool IsAftermathFastBuild : 1;
+
+    /*
+    **	What ore is worth to computer players of each difficulty. With -1, it is worth as much as
+    **	it is to human players.
+    */
+    int AIGoldValue[DIFF_COUNT];
+    int AIGemValue[DIFF_COUNT];
+
+    /*
     **	Should helicopters shuffle their position between firing on their
     **	target?
     */

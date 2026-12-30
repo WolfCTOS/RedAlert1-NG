@@ -3209,24 +3209,6 @@ void Announce_Start_Allies(void)
  * HISTORY:                                                                                    *
  *   06/09/1995 BRR : Created.                                                                 *
  *=============================================================================================*/
-static int ReserveInfantryIndex = 0;
-static void Reserve_Infantry()
-{
-    if (Infantry.Count() == Infantry.Length()) {
-        delete Infantry.Ptr(ReserveInfantryIndex);
-        ReserveInfantryIndex = (ReserveInfantryIndex + 1) % Infantry.Length();
-    }
-}
-
-static int ReserveUnitIndex = 0;
-static void Reserve_Unit()
-{
-    if (Units.Count() == Units.Length()) {
-        delete Units.Ptr(ReserveUnitIndex);
-        ReserveUnitIndex = (ReserveUnitIndex + 1) % Units.Length();
-    }
-}
-
 static void Create_Units(bool official)
 {
     static struct
@@ -3268,8 +3250,6 @@ static void Create_Units(bool official)
     TechnoClass* obj; // newly-created object
     int i, j, k;      // loop counters
     int scaleval;     // value to scale # units or infantry
-
-    ReserveInfantryIndex = ReserveUnitIndex = 0;
 
     /*
     **	For the current BuildLevel, find the max allowable index into the tables
@@ -3566,7 +3546,6 @@ static void Create_Units(bool official)
             **	  - Attach a flag to it for capture-the-flag mode
             */
             scaleval = 1;
-            Reserve_Unit();
             obj = new UnitClass(UNIT_MCV, house);
             if (!obj->Unlimbo(Cell_Coord(centroid), DIR_N)) {
                 if (!Scan_Place_Object(obj, centroid)) {
@@ -3618,7 +3597,6 @@ static void Create_Units(bool official)
                 if (hptr->ActLike != HOUSE_USSR && hptr->ActLike != HOUSE_UKRAINE) {
                     for (k = 0; k < 2; k++)
                         if (utable[i].AllyType[k] != UNIT_NONE) {
-                            Reserve_Unit();
                             obj = new UnitClass(utable[i].AllyType[k], house);
                             if (!Scan_Place_Object(obj, centerpt)) {
                                 delete obj;
@@ -3637,7 +3615,6 @@ static void Create_Units(bool official)
                     */
                     for (k = 0; k < 2; k++)
                         if (utable[i].SovietType[k] != UNIT_NONE) {
-                            Reserve_Unit();
                             obj = new UnitClass(utable[i].SovietType[k], house);
                             if (!Scan_Place_Object(obj, centerpt)) {
                                 delete obj;
@@ -3674,7 +3651,6 @@ static void Create_Units(bool official)
                 */
                 if (hptr->ActLike != HOUSE_USSR && hptr->ActLike != HOUSE_UKRAINE) {
                     for (k = 0; k < itable[i].AllyCount; k++) {
-                        Reserve_Infantry();
                         obj = new InfantryClass(itable[i].AllyType, house);
                         if (!Scan_Place_Object(obj, centerpt)) {
                             delete obj;
@@ -3692,7 +3668,6 @@ static void Create_Units(bool official)
                     **	Create Soviet infantry
                     */
                     for (k = 0; k < itable[i].SovietCount; k++) {
-                        Reserve_Infantry();
                         obj = new InfantryClass(itable[i].SovietType, house);
                         if (!Scan_Place_Object(obj, centerpt)) {
                             delete obj;

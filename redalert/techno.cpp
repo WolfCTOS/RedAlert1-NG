@@ -131,6 +131,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "common/settings.h"
 #include "spawner.h"
 #include "utracker.h"
 
@@ -6845,7 +6846,11 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
             // Hack: allow the multiple-factory bonus, but only up to two factories if
             //			this is an AM<->AM game.
-            if (NewUnitsEnabled && !Spawner.IsAftermathFastBuild) {
+            bool isfast = Rule.IsAftermathFastBuild || Spawner.IsAftermathFastBuild;
+            if (Session.Type == GAME_NORMAL || Session.Type == GAME_SKIRMISH) {
+                isfast = isfast || Settings.Options.FastAftermathBuild;
+            }
+            if (NewUnitsEnabled && !isfast) {
                 time /= min(divisor, 2);
             } else {
                 time /= divisor;

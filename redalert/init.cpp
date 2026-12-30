@@ -2084,7 +2084,18 @@ static void Init_Heaps(void)
 {
     /*
     **	Initialize the game object heaps.
+    **
+    **	The maximums are only the size to start with for the objects of the players, and for what they
+    **	need to fight and to produce.
     */
+    Vessels.Allow_Growth();
+    Units.Allow_Growth();
+    Infantry.Allow_Growth();
+    Buildings.Allow_Growth();
+    Aircraft.Allow_Growth();
+    Factories.Allow_Growth();
+    Bullets.Allow_Growth();
+    Anims.Allow_Growth();
     Vessels.Set_Heap(Rule.VesselMax);
     Units.Set_Heap(Rule.UnitMax);
     Factories.Set_Heap(Rule.FactoryMax);

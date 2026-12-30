@@ -176,6 +176,11 @@ RulesClass::RulesClass(void)
     , AtomDamage(1000)
     , IsComputerParanoid(true)
     , IsFixAIAlly(false)
+    , IsNoAirThreatCheck(false)
+    , IsFixTopLeft(false)
+    , IsHarvestClosest(false)
+    , IsParabombsInMultiplayer(false)
+    , IsAftermathFastBuild(false)
     , IsCurleyShuffle(false)
     , IsFlashLowPower(true)
     , IsCompEasyBonus(true)
@@ -269,6 +274,11 @@ RulesClass::RulesClass(void)
     , HealthBarDisplayMode(HB_SELECTED)
     , ResourceBarDisplayMode(RB_SELECTED)
 {
+    for (DiffType diff = DIFF_FIRST; diff < DIFF_COUNT; diff++) {
+        AIGoldValue[diff] = -1;
+        AIGemValue[diff] = -1;
+    }
+
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
     NewUnitsEnabled = SecretUnitsEnabled = false;
     MTankDistance = 30;
@@ -377,6 +387,13 @@ bool RulesClass::Process(CCINIClass& ini)
 bool RulesClass::General(CCINIClass& ini)
 {
     static char const* const GENERAL = "General";
+
+    /*
+    **	A map sets this next to its other options. It is kept here, because the rules are read again
+    **	from the map when a saved game is loaded.
+    */
+    IsHarvestClosest = ini.Get_Bool("Basic", "HarvestClosestGems", IsHarvestClosest);
+
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
     static char const* const AFTERMATH = "Aftermath";
 
@@ -385,6 +402,7 @@ bool RulesClass::General(CCINIClass& ini)
         NewUnitsEnabled = ini.Get_Int(AFTERMATH, "NewUnitsEnabled", 0);
         // debugprint( "NewUnitsEnabled set to %i by Rules\n", NewUnitsEnabled );
         MTankDistance = ini.Get_Int(AFTERMATH, "MTankDistance", MTankDistance);
+        IsAftermathFastBuild = ini.Get_Bool(AFTERMATH, "AftermathFastBuildSpeed", IsAftermathFastBuild);
         QuakeUnitDamage = ini.Get_Fixed(AFTERMATH, "QuakeUnitDamage", QuakeUnitDamage);
         QuakeBuildingDamage = ini.Get_Fixed(AFTERMATH, "QuakeBuildingDamage", QuakeBuildingDamage);
         QuakeInfantryDamage = ini.Get_Int(AFTERMATH, "QuakeInfantryDamage", QuakeInfantryDamage);
@@ -472,6 +490,7 @@ bool RulesClass::General(CCINIClass& ini)
         GapShroudRadius = ini.Get_Int(GENERAL, "GapRadius", GapShroudRadius);
         GemValue = ini.Get_Int(GENERAL, "GemValue", GemValue);
         GoldValue = ini.Get_Int(GENERAL, "GoldValue", GoldValue);
+        IsParabombsInMultiplayer = ini.Get_Bool(GENERAL, "ParabombsInMultiplayer", IsParabombsInMultiplayer);
         Gravity = ini.Get_Int(GENERAL, "Gravity", Gravity);
         GrowthRate = ini.Get_Fixed(GENERAL, "GrowthRate", GrowthRate);
         HomingScatter = ini.Get_Lepton(GENERAL, "HomingScatter", HomingScatter);
@@ -750,6 +769,17 @@ bool RulesClass::AI(CCINIClass& ini)
         IsCompEasyBonus = ini.Get_Bool(AI, "CompEasyBonus", IsCompEasyBonus);
         IsComputerParanoid = ini.Get_Bool(AI, "Paranoid", IsComputerParanoid);
         IsFixAIAlly = ini.Get_Bool(AI, "FixAIAlly", IsFixAIAlly);
+        IsNoAirThreatCheck = ini.Get_Bool(AI, "RemoveAITechupCheck", IsNoAirThreatCheck);
+        if (ini.Get_Bool(AI, "ReenableAITechUpCheck", false)) {
+            IsNoAirThreatCheck = false;
+        }
+        IsFixTopLeft = ini.Get_Bool(AI, "FixAISendingTanksTopLeft", IsFixTopLeft);
+        AIGoldValue[DIFF_EASY] = ini.Get_Int(AI, "EasyAIGoldValue", AIGoldValue[DIFF_EASY]);
+        AIGemValue[DIFF_EASY] = ini.Get_Int(AI, "EasyAIGemValue", AIGemValue[DIFF_EASY]);
+        AIGoldValue[DIFF_NORMAL] = ini.Get_Int(AI, "NormalAIGoldValue", AIGoldValue[DIFF_NORMAL]);
+        AIGemValue[DIFF_NORMAL] = ini.Get_Int(AI, "NormalAIGemValue", AIGemValue[DIFF_NORMAL]);
+        AIGoldValue[DIFF_HARD] = ini.Get_Int(AI, "HardAIGoldValue", AIGoldValue[DIFF_HARD]);
+        AIGemValue[DIFF_HARD] = ini.Get_Int(AI, "HardAIGemValue", AIGemValue[DIFF_HARD]);
         PowerEmergencyFraction = ini.Get_Fixed(AI, "PowerEmergency", PowerEmergencyFraction);
         return (true);
     }
