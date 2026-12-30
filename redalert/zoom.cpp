@@ -34,10 +34,13 @@
 #include <vector>
 
 /*
-** The levels from 1 to 2 are those of the Remastered Collection. The ones below 1 mirror them.
+** The levels from 1 to 2 are those of the Remastered Collection. The ones below 1 mirror these levels, up to
+** the one of ZOOM_LEVEL_MIN. The scaler can't reduce the map to less than a third.
 */
-static const float ZoomLevels[] = {1.0f, 1.15f, 1.30f, 1.45f, 1.60f, 1.75f, 1.87f, 2.0f};
+static const float ZoomLevels[] =
+    {1.0f, 1.15f, 1.30f, 1.45f, 1.60f, 1.75f, 1.87f, 2.0f, 2.25f, 2.5f, 2.75f, 3.0f, 3.5f, 4.0f};
 static const int ZOOM_LEVEL_MAX = ARRAY_SIZE(ZoomLevels) - 1;
+static const int ZOOM_LEVEL_MIN = -11;
 
 int DisplayClass::TacScreenWidth = 0;
 int DisplayClass::TacScreenHeight = 0;
@@ -124,7 +127,7 @@ float DisplayClass::Minimum_Zoom(void) const
     }
     float zoom = std::max((float)TacScreenWidth / (MapCellWidth * CELL_PIXEL_W),
                           (float)TacScreenHeight / (MapCellHeight * CELL_PIXEL_H));
-    return (Bound(zoom, Level_Zoom(-ZOOM_LEVEL_MAX), 1.0f));
+    return (Bound(zoom, Level_Zoom(ZOOM_LEVEL_MIN), 1.0f));
 }
 
 float DisplayClass::Target_Zoom(void) const
@@ -179,7 +182,7 @@ void DisplayClass::Zoom_View(int direction)
         while (level < ZOOM_LEVEL_MAX && Level_Zoom(level) <= current) {
             level++;
         }
-    } else if (current > minimum && level > -ZOOM_LEVEL_MAX) {
+    } else if (current > minimum && level > ZOOM_LEVEL_MIN) {
         level--;
     }
     if (level == ZoomLevel) {
@@ -348,6 +351,15 @@ public:
                int dest_stride);
 
 private:
+    void Reduce(unsigned char const* source,
+                int source_width,
+                int source_height,
+                int source_stride,
+                unsigned char* dest,
+                int dest_width,
+                int dest_height,
+                int dest_stride);
+
     /*
     ** The weights of four pixels add up to this.
     */
@@ -379,6 +391,7 @@ private:
     std::vector<short> Lookup; // Palette index by 18 bit color, -1 if not known yet.
     std::vector<SampleStruct> Columns;
     std::vector<SampleStruct> Rows;
+    std::vector<int> Taps;
 };
 
 static ZoomScalerClass ZoomScaler;
@@ -467,6 +480,56 @@ void ZoomScalerClass::Build_Samples(std::vector<SampleStruct>& samples,
     }
 }
 
+/*
+** Used when the picture gets smaller than half its size. Mixing two pixels in each direction would skip some
+** of them then, so this mixes three.
+*/
+void ZoomScalerClass::Reduce(unsigned char const* source,
+                             int source_width,
+                             int source_height,
+                             int source_stride,
+                             unsigned char* dest,
+                             int dest_width,
+                             int dest_height,
+                             int dest_stride)
+{
+    static const int _weights[3] = {1, 2, 1};
+    float step = (float)source_width / dest_width;
+
+    Taps.resize(dest_width * 3);
+    for (int index = 0; index < dest_width * 3; index++) {
+        Taps[index] = min((int)((index + 0.5f) * step / 3), source_width - 1);
+    }
+
+    for (int y = 0; y < dest_height; y++) {
+        unsigned char const* rows[3];
+        for (int row = 0; row < 3; row++) {
+            rows[row] = source + min((int)((y * 3 + row + 0.5f) * step / 3), source_height - 1) * source_stride;
+        }
+        unsigned char* out = dest + y * dest_stride;
+
+        for (int x = 0; x < dest_width; x++) {
+            int const* taps = &Taps[x * 3];
+            int nearest = rows[1][taps[1]];
+            if (Animated[nearest]) {
+                out[x] = nearest;
+                continue;
+            }
+
+            unsigned long long sum = 0x008000800080ULL;
+            for (int row = 0; row < 3; row++) {
+                for (int column = 0; column < 3; column++) {
+                    sum += Packed[rows[row][taps[column]]] * (_weights[row] * _weights[column] * 16);
+                }
+            }
+            unsigned rgb = ((unsigned)(sum >> 28) & 0x3F000) | ((unsigned)(sum >> 18) & 0xFC0)
+                           | ((unsigned)(sum >> 8) & 0x3F);
+            short color = Lookup[rgb];
+            out[x] = color >= 0 ? (unsigned char)color : Closest(rgb);
+        }
+    }
+}
+
 void ZoomScalerClass::Scale(unsigned char const* source,
                             int source_width,
                             int source_height,
@@ -476,6 +539,11 @@ void ZoomScalerClass::Scale(unsigned char const* source,
                             int dest_height,
                             int dest_stride)
 {
+    if (source_width > dest_width * 2) {
+        Reduce(source, source_width, source_height, source_stride, dest, dest_width, dest_height, dest_stride);
+        return;
+    }
+
     Build_Samples(Columns, source_width, dest_width, source_width, dest_width);
     Build_Samples(Rows, source_height, dest_height, source_width, dest_width);
 

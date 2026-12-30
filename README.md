@@ -136,7 +136,7 @@ The sidebar gets more rows on a higher screen if the art for it is present, for 
 
 #### Zooming in VanillaRA
 
-The battlefield can be zoomed in to twice its normal size and out to half of it. The sidebar, the radar, the tabs and the menus keep their size.
+The battlefield can be zoomed in to four times its normal size and out to a third of it. The sidebar, the radar, the tabs and the menus keep their size.
 
 - The mouse wheel zooms while the mouse is over the battlefield, towards the point under the mouse. Over the sidebar it still scrolls the sidebar.
 - `Page Up` zooms in and `Page Down` zooms out, like in the Remastered Collection.

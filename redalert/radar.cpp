@@ -1484,6 +1484,11 @@ void RadarClass::Radar_Cursor(int forced)
     x2 += SpecialRadarFrame;
     y2 += SpecialRadarFrame;
 
+    /*
+    ** The corners can't be longer than the sides of a small view.
+    */
+    barlen = min(barlen, min(x2 - x1, y2 - y1) / 2);
+
     Mark_Radar(x1, y1, x2, y2, true, barlen);
 
     /*
