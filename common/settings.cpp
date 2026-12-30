@@ -14,6 +14,7 @@ SettingsClass::SettingsClass()
     Mouse.Sensitivity = 100;
     Mouse.ControllerEnabled = false;
     Mouse.ControllerPointerSpeed = 10;
+    Mouse.WheelZoom = true;
     Options.MouseWheelScrolling = true;
     Options.SkipScoreScreen = false;
     Options.FastAftermathBuild = false;
@@ -58,6 +59,7 @@ void SettingsClass::Load(INIClass& ini)
     Mouse.Sensitivity = ini.Get_Int("Mouse", "Sensitivity", Mouse.Sensitivity);
     Mouse.ControllerEnabled = ini.Get_Bool("Mouse", "ControllerEnabled", Mouse.ControllerEnabled);
     Mouse.ControllerPointerSpeed = ini.Get_Int("Mouse", "ControllerPointerSpeed", Mouse.ControllerPointerSpeed);
+    Mouse.WheelZoom = ini.Get_Bool("Mouse", "MouseWheelZoom", Mouse.WheelZoom);
     /*
     ** Compatibility with CNCNet configuration for this feature
     */
@@ -116,6 +118,7 @@ void SettingsClass::Save(INIClass& ini)
     ini.Put_Int("Mouse", "Sensitivity", Mouse.Sensitivity);
     ini.Put_Bool("Mouse", "ControllerEnabled", Mouse.ControllerEnabled);
     ini.Put_Int("Mouse", "ControllerPointerSpeed", Mouse.ControllerPointerSpeed);
+    ini.Put_Bool("Mouse", "MouseWheelZoom", Mouse.WheelZoom);
     ini.Put_Bool("Mouse", "MouseWheelScrolling", Options.MouseWheelScrolling);
 
     /*

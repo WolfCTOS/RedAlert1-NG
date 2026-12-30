@@ -321,6 +321,7 @@ bool ScenarioClass::Set_Global_To(int global, bool value)
  *=============================================================================================*/
 bool Start_Scenario(char* name, bool briefing)
 {
+    Map.Hide_Zoom_Layer();
     if (Session.Type != GAME_NORMAL || Session.Play) {
         briefing = false;
     }
@@ -613,6 +614,15 @@ void Fill_In_Data(void)
     **	Reset the movement zones according to the terrain passability.
     */
     Map.Zone_Reset(MZONEF_ALL);
+
+#ifndef REMASTER_BUILD
+    /*
+    **	How far the map can be zoomed out depends on its size.
+    */
+    if (!Debug_Map) {
+        Map.Refit_View(Map.IsSidebarActive || !Options.ToggleSidebar);
+    }
+#endif
 
     /*
     **	Since the sidebar starts up activated, adjust the home start position so that
@@ -945,6 +955,7 @@ void Clear_Scenario(void)
  *=============================================================================================*/
 void Do_Win(void)
 {
+    Map.Hide_Zoom_Layer();
     Map.Set_Default_Mouse(MOUSE_NORMAL);
     Hide_Mouse();
     Theme.Queue_Song(THEME_QUIET);
@@ -960,7 +971,7 @@ void Do_Win(void)
     /*
     **	Determine a cosmetic center point for the text.
     */
-    int x = Map.TacPixelX + (Lepton_To_Pixel(Map.TacLeptonWidth) / 2);
+    int x = Map.TacPixelX + (Map.TacScreenWidth / 2);
 
     /*
     ** Hack section.  If it's allied scenario 10, variation A, then skip the
@@ -1235,6 +1246,7 @@ void Do_Win(void)
  *=============================================================================================*/
 void Do_Lose(void)
 {
+    Map.Hide_Zoom_Layer();
     Map.Set_Default_Mouse(MOUSE_NORMAL);
     Hide_Mouse();
 
@@ -1251,7 +1263,7 @@ void Do_Lose(void)
     /*
     **	Determine a cosmetic center point for the text.
     */
-    int x = Map.TacPixelX + (Lepton_To_Pixel(Map.TacLeptonWidth) / 2);
+    int x = Map.TacPixelX + (Map.TacScreenWidth / 2);
 
     /*
     **	Announce win to player.
@@ -1341,6 +1353,7 @@ void Do_Lose(void)
  *=============================================================================================*/
 void Do_Draw(void)
 {
+    Map.Hide_Zoom_Layer();
     Map.Set_Default_Mouse(MOUSE_NORMAL);
     Hide_Mouse();
 
@@ -1357,7 +1370,7 @@ void Do_Draw(void)
     /*
     **	Determine a cosmetic center point for the text.
     */
-    int x = Map.TacPixelX + (Lepton_To_Pixel(Map.TacLeptonWidth) / 2);
+    int x = Map.TacPixelX + (Map.TacScreenWidth / 2);
 
     /*
     **	Announce win to player.

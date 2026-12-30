@@ -170,6 +170,20 @@ public:
     void Set_View_Dimensions_By_Pixels(int x, int y, int width = -1, int height = -1);
 
     /*
+    **	Zooming of the tactical map, see zoom.cpp.
+    */
+    void Zoom_View(int direction);
+    void Zoom_AI(void);
+    static void Show_Zoom_Layer(void);
+    static void Hide_Zoom_Layer(void);
+    static void Shift_Zoom_Layer(int y);
+    void Refit_View(bool sidebar);
+    void Center_View(int x, int y);
+    bool Is_Over_Tactical(int x, int y) const;
+    int Screen_To_View(int pixels) const;
+    int View_To_Screen(int pixels) const;
+
+    /*
     **	Pending object placement control.
     */
     virtual void Put_Place_Back(TechnoClass*){}; // Affects 'pending' system.
@@ -185,6 +199,7 @@ public:
     void Refresh_Band(void);
     void Select_These(COORDINATE coord1, COORDINATE coord2, bool additive = false);
     COORDINATE Pixel_To_Coord(int x, int y) const;
+    CELL View_Cell_Calc(int x, int y) const;
     bool Coord_To_Pixel(COORDINATE coord, int& x, int& y) const;
     bool Push_Onto_TacMap(COORDINATE& source, COORDINATE& dest);
     void Remove(ObjectClass const* object, LayerType layer);
@@ -311,7 +326,24 @@ protected:
 public: // ST - 1/21/2019 11:59AM
     static TacticalClass TacButton;
 
+    /*
+    **	Size of the tactical map on the screen in pixels. It only differs from the size of the view if the
+    **	map is zoomed. These are static so that they are not part of a saved game.
+    */
+    static int TacScreenWidth;
+    static int TacScreenHeight;
+
 private:
+    static int ZoomLevel;  // The level the player chose, zero is the normal size.
+    static float ViewZoom; // The current scale of the map.
+
+    float Minimum_Zoom(void) const;
+    float Target_Zoom(void) const;
+    void Get_Zoomed_View_Size(int& width, int& height);
+    void Set_View_Origin(int x, int y);
+    bool Begin_Zoomed_Draw(void);
+    void End_Zoomed_Draw(void);
+
     /*
     **	This is a utility flag that is set during the icon draw process only if there
     **	was at least one shadow icon detected that should be redrawn. When the shadow

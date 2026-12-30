@@ -477,14 +477,14 @@ short const* DisplayClass::Text_Overlap_List(char const* text, int x, int y) con
     if (text != NULL) {
         short* ptr = &_list[0];
         int len = String_Pixel_Width(text) + CELL_PIXEL_W;
-        int right = TacPixelX + Lepton_To_Pixel(TacLeptonWidth);
+        int right = TacPixelX + TacScreenWidth;
 
         /*
         **	If the help text would spill into the sidebar, then flag this fact, but
         **	shorten the apparent length so that the icon list calculation will
         **	function correctly.
         */
-        if (x + len >= TacPixelX + Lepton_To_Pixel(TacLeptonWidth)) {
+        if (x + len >= right) {
             len = right - x;
             *ptr++ = REFRESH_SIDEBAR;
             count--;
@@ -496,8 +496,7 @@ short const* DisplayClass::Text_Overlap_List(char const* text, int x, int y) con
         */
         if (x <= right) {
             CELL ul = Click_Cell_Calc(x, y - 1);
-            CELL lr = Click_Cell_Calc(x + len - 1,
-                                      Bound(y + 24, TacPixelY, TacPixelY + Lepton_To_Pixel(TacLeptonHeight) - 1));
+            CELL lr = Click_Cell_Calc(x + len - 1, Bound(y + 24, TacPixelY, TacPixelY + TacScreenHeight - 1));
 
             if (ul == -1)
                 ul = Click_Cell_Calc(x, y);
@@ -557,9 +556,7 @@ void DisplayClass::Set_View_Dimensions(int x, int y, int width, int height)
 void DisplayClass::Set_View_Dimensions_By_Pixels(int x, int y, int width, int height)
 {
     if (width == -1) {
-        TacLeptonWidth = Pixel_To_Lepton(SeenBuff.Get_Width() - x);
-    } else {
-        TacLeptonWidth = Pixel_To_Lepton(width);
+        width = SeenBuff.Get_Width() - x;
     }
 
     // ST - 3/1/2019 12:05PM
@@ -567,11 +564,20 @@ void DisplayClass::Set_View_Dimensions_By_Pixels(int x, int y, int width, int he
     // tabs at the top of the screen
     //
     if (height == -1) {
-        TacLeptonHeight = Pixel_To_Lepton(SeenBuff.Get_Height() - y);
+        height = SeenBuff.Get_Height() - y;
         // height = (SeenBuff.Get_Height()-y) / CELL_PIXEL_H;
-    } else {
-        TacLeptonHeight = Pixel_To_Lepton(height);
     }
+
+    /*
+    **	The dimensions are the ones on the screen. If the map is zoomed, then more or less of it fits in there.
+    */
+    TacScreenWidth = width;
+    TacScreenHeight = height;
+#ifndef REMASTER_BUILD
+    Get_Zoomed_View_Size(width, height);
+#endif
+    TacLeptonWidth = Pixel_To_Lepton(width);
+    TacLeptonHeight = Pixel_To_Lepton(height);
     // TacLeptonHeight = height * CELL_LEPTON_H;
 
     /*
@@ -606,8 +612,8 @@ void DisplayClass::Set_View_Dimensions_By_Pixels(int x, int y, int width, int he
 
     TacButton.X = TacPixelX;
     TacButton.Y = TacPixelY;
-    TacButton.Width = Lepton_To_Pixel(TacLeptonWidth);
-    TacButton.Height = Lepton_To_Pixel(TacLeptonHeight);
+    TacButton.Width = TacScreenWidth;
+    TacButton.Height = TacScreenHeight;
 }
 
 /***********************************************************************************************
@@ -1067,11 +1073,13 @@ void DisplayClass::Cursor_Mark(CELL pos, bool on)
 void DisplayClass::AI(KeyNumType& input, int x, int y)
 {
     if (IsRubberBand
-        && (Get_Mouse_X() < TacPixelX || Get_Mouse_Y() < TacPixelY
-            || Get_Mouse_X() >= (TacPixelX + Lepton_To_Pixel(TacLeptonWidth))
-            || Get_Mouse_Y() >= (TacPixelY + Lepton_To_Pixel(TacLeptonHeight)))) {
-        Mouse_Left_Release(-1, Get_Mouse_X(), Get_Mouse_Y(), NULL, ACTION_NONE);
+        && (Get_Mouse_X() < TacPixelX || Get_Mouse_Y() < TacPixelY || Get_Mouse_X() >= (TacPixelX + TacScreenWidth)
+            || Get_Mouse_Y() >= (TacPixelY + TacScreenHeight))) {
+        Mouse_Left_Release(-1, Screen_To_View(Get_Mouse_X()), Screen_To_View(Get_Mouse_Y()), NULL, ACTION_NONE);
     }
+#ifndef REMASTER_BUILD
+    Zoom_AI();
+#endif
 
     MapClass::AI(input, x, y);
 }
@@ -1153,6 +1161,14 @@ void DisplayClass::Remove(ObjectClass const* object, LayerType layer)
  *   05/27/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
 CELL DisplayClass::Click_Cell_Calc(int x, int y) const
+{
+    return (View_Cell_Calc(Screen_To_View(x - TacPixelX) + TacPixelX, Screen_To_View(y - TacPixelY) + TacPixelY));
+}
+
+/*
+**	The same for a pixel of the view, which differs from a pixel of the screen if the map is zoomed.
+*/
+CELL DisplayClass::View_Cell_Calc(int x, int y) const
 {
     x -= TacPixelX;
     x = Pixel_To_Lepton(x);
@@ -1910,6 +1926,15 @@ void DisplayClass::Draw_It(bool forced)
         BStart(BENCH_TACTICAL);
         IsToRedraw = false;
 
+#ifndef REMASTER_BUILD
+        /*
+        **	A zoomed map is drawn to a page of its own.
+        */
+        if (Begin_Zoomed_Draw()) {
+            forced = true;
+        }
+#endif
+
         /*
         **	In rubber band mode, mark all cells under the "rubber band" to be
         **	redrawn.
@@ -2001,7 +2026,7 @@ void DisplayClass::Draw_It(bool forced)
                 ** If hid page is in video memory then blit from the seen page to avoid blitting
                 **  an overlapped region.
                 */
-                if (HidPage.Get_IsDirectDraw()) {
+                if (LogicPage == &HidPage && HidPage.Get_IsDirectDraw()) {
                     Hide_Mouse();
                     SeenBuff.Blit(HidPage,
                                   ((oldx < 0) ? -oldx : 0) + TacPixelX,
@@ -2012,13 +2037,13 @@ void DisplayClass::Draw_It(bool forced)
                                   oldh);
                     Show_Mouse();
                 } else {
-                    HidPage.Blit(HidPage,
-                                 ((oldx < 0) ? -oldx : 0) + TacPixelX,
-                                 ((oldy < 0) ? -oldy : 0) + TacPixelY,
-                                 ((oldx < 0) ? 0 : oldx) + TacPixelX,
-                                 ((oldy < 0) ? 0 : oldy) + TacPixelY,
-                                 oldw,
-                                 oldh);
+                    LogicPage->Blit(*LogicPage,
+                                    ((oldx < 0) ? -oldx : 0) + TacPixelX,
+                                    ((oldy < 0) ? -oldy : 0) + TacPixelY,
+                                    ((oldx < 0) ? 0 : oldx) + TacPixelX,
+                                    ((oldy < 0) ? 0 : oldy) + TacPixelY,
+                                    oldw,
+                                    oldh);
                 }
 
             } else {
@@ -2064,8 +2089,8 @@ void DisplayClass::Draw_It(bool forced)
                         for (y = starty; y <= starty + CELL_PIXEL_H * extra_y; y += CELL_PIXEL_H) {
                             for (x = startx; x <= Lepton_To_Pixel(TacLeptonWidth) + ((CELL_PIXEL_W * 2));
                                  x += CELL_PIXEL_W) {
-                                CELL c = Click_Cell_Calc(Bound(x, 0, Lepton_To_Pixel(TacLeptonWidth) - 1) + TacPixelX,
-                                                         Bound(y, 0, Lepton_To_Pixel(TacLeptonHeight) - 1) + TacPixelY);
+                                CELL c = View_Cell_Calc(Bound(x, 0, Lepton_To_Pixel(TacLeptonWidth) - 1) + TacPixelX,
+                                                        Bound(y, 0, Lepton_To_Pixel(TacLeptonHeight) - 1) + TacPixelY);
 
                                 if (c > 0)
                                     (*this)[c].Redraw_Objects(true);
@@ -2082,8 +2107,8 @@ void DisplayClass::Draw_It(bool forced)
                              y += CELL_PIXEL_H) {
                             for (x = startx; x <= Lepton_To_Pixel(TacLeptonWidth) + ((CELL_PIXEL_W * 2));
                                  x += CELL_PIXEL_W) {
-                                CELL c = Click_Cell_Calc(Bound(x, 0, Lepton_To_Pixel(TacLeptonWidth) - 1) + TacPixelX,
-                                                         Bound(y, 0, Lepton_To_Pixel(TacLeptonHeight) - 1) + TacPixelY);
+                                CELL c = View_Cell_Calc(Bound(x, 0, Lepton_To_Pixel(TacLeptonWidth) - 1) + TacPixelX,
+                                                        Bound(y, 0, Lepton_To_Pixel(TacLeptonHeight) - 1) + TacPixelY);
 
                                 if (c > 0)
                                     (*this)[c].Redraw_Objects(true);
@@ -2098,8 +2123,8 @@ void DisplayClass::Draw_It(bool forced)
                         for (x = startx; x <= startx + CELL_PIXEL_W * extra_x; x += CELL_PIXEL_W) {
                             for (y = starty; y <= Lepton_To_Pixel(TacLeptonHeight) + ((CELL_PIXEL_H * 2));
                                  y += CELL_PIXEL_H) {
-                                CELL c = Click_Cell_Calc(Bound(x, 0, Lepton_To_Pixel(TacLeptonWidth) - 1) + TacPixelX,
-                                                         Bound(y, 0, Lepton_To_Pixel(TacLeptonHeight) - 1) + TacPixelY);
+                                CELL c = View_Cell_Calc(Bound(x, 0, Lepton_To_Pixel(TacLeptonWidth) - 1) + TacPixelX,
+                                                        Bound(y, 0, Lepton_To_Pixel(TacLeptonHeight) - 1) + TacPixelY);
 
                                 if (c > 0)
                                     (*this)[c].Redraw_Objects(true);
@@ -2116,8 +2141,8 @@ void DisplayClass::Draw_It(bool forced)
                              x += CELL_PIXEL_W) {
                             for (y = starty; y <= Lepton_To_Pixel(TacLeptonHeight) + ((CELL_PIXEL_H * 2));
                                  y += CELL_PIXEL_H) {
-                                CELL c = Click_Cell_Calc(Bound(x, 0, Lepton_To_Pixel(TacLeptonWidth) - 1) + TacPixelX,
-                                                         Bound(y, 0, Lepton_To_Pixel(TacLeptonHeight) - 1) + TacPixelY);
+                                CELL c = View_Cell_Calc(Bound(x, 0, Lepton_To_Pixel(TacLeptonWidth) - 1) + TacPixelX,
+                                                        Bound(y, 0, Lepton_To_Pixel(TacLeptonHeight) - 1) + TacPixelY);
 
                                 if (c > 0)
                                     (*this)[c].Redraw_Objects(true);
@@ -2138,8 +2163,8 @@ void DisplayClass::Draw_It(bool forced)
                         for (x = startx; x <= Lepton_To_Pixel(TacLeptonWidth) + ((CELL_PIXEL_W * 2));
                              x += CELL_PIXEL_W) {
                             if (x <= oldx || x >= oldx + oldw || y <= oldy || y >= oldy + oldh) {
-                                CELL c = Click_Cell_Calc(Bound(x, 0, Lepton_To_Pixel(TacLeptonWidth) - 1) + TacPixelX,
-                                                         Bound(y, 0, Lepton_To_Pixel(TacLeptonHeight) - 1) + TacPixelY);
+                                CELL c = View_Cell_Calc(Bound(x, 0, Lepton_To_Pixel(TacLeptonWidth) - 1) + TacPixelX,
+                                                        Bound(y, 0, Lepton_To_Pixel(TacLeptonHeight) - 1) + TacPixelY);
 
                                 if (c > 0) {
                                     (*this)[c].Redraw_Objects(true);
@@ -2278,13 +2303,19 @@ void DisplayClass::Draw_It(bool forced)
             LogicPage->Fill_Rect(
                 TacPixelX, TacPixelY + mapbottom, TacPixelX + viewright - 1, TacPixelY + viewbottom - 1, BLACK);
         }
+
+        End_Zoomed_Draw();
 #endif
 
         /*
         **	Draw the rubber band over the top of it all.
         */
         if (IsRubberBand) {
-            LogicPage->Draw_Rect(BandX + TacPixelX, BandY + TacPixelY, NewX + TacPixelX, NewY + TacPixelY, WHITE);
+            LogicPage->Draw_Rect(View_To_Screen(BandX) + TacPixelX,
+                                 View_To_Screen(BandY) + TacPixelY,
+                                 View_To_Screen(NewX) + TacPixelX,
+                                 View_To_Screen(NewY) + TacPixelY,
+                                 WHITE);
         }
 
         /*
@@ -2653,9 +2684,9 @@ COORDINATE DisplayClass::Pixel_To_Coord(int x, int y) const
     **	of the tactical map. The coordinates are expressed in leptons.
     */
     x -= TacPixelX;
-    x = Pixel_To_Lepton(x);
+    x = Pixel_To_Lepton(Screen_To_View(x));
     y -= TacPixelY;
-    y = Pixel_To_Lepton(y);
+    y = Pixel_To_Lepton(Screen_To_View(y));
 
     /*
     **	If pixel coordinate is over the tactical map, then translate it into a coordinate
@@ -3112,21 +3143,21 @@ void DisplayClass::Refresh_Band(void)
 
         CELL cell;
         for (int y = y1; y <= y2 + CELL_PIXEL_H; y += CELL_PIXEL_H) {
-            cell = Click_Cell_Calc(x1, Bound(y, 0, TacPixelY + Lepton_To_Pixel(TacLeptonHeight)));
+            cell = View_Cell_Calc(x1, Bound(y, 0, TacPixelY + Lepton_To_Pixel(TacLeptonHeight)));
             if (cell != -1)
                 (*this)[cell].Redraw_Objects();
 
-            cell = Click_Cell_Calc(x2, Bound(y, 0, TacPixelY + Lepton_To_Pixel(TacLeptonHeight)));
+            cell = View_Cell_Calc(x2, Bound(y, 0, TacPixelY + Lepton_To_Pixel(TacLeptonHeight)));
             if (cell != -1)
                 (*this)[cell].Redraw_Objects();
         }
 
         for (int x = x1; x <= x2 + CELL_PIXEL_W; x += CELL_PIXEL_W) {
-            cell = Click_Cell_Calc(Bound(x, 0, TacPixelX + Lepton_To_Pixel(TacLeptonWidth)), y1);
+            cell = View_Cell_Calc(Bound(x, 0, TacPixelX + Lepton_To_Pixel(TacLeptonWidth)), y1);
             if (cell != -1)
                 (*this)[cell].Redraw_Objects();
 
-            cell = Click_Cell_Calc(Bound(x, 0, TacPixelX + Lepton_To_Pixel(TacLeptonWidth)), y2);
+            cell = View_Cell_Calc(Bound(x, 0, TacPixelX + Lepton_To_Pixel(TacLeptonWidth)), y2);
             if (cell != -1)
                 (*this)[cell].Redraw_Objects();
         }
@@ -3190,8 +3221,8 @@ int DisplayClass::TacticalClass::Action(unsigned flags, KeyNumType& key)
         // shadow = (!Map[cell].IsMapped && !Debug_Unshroud);
         shadow = (!Map[cell].Is_Mapped(PlayerPtr)
                   && !Debug_Unshroud); // Use PlayerPtr since we won't be rendering in MP. ST - 8/6/2019 10:49AM
-        x -= Map.TacPixelX;
-        y -= Map.TacPixelY;
+        x = Map.Screen_To_View(x - Map.TacPixelX);
+        y = Map.Screen_To_View(y - Map.TacPixelY);
 
         /*
         ** Cause any displayed cursor to move along with the mouse cursor.
@@ -3416,8 +3447,8 @@ int DisplayClass::TacticalClass::Selection_At_Mouse(unsigned flags, KeyNumType& 
     if (!Debug_Map && Map.MapCellWidth > 0 && Map.MapCellHeight > 0) {
         int mapright = Lepton_To_Pixel(Cell_To_Lepton(Map.MapCellX + Map.MapCellWidth) - Coord_X(Map.TacticalCoord));
         int mapbottom = Lepton_To_Pixel(Cell_To_Lepton(Map.MapCellY + Map.MapCellHeight) - Coord_Y(Map.TacticalCoord));
-        x = min(x, Map.TacPixelX + mapright - 1);
-        y = min(y, Map.TacPixelY + mapbottom - 1);
+        x = min(x, Map.TacPixelX + Map.View_To_Screen(mapright - 1));
+        y = min(y, Map.TacPixelY + Map.View_To_Screen(mapbottom - 1));
     }
 #endif
 
@@ -3427,8 +3458,8 @@ int DisplayClass::TacticalClass::Selection_At_Mouse(unsigned flags, KeyNumType& 
     if (coord) {
         bool shadow = (!Map[cell].Is_Visible(PlayerPtr)
                        && !Debug_Unshroud); // Use PlayerPtr since we won't be rendering in MP. ST - 3/6/2019 2:49PM
-        x -= Map.TacPixelX;
-        y -= Map.TacPixelY;
+        x = Map.Screen_To_View(x - Map.TacPixelX);
+        y = Map.Screen_To_View(y - Map.TacPixelY);
 
         /*
         ** Cause any displayed cursor to move along with the mouse cursor.
@@ -3503,8 +3534,8 @@ int DisplayClass::TacticalClass::Command_Object(unsigned flags, KeyNumType& key)
     if (coord) {
         bool shadow = (!Map[cell].Is_Mapped(PlayerPtr)
                        && !Debug_Unshroud); // Use PlayerPtr since we won't be rendering in MP. ST - 3/6/2019 2:49PM
-        x -= Map.TacPixelX;
-        y -= Map.TacPixelY;
+        x = Map.Screen_To_View(x - Map.TacPixelX);
+        y = Map.Screen_To_View(y - Map.TacPixelY);
 
         /*
         ** Cause any displayed cursor to move along with the mouse cursor.
@@ -4259,7 +4290,7 @@ void DisplayClass::Mouse_Left_Held(int x, int y)
             **	The mouse must have moved a minimum distance before rubber band mode can be
             **	initiated.
             */
-            if (ABS(x - BandX) > 4 || ABS(y - BandY) > 4) {
+            if (View_To_Screen(ABS(x - BandX)) > 4 || View_To_Screen(ABS(y - BandY)) > 4) {
                 IsRubberBand = true;
                 x = Bound(x, 0, Lepton_To_Pixel(TacLeptonWidth) - 1);
                 y = Bound(y, 0, Lepton_To_Pixel(TacLeptonHeight) - 1);

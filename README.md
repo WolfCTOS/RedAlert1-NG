@@ -167,6 +167,26 @@ Skirmish and network games can have up to 16 players, including computer players
 - The line has the color of the player who gets the message, and your own color if it goes to everybody or to your allies. It turns grey if the recipient is gone. The message can't be sent then, until you choose somebody else with Tab.
 - Defeated players and spectators who see the whole map can only send messages to everybody.
 
+#### Zooming in VanillaRA
+
+The battlefield can be zoomed in to four times its normal size and out to a third of it. The sidebar, the radar, the tabs and the menus keep their size.
+
+- The mouse wheel zooms while the mouse is over the battlefield, towards the point under the mouse. Over the sidebar it still scrolls the sidebar.
+- `Page Up` zooms in and `Page Down` zooms out, like in the Remastered Collection.
+
+Zooming out stops when the whole width or height of the map is visible, so a small map on a high resolution can't be zoomed out. The zoom is kept for the next mission, but not after the game is closed. It only changes what you see yourself, so players in a network game can each use their own zoom.
+
+The keys are set like the other hotkeys, in the `[SDLHotkeys]` section of `redalert.ini` with their SDL scan codes, and `MouseWheelZoom=no` turns off zooming with the wheel:
+
+```ini
+[Mouse]
+MouseWheelZoom=yes
+
+[SDLHotkeys]
+KeyZoomIn=75
+KeyZoomOut=78
+```
+
 #### Replays in VanillaRA
 
 Every campaign, skirmish and multiplayer game, whether it is started from the menu or by a client, is recorded to a `game-<date>-<time>.replay` file in the directory of the save games. To play one back, choose _Load Game/Replay_ in the main menu. Each mission or restart gets its own file, and a recording ends when a saved game is loaded.
