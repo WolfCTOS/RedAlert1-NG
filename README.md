@@ -143,7 +143,7 @@ Skirmish and network games can have up to 16 players, including computer players
 - Computer players only get the new colors in games with more than eight players.
 - The radar shows eight names at a time. The map button goes to the next page.
 - F1 to F8 only send messages to the first seven other players and to everybody.
-- `Players` in the `[Maximums]` section of the rules can lower the limit. A value of 8 is ignored, because that is what the original `rules.ini` has.
+- `Players` in the `[Maximums]` section of the rules has no effect.
 
 #### Replays in VanillaRA
 

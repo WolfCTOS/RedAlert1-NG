@@ -681,14 +681,9 @@ void RulesClass::Object_Maximums(CCINIClass& ini)
     */
     static char const* const MAXIMUMS = "Maximums";
     if (ini.Is_Present(MAXIMUMS)) {
-        MaxPlayers = ini.Get_Int(MAXIMUMS, "Players", MaxPlayers);
-
         /*
-        **	The original rules.ini has the old limit of eight players, so that doesn't ask for a lower one.
+        **	"Players" is not used, because the original rules.ini has the old limit of eight players.
         */
-        if (MaxPlayers == 8 || MaxPlayers > MAX_PLAYERS) {
-            MaxPlayers = MAX_PLAYERS;
-        }
         AircraftMax = ini.Get_Int(MAXIMUMS, "Aircraft", AircraftMax);
         AnimMax = ini.Get_Int(MAXIMUMS, "Anim", AnimMax);
         BuildingMax = ini.Get_Int(MAXIMUMS, "Building", BuildingMax);
