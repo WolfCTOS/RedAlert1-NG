@@ -64,6 +64,16 @@ private:
     };
 
 public:
+    /*
+    **	The part of the theme data that the rules can change.
+    */
+    struct ThemeDefault
+    {
+        bool Normal;
+        int Scenario;
+        int Owner;
+    };
+
     ThemeClass(void);
 
     ThemeType From_Name(char const* name) const;
@@ -94,6 +104,8 @@ public:
     }
     void Queue_Song(ThemeType index);
     void Set_Theme_Data(ThemeType theme, int scenario, int owners);
+    void Save_Theme_Data(void);
+    void Restore_Theme_Data(void);
     void Stop(void);
     void Suspend(void);
 };
