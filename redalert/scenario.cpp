@@ -65,6 +65,7 @@
 #include "replay.h"
 #include "spawner.h"
 #include "typetable.h"
+#include "spawnhouse.h"
 #include "msgbox.h"
 #include "textbtn.h"
 #include "factory.h"
@@ -86,7 +87,7 @@ extern bool UseGlyphXStartLocations;    // ST - 3/31/2020 9:54AM
 #endif
 
 static void Remove_AI_Players(void);
-static void Create_Units(bool official);
+static void Create_Units(CCINIClass& ini);
 #ifndef REMASTER_BUILD
 static bool Ally_Start_Waypoints(CCINIClass& ini);
 #endif
@@ -2435,6 +2436,9 @@ bool Read_Scenario_INI(char* fname, bool)
     **	Read in the specific information for each of the house types.  This creates
     **	the houses of different types.
     */
+#ifndef REMASTER_BUILD
+    SpawnHouses.Reset();
+#endif
     HouseClass::Read_INI(ini);
     Call_Back();
 
@@ -2728,7 +2732,7 @@ bool Read_Scenario_INI(char* fname, bool)
         if (!Debug_Map && !In_Coop_Mode()) {
             int save_init = ScenarioInit; // turn ScenarioInit off
             ScenarioInit = 0;
-            Create_Units(ini.Get_Bool("Basic", "Official", false));
+            Create_Units(ini);
             ScenarioInit = save_init; // turn ScenarioInit back on
 #ifndef REMASTER_BUILD
             Spawner.On_Houses_Placed(Ally_Start_Waypoints(ini));
@@ -2771,6 +2775,15 @@ bool Read_Scenario_INI(char* fname, bool)
         Map.Center_Map(pos);
 #endif
     }
+
+#ifndef REMASTER_BUILD
+    /*
+    **	The players have their starting positions now. The editor keeps the triggers and teams as they are.
+    */
+    if (!Debug_Map) {
+        SpawnHouses.Resolve_Scripts();
+    }
+#endif
 
     Call_Back();
 
@@ -3301,8 +3314,11 @@ void Announce_Start_Allies(void)
  * It also sets each house's FlagHome & FlagLocation to the Waypoint selected                  *
  * as that house's "home" cell.                                                                *
  *                                                                                             *
- * INPUT:   official -- Directs the placement logic to use the full set of waypoints rather    *
- *                      than biasing toward the first four.                                    *
+ * The objects that the map has for the player at a starting position are created before        *
+ * these units, so the units go around them.                                                   *
+ *                                                                                             *
+ * INPUT:   ini   -- The map. Its Official flag directs the placement logic to use the full    *
+ *                   set of waypoints rather than biasing toward the first four.               *
  *                                                                                             *
  * OUTPUT:                                                                                     *
  *      none.                                                                                  *
@@ -3313,8 +3329,10 @@ void Announce_Start_Allies(void)
  * HISTORY:                                                                                    *
  *   06/09/1995 BRR : Created.                                                                 *
  *=============================================================================================*/
-static void Create_Units(bool official)
+static void Create_Units(CCINIClass& ini)
 {
+    bool official = ini.Get_Bool("Basic", "Official", false);
+
     static struct
     {
         int MinLevel;
@@ -3437,6 +3455,7 @@ static void Create_Units(bool official)
 
     bool taken[MAX_STORED_WAYPOINTS + MAX_PLAYERS];
     CELL waypts[MAX_STORED_WAYPOINTS + MAX_PLAYERS];
+    int numbers[MAX_STORED_WAYPOINTS + MAX_PLAYERS]; // Number of the waypoint, or -1 for a random location.
     assert(Rule.MaxPlayers <= ARRAY_SIZE(waypts));
     int num_waypts = 0;
 
@@ -3478,6 +3497,7 @@ static void Create_Units(bool official)
 #endif
         if (Scen.Waypoint[waycount] != -1) {
             waypts[num_waypts] = Scen.Waypoint[waycount];
+            numbers[num_waypts] = waycount;
             taken[num_waypts] = false;
             num_waypts++;
 
@@ -3510,6 +3530,7 @@ static void Create_Units(bool official)
 
             trycell = Map.Nearby_Location(trycell, SPEED_TRACK);
             waypts[num_waypts] = trycell;
+            numbers[num_waypts] = -1;
             taken[num_waypts] = false;
             num_waypts++;
         }
@@ -3521,6 +3542,10 @@ static void Create_Units(bool official)
     **	AI logic.)
     */
     int numtaken = 0;
+
+#ifndef REMASTER_BUILD
+    CELL start_cells[MAX_PLAYERS];
+#endif
 
     /*
     ** Reserve the starting points that the spawner assigned, so that the other houses stay away from them.
@@ -3542,6 +3567,7 @@ static void Create_Units(bool official)
         if (j == num_waypts) {
             waypts[num_waypts++] = Scen.Waypoint[waypoint];
         }
+        numbers[j] = waypoint;
         assigned[i] = j;
         taken[j] = true;
         numtaken++;
@@ -3647,6 +3673,32 @@ static void Create_Units(bool official)
         **	Assign the center of this house to the waypoint location.
         */
         hptr->Center = Cell_Coord(centroid);
+
+#ifndef REMASTER_BUILD
+        start_cells[house - HOUSE_MULTI1] = centroid;
+        SpawnHouses.Set_Holder(numbers[hptr->StartLocationOverride], house);
+    }
+
+    /*
+    **	Now that every player has a starting position, create the objects that the map has for
+    **	them. These are created like the other objects of the map.
+    */
+    ScenarioInit++;
+    SpawnHouses.Place_Objects(ini);
+    ScenarioInit--;
+
+    for (HousesType house = HOUSE_MULTI1; house < (HOUSE_MULTI1 + Session.MaxPlayers); house++) {
+        HouseClass* hptr = HouseClass::As_Pointer(house);
+        if (hptr == NULL || Spawner.Is_Spectator(house)) {
+            continue;
+        }
+
+        /*
+        **	A building moves the center of its house, so set it to the starting position again.
+        */
+        centroid = start_cells[house - HOUSE_MULTI1];
+        hptr->Center = Cell_Coord(centroid);
+#endif
 
         /*
         **	If Bases are ON, human & computer houses are treated differently
