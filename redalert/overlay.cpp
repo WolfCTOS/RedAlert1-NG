@@ -39,10 +39,8 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "cellpack.h"
 #include "overlay.h"
-#include "lcwpipe.h"
-#include "lcwstraw.h"
-#include "xpipe.h"
 
 HousesType OverlayClass::ToOwn = HOUSE_NONE;
 
@@ -239,15 +237,7 @@ bool OverlayClass::Mark(MarkType mark)
     return (false);
 }
 
-/*
-**	The map file has the overlay number of each cell. Up to NewINIFormat=3 that is one byte, and 255 stands for no
-**	overlay. From NewINIFormat=4 on it is two bytes, and 65535 stands for no overlay. Maps only get format 4 if they
-**	use a number that doesn't fit in one byte, because older versions of the game can't read it.
-*/
 static char const* const OVERLAY_PACK = "OverlayPack";
-static int const WIDE_OVERLAY_FORMAT = 4;
-static unsigned char const OVERLAY_PACK_NONE = 255;
-static unsigned short const OVERLAY_PACK_WIDE_NONE = MAX_TYPES;
 
 /***********************************************************************************************
  * OverlayClass::Read_INI -- Reads the overlay data from an INI file.                          *
@@ -268,30 +258,16 @@ static unsigned short const OVERLAY_PACK_WIDE_NONE = MAX_TYPES;
 void OverlayClass::Read_INI(CCINIClass& ini)
 {
     if (NewINIFormat > 1) {
-        bool is_wide = NewINIFormat >= WIDE_OVERLAY_FORMAT;
-        int len = ini.Get_UUBlock(OVERLAY_PACK, _staging_buffer, sizeof(_staging_buffer));
+        CellPackClass pack;
 
-        if (len > 0) {
-            BufferStraw bpipe(_staging_buffer, len);
-            LCWStraw uncomp(LCWStraw::DECOMPRESS);
-            uncomp.Get_From(&bpipe);
-
+        if (pack.Read(ini, OVERLAY_PACK, NewINIFormat >= CELL_PACK_FORMAT, false)) {
             for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
-                int number;
-                if (is_wide) {
-                    unsigned short wide = htole16(OVERLAY_PACK_WIDE_NONE);
-                    uncomp.Get(&wide, sizeof(wide));
-                    number = le16toh(wide);
-                } else {
-                    unsigned char narrow = OVERLAY_PACK_NONE;
-                    uncomp.Get(&narrow, sizeof(narrow));
-                    number = (narrow == OVERLAY_PACK_NONE) ? OVERLAY_PACK_WIDE_NONE : narrow;
-                }
+                int number = pack.Types[cell];
 
                 /*
                 **	Skip overlays that don't exist.
                 */
-                if (number != OVERLAY_PACK_WIDE_NONE && number < OverlayTypes.Count()) {
+                if (number != -1 && number < OverlayTypes.Count()) {
                     OverlayType classid = OverlayType(number);
 
                     if (Session.Type == GAME_NORMAL || !OverlayTypeClass::As_Reference(classid).IsCrate) {
@@ -364,25 +340,6 @@ void OverlayClass::Read_INI(CCINIClass& ini)
     }
 }
 
-template <class T> static void Write_Overlay_Pack(CCINIClass& ini, T none)
-{
-    BufferPipe bpipe(_staging_buffer, sizeof(_staging_buffer));
-    LCWPipe comppipe(LCWPipe::COMPRESS);
-
-    comppipe.Put_To(&bpipe);
-
-    int total = 0;
-    for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
-        OverlayType overlay = Map[cell].Overlay;
-        unsigned short number = (overlay >= OVERLAY_FIRST && overlay < none) ? (unsigned short)overlay : none;
-        number = htole16(number);
-        total += comppipe.Put(&number, sizeof(T));
-    }
-    if (total) {
-        ini.Put_UUBlock(OVERLAY_PACK, _staging_buffer, total);
-    }
-}
-
 void OverlayClass::Write_INI(CCINIClass& ini)
 {
     /*
@@ -391,17 +348,11 @@ void OverlayClass::Write_INI(CCINIClass& ini)
     ini.Clear(INI_Name());
     ini.Clear(OVERLAY_PACK);
 
-    bool is_wide = false;
+    CellPackClass pack;
     for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
-        is_wide = is_wide || Map[cell].Overlay >= OVERLAY_PACK_NONE;
+        pack.Types[cell] = Map[cell].Overlay;
     }
-
-    if (is_wide) {
-        ini.Put_Int("Basic", "NewINIFormat", WIDE_OVERLAY_FORMAT);
-        Write_Overlay_Pack<unsigned short>(ini, OVERLAY_PACK_WIDE_NONE);
-    } else {
-        Write_Overlay_Pack<unsigned char>(ini, OVERLAY_PACK_NONE);
-    }
+    pack.Write(ini, OVERLAY_PACK, Written_Map_Format(ini) >= CELL_PACK_FORMAT, false);
 
     //	for (CELL index = 0; index < MAP_CELL_TOTAL; index++) {
     //		CellClass * cellptr = &Map[index];

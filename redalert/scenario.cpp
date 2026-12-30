@@ -60,6 +60,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "cellpack.h"
 #include <time.h>
 #include "replay.h"
 #include "spawner.h"
@@ -2843,7 +2844,7 @@ bool Write_Map_Snapshot(void)
     time_t now = time(NULL);
     strftime(name, sizeof(name), "Map Snapshot %Y-%m-%d %H:%M", localtime(&now));
     ini.Put_String(BASIC, "Name", name);
-    ini.Put_Int(BASIC, "NewINIFormat", 3);
+    ini.Put_Int(BASIC, "NewINIFormat", Map_Format_To_Write());
 
     Put_Scenario_Objects(ini);
 
@@ -2902,7 +2903,7 @@ void Write_Scenario_INI(char* fname)
     ini.Put_Bool(BASIC, "ToInherit", Scen.IsToInherit);
     ini.Put_Bool(BASIC, "TimerInherit", Scen.IsInheritTimer);
     ini.Put_Bool(BASIC, "CivEvac", Scen.IsTanyaEvac);
-    ini.Put_Int(BASIC, "NewINIFormat", 3);
+    ini.Put_Int(BASIC, "NewINIFormat", Map_Format_To_Write());
     ini.Put_Int(BASIC, "CarryOverCap", Scen.CarryOverCap / 100);
     ini.Put_Bool(BASIC, "EndOfGame", Scen.IsEndOfGame);
     ini.Put_Bool(BASIC, "NoSpyPlane", Scen.IsNoSpyPlane);
