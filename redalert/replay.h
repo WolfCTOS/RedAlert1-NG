@@ -66,6 +66,38 @@ void Finish_Playback_Frame(void);
 */
 void Check_Playback_Sync(unsigned int crc);
 
+/*
+** The position in the replay, to be able to go back to it.
+*/
+struct PlaybackPositionType
+{
+    int FilePosition;
+    ReplayFrameType NextFrame;
+    bool HasNextFrame;
+    bool IsOutOfSync;
+};
+
+void Get_Playback_Position(PlaybackPositionType& position);
+void Set_Playback_Position(PlaybackPositionType const& position);
+
+/*
+** Returns the number of the last frame in the replay, or -1 if there are none left.
+*/
+int Find_Last_Playback_Frame(void);
+
+/*
+** The state of the event queue that later frames depend on, see queue.cpp.
+*/
+struct QueueStateType
+{
+    unsigned int CRC[32];
+    int NewMaxAheadFrame1;
+    int NewMaxAheadFrame2;
+};
+
+void Get_Queue_State(QueueStateType& state);
+void Set_Queue_State(QueueStateType const& state);
+
 enum LoadMenuType
 {
     SELECT_LOAD_SAVEGAME,

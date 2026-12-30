@@ -138,6 +138,17 @@ The sidebar gets more rows on a higher screen if the art for it is present, for 
 
 Every campaign, skirmish and multiplayer game that is started from the menu is recorded to a `game-<date>-<time>.replay` file in the directory of the save games. To play one back, choose _Load Game/Replay_ in the main menu. Each mission or restart gets its own file, and a recording ends when a saved game is loaded.
 
+A bar at the bottom of the map controls the playback. Click or drag its track to go to any moment, forward or back. The keys are:
+
+| Key | Action |
+| --- | --- |
+| `Space` | Pause or continue, and start over at the end |
+| `-` and `=` | Play slower or faster, from 1/4x to 8x |
+| `,` and `.` | Go 15 seconds back or forward. `.` plays a single frame while paused |
+| `Home` and `End` | Go to the start or the end |
+| `T` | Show or hide the money, kills, units and buildings of each player |
+| `H` | Show or hide the bar |
+
 Replays only work with the version of the game that recorded them. To turn off recording, set `AutoSaveReplays` in `redalert.ini`:
 
 ```ini

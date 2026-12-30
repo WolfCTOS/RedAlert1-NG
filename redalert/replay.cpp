@@ -290,6 +290,45 @@ void Check_Playback_Sync(unsigned int crc)
     }
 }
 
+void Get_Playback_Position(PlaybackPositionType& position)
+{
+    position.FilePosition = Session.RecordFile.Seek(0, SEEK_CUR);
+    position.NextFrame = PlaybackFrame;
+    position.HasNextFrame = HasPlaybackFrame;
+    position.IsOutOfSync = IsPlaybackOutOfSync;
+}
+
+void Set_Playback_Position(PlaybackPositionType const& position)
+{
+    Session.RecordFile.Seek(position.FilePosition, SEEK_SET);
+    PlaybackFrame = position.NextFrame;
+    HasPlaybackFrame = position.HasNextFrame;
+    IsPlaybackOutOfSync = position.IsOutOfSync;
+}
+
+int Find_Last_Playback_Frame(void)
+{
+    PlaybackPositionType position;
+    int const size = Session.RecordFile.Size();
+    int last = -1;
+
+    Get_Playback_Position(position);
+    while (Next_Playback_Frame() != NULL) {
+        /*
+        ** The last events may be missing if the game was interrupted.
+        */
+        int next = Session.RecordFile.Seek(0, SEEK_CUR);
+        if (PlaybackFrame.EventCount < 0 || PlaybackFrame.EventCount > (size - next) / (int)sizeof(EventClass)) {
+            break;
+        }
+        last = PlaybackFrame.Frame;
+        Session.RecordFile.Seek(PlaybackFrame.EventCount * (int)sizeof(EventClass), SEEK_CUR);
+        Finish_Playback_Frame();
+    }
+    Set_Playback_Position(position);
+    return last;
+}
+
 bool Is_Playback_Continued(void)
 {
     return Session.Play && IsPlaybackContinued;
