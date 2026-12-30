@@ -134,24 +134,14 @@ struct TEventClass
 
     union
     {
+        StructType Structure;  // Used for structure type checking.
+        UnitType Unit;         // Used for unit type checking.
+        InfantryType Infantry; //	Used for infantry type checking.
+        AircraftType Aircraft; // Used for aircraft type checking.
         struct
         {
 #ifdef __BIG_ENDIAN__
-            unsigned char __padding_1[2];
-#endif
-
-            union
-            {
-                StructType Structure;  // Used for structure type checking.
-                UnitType Unit;         // Used for unit type checking.
-                InfantryType Infantry; //	Used for infantry type checking.
-                AircraftType Aircraft; // Used for aircraft type checking.
-            };
-        };
-        struct
-        {
-#ifdef __BIG_ENDIAN__
-            unsigned char __padding_2[3];
+            unsigned char __padding_1[3];
 #endif
 
             HousesType House; // Used for house specific events.
