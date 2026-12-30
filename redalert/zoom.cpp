@@ -62,11 +62,6 @@ int DisplayClass::View_To_Screen(int pixels) const
     return (pixels);
 }
 
-COORDINATE DisplayClass::Unzoomed_Position(COORDINATE coord, int) const
-{
-    return (coord);
-}
-
 #else
 
 static GraphicBufferClass ZoomPage;
@@ -288,22 +283,6 @@ void DisplayClass::Refit_View(bool sidebar)
 void DisplayClass::Center_View(int x, int y)
 {
     Set_View_Origin(x - TacLeptonWidth / 2, y - TacLeptonHeight / 2);
-}
-
-/*
-** Recordings hold the position of the view as if it wasn't zoomed, so that they don't depend on the zoom.
-** This converts to (1) and from (-1) such a position. The middle of the view is what stays the same.
-*/
-COORDINATE DisplayClass::Unzoomed_Position(COORDINATE coord, int direction) const
-{
-    if (ViewZoom == 1.0f) {
-        return (coord);
-    }
-    int x = Coord_X(coord) + direction * ((int)TacLeptonWidth - (int)Pixel_To_Lepton(TacScreenWidth)) / 2;
-    int y = Coord_Y(coord) + direction * ((int)TacLeptonHeight - (int)Pixel_To_Lepton(TacScreenHeight)) / 2;
-    x = max(x, (int)Cell_To_Lepton(MapCellX));
-    y = max(y, (int)Cell_To_Lepton(MapCellY));
-    return (XY_Coord(x, y));
 }
 
 /*

@@ -33,7 +33,6 @@
  *   Color_Cycle -- Handle the general palette color cycling.                                  *
  *   Crate_From_Name -- Given a crate name convert it to a crate type.                         *
  *   Disk_Space_Available -- returns bytes of free disk space                                  *
- *   Do_Record_Playback -- handles saving/loading map pos & current object                     *
  *   Fading_Table_Name -- Builds a theater specific fading table name.                         *
  *   Fetch_Techno_Type -- Convert type and ID into TechnoTypeClass pointer.                    *
  *   Force_CD_Available -- Ensures that specified CD is available.                             *
@@ -66,6 +65,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "replay.h"
 #include "spawner.h"
 #include "msgbox.h"
 #include "keyframe.h"
@@ -130,7 +130,6 @@ bool UseOldShapeDraw = false;
 void Dump_Heap_Pointers(void);
 void Error_In_Heap_Pointers(char* string);
 #endif
-static void Do_Record_Playback(void);
 
 void Toggle_Formation(void);
 
@@ -217,7 +216,7 @@ void Main_Game(int argc, char* argv[])
         /*
         ** Only show the mouse if we're not playing back a recording.
         */
-        if (Session.Play) {
+        if (Session.Play && Session.Attract) {
             Hide_Mouse();
             TeamEvent = 0;
             TeamNumber = 0;
@@ -401,9 +400,7 @@ void Main_Game(int argc, char* argv[])
         ** (Skip this step if we're in playback mode; the modem or net won't have
         ** been initialized in that case.)
         */
-        if (Session.Record || Session.Play) {
-            Session.RecordFile.Close();
-        }
+        Stop_Recording();
 
         if (Session.Type == GAME_NULL_MODEM || Session.Type == GAME_MODEM) {
             if (!Session.Play) {
@@ -422,9 +419,10 @@ void Main_Game(int argc, char* argv[])
         ** Also, set all variables back to normal, to return to the main menu.
         */
         if (Session.Play) {
-            Show_Mouse();
-            Session.Type = GAME_NORMAL;
-            Session.Play = 0;
+            if (Session.Attract) {
+                Show_Mouse();
+            }
+            Stop_Playback();
         }
     }
 
@@ -1800,9 +1798,9 @@ bool Main_Loop()
         && Session.CommProtocol == COMM_PROTOCOL_MULTI_E_COMP) {
 
         //
-        // In playback mode, run as fast as possible.
+        // In attract mode, run as fast as possible.
         //
-        if (Session.Play) {
+        if (Session.Play && Session.Attract) {
             FrameTimer = 0;
         } else {
 #ifdef FIXIT_VERSION_3
@@ -1824,7 +1822,7 @@ bool Main_Loop()
     /*
     **	Update the display, unless we're inside a dialog.
     */
-    if (!Session.Play) {
+    if (!Session.Play || !Session.Attract) {
         if (SpecialDialog == SDLG_NONE && GameInFocus) {
             WWMouse->Erase_Mouse(&HidPage, true);
             Map.Input(input, x, y);
@@ -1833,13 +1831,8 @@ bool Main_Loop()
             }
             Map.Render();
         }
-    }
-
-    /*
-    ** Save map's position & selected objects, if we're recording the game.
-    */
-    if (Session.Record || Session.Play) {
-        Do_Record_Playback();
+    } else {
+        Map.Render();
     }
 
 #ifndef SORTDRAW
@@ -4260,156 +4253,6 @@ unsigned int Disk_Space_Available(void)
 
     return (diskdata.avail_clusters * diskdata.sectors_per_cluster * diskdata.bytes_per_sector);
 #endif
-}
-
-/***********************************************************************************************
- * Do_Record_Playback -- handles saving/loading map pos & current object                       *
- *                                                                                             *
- * INPUT:                                                                                      *
- *		none. *
- *                                                                                             *
- * OUTPUT:                                                                                     *
- *		none. *
- *                                                                                             *
- * WARNINGS:                                                                                   *
- *		none. *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   08/15/1995 BRR : Created.                                                                 *
- *=============================================================================================*/
-static void Do_Record_Playback(void)
-{
-    int count;
-    TARGET tgt;
-    int i;
-    COORDINATE coord;
-    ObjectClass* obj;
-    unsigned int sum;
-    unsigned int sum2;
-    unsigned int ltgt;
-
-    /*
-    **	Record a game
-    */
-    if (Session.Record) {
-
-        /*
-        **	Save the map's location
-        */
-        coord = Map.Unzoomed_Position(Map.DesiredTacticalCoord, 1);
-        Session.RecordFile.Write(&coord, sizeof(coord));
-
-        /*
-        **	Save the current object list count
-        */
-        count = CurrentObject.Count();
-        Session.RecordFile.Write(&count, sizeof(count));
-
-        /*
-        **	Save a CRC of the selected-object list.
-        */
-        sum = 0;
-        for (i = 0; i < count; i++) {
-            ltgt = (unsigned int)(CurrentObject[i]->As_Target());
-            sum += ltgt;
-        }
-        Session.RecordFile.Write(&sum, sizeof(sum));
-
-        /*
-        **	Save all selected objects.
-        */
-        for (i = 0; i < count; i++) {
-            tgt = CurrentObject[i]->As_Target();
-            Session.RecordFile.Write(&tgt, sizeof(tgt));
-        }
-
-        //
-        // Save team-selection and formation events
-        //
-        Session.RecordFile.Write(&TeamEvent, sizeof(TeamEvent));
-        Session.RecordFile.Write(&TeamNumber, sizeof(TeamNumber));
-        Session.RecordFile.Write(&FormationEvent, sizeof(FormationEvent));
-        Session.RecordFile.Write(TeamFormData, sizeof(TeamFormData));
-        Session.RecordFile.Write(&FormMove, sizeof(FormMove));
-        Session.RecordFile.Write(&FormSpeed, sizeof(FormSpeed));
-        Session.RecordFile.Write(&FormMaxSpeed, sizeof(FormMaxSpeed));
-        TeamEvent = 0;
-        TeamNumber = 0;
-        FormationEvent = 0;
-    }
-
-    /*
-    **	Play back a game ("attract" mode)
-    */
-    if (Session.Play) {
-
-        /*
-        **	Read & set the map's location.
-        */
-        if (Session.RecordFile.Read(&coord, sizeof(coord)) == sizeof(coord)) {
-            coord = Map.Unzoomed_Position(coord, -1);
-            if (coord != Map.DesiredTacticalCoord) {
-                Map.Set_Tactical_Position(coord);
-            }
-        }
-
-        if (Session.RecordFile.Read(&count, sizeof(count)) == sizeof(count)) {
-            /*
-            **	Compute a CRC of the current object-selection list.
-            */
-            sum = 0;
-            for (i = 0; i < CurrentObject.Count(); i++) {
-                ltgt = (unsigned int)(CurrentObject[i]->As_Target());
-                sum += ltgt;
-            }
-
-            /*
-            **	Load the CRC of the objects on disk; if it doesn't match, select
-            **	all objects as they're loaded.
-            */
-            Session.RecordFile.Read(&sum2, sizeof(sum2));
-            if (sum2 != sum) {
-                Unselect_All();
-            }
-
-            AllowVoice = true;
-
-            for (i = 0; i < count; i++) {
-                if (Session.RecordFile.Read(&tgt, sizeof(tgt)) == sizeof(tgt)) {
-                    obj = As_Object(tgt);
-                    if (obj && (sum2 != sum)) {
-                        obj->Select();
-                        AllowVoice = false;
-                    }
-                }
-            }
-
-            AllowVoice = true;
-        }
-
-        //
-        // Save team-selection and formation events
-        //
-        Session.RecordFile.Read(&TeamEvent, sizeof(TeamEvent));
-        Session.RecordFile.Read(&TeamNumber, sizeof(TeamNumber));
-        Session.RecordFile.Read(&FormationEvent, sizeof(FormationEvent));
-        if (TeamEvent) {
-            Handle_Team(TeamNumber, TeamEvent - 1);
-        }
-        if (FormationEvent) {
-            Toggle_Formation();
-        }
-
-        Session.RecordFile.Read(TeamFormData, sizeof(TeamFormData));
-        Session.RecordFile.Read(&FormMove, sizeof(FormMove));
-        Session.RecordFile.Read(&FormSpeed, sizeof(FormSpeed));
-        Session.RecordFile.Read(&FormMaxSpeed, sizeof(FormMaxSpeed));
-
-        /*
-        **	The map isn't drawn in playback mode, so draw it here.
-        */
-        Map.Render();
-    }
 }
 
 /***********************************************************************************************

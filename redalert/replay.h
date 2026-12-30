@@ -1,0 +1,83 @@
+// TiberianDawn.DLL and RedAlert.dll and corresponding source code is free
+// software: you can redistribute it and/or modify it under the terms of
+// the GNU General Public License as published by the Free Software Foundation,
+// either version 3 of the License, or (at your option) any later version.
+
+// TiberianDawn.DLL and RedAlert.dll and corresponding source code is distributed
+// in the hope that it will be useful, but with permitted additional restrictions
+// under Section 7 of the GPL. See the GNU General Public License in LICENSE.TXT
+// distributed with this program. You should have received a copy of the
+// GNU General Public License along with permitted additional restrictions
+// with this program. If not, see https://github.com/electronicarts/CnC_Remastered_Collection
+
+#ifndef REPLAY_H
+#define REPLAY_H
+
+/*
+** Recording and playing back games. A replay holds the state a scenario was started with,
+** followed by the events that were executed in each game frame.
+*/
+
+/*
+** Starts recording the scenario that is about to be started, into a new file. Does nothing if games
+** aren't being recorded. The scenario follows on from another one if it was started by winning,
+** losing or restarting that.
+*/
+void Start_Recording(bool is_continued);
+void Stop_Recording(void);
+
+/*
+** Loads the state for the scenario in the file set in Session.RecordFile and enables playback.
+*/
+bool Start_Playback(void);
+void Stop_Playback(void);
+
+/*
+** True if the replay that is being played back is of a scenario that followed on from another one.
+*/
+bool Is_Playback_Continued(void);
+
+/*
+** The game speed the user has set. While playing back, Options.GameSpeed is that of the replay since
+** it affects the game logic.
+*/
+unsigned int User_Game_Speed(void);
+
+/*
+** What is recorded for a game frame, followed by its events.
+*/
+struct ReplayFrameType
+{
+    int Frame;
+    unsigned int CRC;         // Of the game, before the events are executed.
+    COORDINATE TacticalCoord; // Location of the map view.
+    int EventCount;
+};
+
+/*
+** Returns the next recorded frame, or NULL at the end of the replay. It stays the same until it is
+** finished.
+*/
+ReplayFrameType const* Next_Playback_Frame(void);
+void Finish_Playback_Frame(void);
+
+/*
+** Logs a warning the first time that the game differs from the next recorded frame.
+*/
+void Check_Playback_Sync(unsigned int crc);
+
+enum LoadMenuType
+{
+    SELECT_LOAD_SAVEGAME,
+    SELECT_LOAD_REPLAY,
+    SELECT_CANCEL
+};
+
+LoadMenuType Select_Load_Menu_Type(void);
+
+/*
+** Lets the user choose a replay and sets Session.RecordFile to it.
+*/
+bool Select_Replay(void);
+
+#endif

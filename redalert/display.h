@@ -179,7 +179,6 @@ public:
     bool Is_Over_Tactical(int x, int y) const;
     int Screen_To_View(int pixels) const;
     int View_To_Screen(int pixels) const;
-    COORDINATE Unzoomed_Position(COORDINATE coord, int direction) const;
 
     /*
     **	Pending object placement control.
