@@ -100,6 +100,8 @@ public:
         RETRACT_DRAW,  //	Player retracts proposed draw offer.
 #endif
 
+        REMOVE_PLAYER, // Another player left the game or lost the connection.
+
         LAST_EVENT, // one past the last event
     } EventType;
 
