@@ -161,6 +161,9 @@ OptionsClass::OptionsClass(void)
     , KeyTeam8(KN_8)
     , KeyTeam9(KN_9)
     , KeyTeam10(KN_0)
+    , KeyQuickSave(KN_P)
+    , KeyQuickLoad(KN_L)
+    , KeyMapSnapshot(KN_NONE)
 {
 }
 
@@ -642,6 +645,9 @@ void OptionsClass::Load_Settings(void)
     KeyTeam10 = (KeyNumType)ini.Get_Int(HotkeyName, "KeyTeam10", KeyTeam10);
     KeyZoomIn = (KeyNumType)ini.Get_Int(HotkeyName, "KeyZoomIn", KeyZoomIn);
     KeyZoomOut = (KeyNumType)ini.Get_Int(HotkeyName, "KeyZoomOut", KeyZoomOut);
+    KeyQuickSave = (KeyNumType)ini.Get_Int(HotkeyName, "KeyQuickSave", KeyQuickSave);
+    KeyQuickLoad = (KeyNumType)ini.Get_Int(HotkeyName, "KeyQuickLoad", KeyQuickLoad);
+    KeyMapSnapshot = (KeyNumType)ini.Get_Int(HotkeyName, "KeyMapSnapshot", KeyMapSnapshot);
 
     KeyForceMove1 = (KeyNumType)(KeyForceMove1 & ~WWKEY_VK_BIT);
     KeyForceMove2 = (KeyNumType)(KeyForceMove2 & ~WWKEY_VK_BIT);
@@ -694,6 +700,90 @@ void OptionsClass::Load_Settings(void)
     KeyTeam10 = (KeyNumType)(KeyTeam10 & ~WWKEY_VK_BIT);
     KeyZoomIn = (KeyNumType)(KeyZoomIn & ~WWKEY_VK_BIT);
     KeyZoomOut = (KeyNumType)(KeyZoomOut & ~WWKEY_VK_BIT);
+    KeyQuickSave = (KeyNumType)(KeyQuickSave & ~WWKEY_VK_BIT);
+    KeyQuickLoad = (KeyNumType)(KeyQuickLoad & ~WWKEY_VK_BIT);
+    KeyMapSnapshot = (KeyNumType)(KeyMapSnapshot & ~WWKEY_VK_BIT);
+
+    Remove_Duplicate_Hotkeys();
+}
+
+/***********************************************************************************************
+ * OptionsClass::Remove_Duplicate_Hotkeys -- Clears hotkeys that another action already uses.  *
+ *                                                                                             *
+ *    A key that is assigned to several actions would trigger all of them at once. The first   *
+ *    action in the list keeps the key. The quick save, quick load and map snapshot keys come  *
+ *    last, so that their defaults don't replace a key that the player chose.                  *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   The modifier keys (force move, force attack and select) are not checked.        *
+ *=============================================================================================*/
+void OptionsClass::Remove_Duplicate_Hotkeys(void)
+{
+    struct
+    {
+        KeyNumType* Key;
+        KeyNumType* Alternate; // Other key of the same action.
+    } const keys[] = {
+        {&KeyScatter, NULL},
+        {&KeyStop, NULL},
+        {&KeyGuard, NULL},
+        {&KeyNext, NULL},
+        {&KeyPrevious, NULL},
+        {&KeyFormation, NULL},
+        {&KeyHome1, &KeyHome2},
+        {&KeyHome2, &KeyHome1},
+        {&KeyBase, NULL},
+        {&KeyResign, NULL},
+        {&KeyAlliance, NULL},
+        {&KeyBookmark1, NULL},
+        {&KeyBookmark2, NULL},
+        {&KeyBookmark3, NULL},
+        {&KeyBookmark4, NULL},
+        {&KeySelectView, NULL},
+        {&KeyRepair, NULL},
+        {&KeyRepairOn, NULL},
+        {&KeyRepairOff, NULL},
+        {&KeySell, NULL},
+        {&KeySellOn, NULL},
+        {&KeySellOff, NULL},
+        {&KeyMap, NULL},
+        {&KeySidebarUp, NULL},
+        {&KeySidebarDown, NULL},
+        {&KeyOption1, &KeyOption2},
+        {&KeyOption2, &KeyOption1},
+        {&KeyScrollLeft, NULL},
+        {&KeyScrollRight, NULL},
+        {&KeyScrollUp, NULL},
+        {&KeyScrollDown, NULL},
+        {&KeyQueueMove1, &KeyQueueMove2},
+        {&KeyQueueMove2, &KeyQueueMove1},
+        {&KeyTeam1, NULL},
+        {&KeyTeam2, NULL},
+        {&KeyTeam3, NULL},
+        {&KeyTeam4, NULL},
+        {&KeyTeam5, NULL},
+        {&KeyTeam6, NULL},
+        {&KeyTeam7, NULL},
+        {&KeyTeam8, NULL},
+        {&KeyTeam9, NULL},
+        {&KeyTeam10, NULL},
+        {&KeyZoomIn, NULL},
+        {&KeyZoomOut, NULL},
+        {&KeyQuickSave, NULL},
+        {&KeyQuickLoad, NULL},
+        {&KeyMapSnapshot, NULL},
+    };
+
+    for (int i = 0; i < ARRAY_SIZE(keys); i++) {
+        for (int j = i + 1; j < ARRAY_SIZE(keys); j++) {
+            if (*keys[i].Key != KN_NONE && *keys[j].Key == *keys[i].Key && keys[i].Alternate != keys[j].Key) {
+                *keys[j].Key = KN_NONE;
+            }
+        }
+    }
 }
 
 /***********************************************************************************************
@@ -805,6 +895,9 @@ void OptionsClass::Save_Settings(void)
     ini.Put_Int(HotkeyName, "KeyTeam10", KeyTeam10);
     ini.Put_Int(HotkeyName, "KeyZoomIn", KeyZoomIn);
     ini.Put_Int(HotkeyName, "KeyZoomOut", KeyZoomOut);
+    ini.Put_Int(HotkeyName, "KeyQuickSave", KeyQuickSave);
+    ini.Put_Int(HotkeyName, "KeyQuickLoad", KeyQuickLoad);
+    ini.Put_Int(HotkeyName, "KeyMapSnapshot", KeyMapSnapshot);
 
     /*
     **	Write the INI data out to a file.

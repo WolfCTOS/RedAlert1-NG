@@ -66,6 +66,7 @@
 
 #include "function.h"
 #include "replay.h"
+#include "replaybar.h"
 #include "spawner.h"
 #include "msgbox.h"
 #include "keyframe.h"
@@ -121,6 +122,8 @@ bool bNoMovies = false;
 bool Main_Loop(void);
 void Keyboard_Process(KeyNumType& input);
 static void Message_Input(KeyNumType& input);
+static void Quick_Save(void);
+static void Quick_Load(void);
 void Color_Cycle(void);
 bool Map_Edit_Loop(void);
 
@@ -231,6 +234,10 @@ void Main_Game(int argc, char* argv[])
             Register_Game_Start_Time();
         }
 
+#ifndef REMASTER_BUILD
+        Start_Replay_Bar();
+#endif
+
 #ifdef SCENARIO_EDITOR
         /*
         **	Scenario-editor version of main-loop processing
@@ -240,12 +247,6 @@ void Main_Game(int argc, char* argv[])
             **	Non-scenario-editor-mode: call the game's main loop
             */
             if (!Debug_Map) {
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-                TimeQuake = PendingTimeQuake;
-                PendingTimeQuake = false;
-#else
-                TimeQuake = false;
-#endif
                 if (Main_Loop()) {
                     break;
                 }
@@ -280,6 +281,16 @@ void Main_Game(int argc, char* argv[])
                         Map.Revert_Mouse_Shape();
                         break;
 
+                    case SDLG_QUICK_SAVE:
+                        SpecialDialog = SDLG_NONE;
+                        Quick_Save();
+                        break;
+
+                    case SDLG_QUICK_LOAD:
+                        SpecialDialog = SDLG_NONE;
+                        Quick_Load();
+                        break;
+
                     default:
                         break;
                     }
@@ -301,12 +312,6 @@ void Main_Game(int argc, char* argv[])
         **	Non-editor version of main-loop processing
         */
         for (;;) {
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-            TimeQuake = PendingTimeQuake;
-            PendingTimeQuake = false;
-#else
-            TimeQuake = false;
-#endif
             /*
             **	Call the game's main loop
             */
@@ -371,6 +376,16 @@ void Main_Game(int argc, char* argv[])
                                             break;
                     #endif
                     */
+                case SDLG_QUICK_SAVE:
+                    SpecialDialog = SDLG_NONE;
+                    Quick_Save();
+                    break;
+
+                case SDLG_QUICK_LOAD:
+                    SpecialDialog = SDLG_NONE;
+                    Quick_Load();
+                    break;
+
                 default:
                     break;
                 }
@@ -422,6 +437,9 @@ void Main_Game(int argc, char* argv[])
             if (Session.Attract) {
                 Show_Mouse();
             }
+#ifndef REMASTER_BUILD
+            Stop_Replay_Bar();
+#endif
             Stop_Playback();
         }
     }
@@ -430,6 +448,57 @@ void Main_Game(int argc, char* argv[])
     **	Free the scenario description buffers
     */
     Session.Free_Scenario_Descriptions();
+}
+
+/*
+**	The slot of the quick save. The save dialog hands out slots from 0, so it won't reach this one.
+*/
+static int const QUICK_SAVE_ID = 999;
+
+/***********************************************************************************************
+ * Quick_Save -- Saves the mission to the quick save slot.                                     *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   Call this outside of the main loop.                                             *
+ *=============================================================================================*/
+static void Quick_Save(void)
+{
+    if (Save_Game(QUICK_SAVE_ID, "Quick Save")) {
+        Speak(VOX_SAVE1);
+    } else {
+        WWMessageBox().Process(TXT_ERROR_SAVING_GAME);
+        Map.Flag_To_Redraw(true);
+    }
+}
+
+/***********************************************************************************************
+ * Quick_Load -- Loads the mission from the quick save slot.                                   *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   Call this outside of the main loop, because it replaces every object.           *
+ *=============================================================================================*/
+static void Quick_Load(void)
+{
+    if (Load_Game(QUICK_SAVE_ID)) {
+        if (PlayerPtr) {
+            CurrentObject.Set_Active_Context(PlayerPtr->Class->House);
+        }
+        Keyboard->Clear();
+        Speak(VOX_LOAD1);
+        Hide_Mouse();
+        SeenPage.Clear();
+        GamePalette.Set();
+        Show_Mouse();
+    } else {
+        WWMessageBox().Process(TXT_ERROR_LOADING_GAME);
+    }
+    Map.Flag_To_Redraw(true);
 }
 
 /***********************************************************************************************
@@ -460,6 +529,13 @@ void Keyboard_Process(KeyNumType& input)
     if (input == KN_NONE) {
         return;
     }
+#ifndef REMASTER_BUILD
+    if (Replay_Bar_Key(input)) {
+        input = KN_NONE;
+        return;
+    }
+#endif
+
     /*
     **	For network & modem, process user input for inter-player messages.
     */
@@ -676,6 +752,32 @@ void Keyboard_Process(KeyNumType& input)
     */
     if (key != 0 && key == Options.KeyFormation) {
         Toggle_Formation();
+        input = KN_NONE;
+    }
+
+    /*
+    **	Quick save and quick load work in missions only. The work is done outside of the main loop.
+    */
+    if (key != 0 && (key == Options.KeyQuickSave || key == Options.KeyQuickLoad)) {
+        if (Session.Type == GAME_NORMAL && !Session.Play && SpecialDialog == SDLG_NONE) {
+            SpecialDialog = (key == Options.KeyQuickSave) ? SDLG_QUICK_SAVE : SDLG_QUICK_LOAD;
+        }
+        input = KN_NONE;
+    }
+
+    /*
+    **	Write the current state of the battlefield to a map file.
+    */
+    if (key != 0 && key == Options.KeyMapSnapshot) {
+        if (Write_Map_Snapshot()) {
+            Session.Messages.Add_Message(NULL,
+                                         0,
+                                         MAP_SNAPSHOT_FILE_NAME,
+                                         PlayerPtr->RemapColor,
+                                         TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW,
+                                         Rule.MessageDelay * TICKS_PER_MINUTE);
+            Map.Flag_To_Redraw(false);
+        }
         input = KN_NONE;
     }
 
@@ -1086,6 +1188,9 @@ void Toggle_Formation(void)
 //#pragma off (unreferenced)
 static void Message_Input(KeyNumType& input)
 {
+#ifdef NETWORKING
+    static bool _to_allies = false; // Is the message only for the allies of the player?
+#endif
     int rc;
     char txt[MAX_MESSAGE_LENGTH + 32];
     int id;
@@ -1105,6 +1210,9 @@ static void Message_Input(KeyNumType& input)
     if (Session.Type != GAME_NORMAL && Session.Type != GAME_SKIRMISH && input >= KN_F1
         && input < (KN_F1 + Session.MaxPlayers) && !Session.Messages.Is_Edit()) {
         memset(txt, 0, 40);
+#ifdef NETWORKING
+        _to_allies = false;
+#endif
 
         /*
         **	For a serial game, send a message on F1 or F4; set 'txt' to the
@@ -1150,6 +1258,27 @@ static void Message_Input(KeyNumType& input)
 #endif
         }
     }
+
+#ifdef NETWORKING
+    /*
+    **	RETURN opens a message to everyone, just like F8. BACKSPACE opens a message to the allies of
+    **	the player, unless the player is defeated.
+    */
+    if ((Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) && !Session.Play && !Session.Messages.Is_Edit()
+        && (input == KN_RETURN || (input == KN_BACKSPACE && !PlayerPtr->IsDefeated))) {
+
+        _to_allies = (input == KN_BACKSPACE);
+        Session.MessageAddress = IPXAddressClass(); // set to broadcast
+        Session.Messages.Add_Edit(Session.ColorIdx,
+                                  TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW,
+                                  _to_allies ? "To Allies:" : Text_String(TXT_TO_ALL),
+                                  0,
+                                  232 * RESFACTOR);
+
+        Map.Flag_To_Redraw(false);
+        input = KN_NONE;
+    }
+#endif
 
     /*
     **	Process message-system input; send the message out if RETURN is hit.
@@ -1222,6 +1351,15 @@ static void Message_Input(KeyNumType& input)
                 }
 
                 /*
+                **	Tell the allies that nobody else received the message.
+                */
+                if (_to_allies) {
+                    char text[MAX_MESSAGE_LENGTH];
+                    snprintf(text, sizeof(text), "(Allies): %s", Session.GPacket.Message.Buf);
+                    strcpy(Session.GPacket.Message.Buf, text);
+                }
+
+                /*
                 **	If 'F4' was hit, MessageAddress will be a broadcast address; send
                 **	the message to every player we have a connection with.
                 */
@@ -1234,6 +1372,9 @@ static void Message_Input(KeyNumType& input)
                     }
 #endif
                     for (int i = 0; i < Ipx.Num_Connections(); i++) {
+                        if (_to_allies && !PlayerPtr->Is_Ally((HousesType)Ipx.Connection_ID(i))) {
+                            continue;
+                        }
                         Ipx.Send_Global_Message(&Session.GPacket,
                                                 sizeof(GlobalPacketType),
                                                 1,
@@ -1255,6 +1396,16 @@ static void Message_Input(KeyNumType& input)
                 **	us a version of it later.
                 */
                 strcpy(Session.LastMessage, Session.GPacket.Message.Buf);
+
+                /*
+                **	Show the message to the player that sent it too.
+                */
+                Session.Messages.Add_Message(Session.Players[0]->Name,
+                                             Session.ColorIdx,
+                                             Session.LastMessage,
+                                             Session.ColorIdx,
+                                             TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW,
+                                             Rule.MessageDelay * TICKS_PER_MINUTE);
             }
         }
 
@@ -1662,6 +1813,11 @@ FacingType KN_To_Facing(int input)
     return (FACING_NONE);
 }
 
+/*
+** Set if the current game frame isn't shown, because a replay is played faster than that.
+*/
+static bool IsFrameHidden = false;
+
 /***********************************************************************************************
  * Sync_Delay -- Forces the game into a 15 FPS rate.                                           *
  *                                                                                             *
@@ -1681,6 +1837,10 @@ FacingType KN_To_Facing(int input)
  *=============================================================================================*/
 static void Sync_Delay(void)
 {
+    if (IsFrameHidden) {
+        return;
+    }
+
     /*
     ** Slow down with frame limiter first.
     */
@@ -1755,6 +1915,12 @@ bool Main_Loop()
     */
     Reallocate_Big_Shape_Buffer();
 
+#ifndef REMASTER_BUILD
+    if (Hold_Replay_Frame()) {
+        return (!GameActive);
+    }
+#endif
+
     /*
     ** Sync-bug trapping code
     */
@@ -1811,18 +1977,21 @@ bool Main_Loop()
             FrameTimer = framedelay;
         }
     } else {
-        if (Options.GameSpeed != 0) {
-            FrameTimer = Options.GameSpeed + (PlayerPtr->Difficulty == DIFF_EASY ? 1 : 0)
-                         - (PlayerPtr->Difficulty == DIFF_HARD ? 1 : 0);
-        } else {
-            FrameTimer = Options.GameSpeed + (PlayerPtr->Difficulty == DIFF_EASY ? 1 : 0);
-        }
+        FrameTimer = Options.GameSpeed;
     }
+
+#ifndef REMASTER_BUILD
+    IsFrameHidden = Adjust_Replay_Delay();
+#endif
 
     /*
     **	Update the display, unless we're inside a dialog.
     */
-    if (!Session.Play || !Session.Attract) {
+    if (IsFrameHidden) {
+        /*
+        **	A replay is played faster than it can be shown.
+        */
+    } else if (!Session.Play || !Session.Attract) {
         if (SpecialDialog == SDLG_NONE && GameInFocus) {
             WWMouse->Erase_Mouse(&HidPage, true);
             Map.Input(input, x, y);
@@ -1844,6 +2013,17 @@ bool Main_Loop()
     ** the order of this layer will remain in sync.
     */
     DisplayClass::Layer[LAYER_GROUND].Sort();
+#endif
+
+    /*
+    ** Start a pending time quake here and not in the caller. The dialogs call Main_Loop too, and
+    ** a player with an open dialog must see the same quakes as the other players.
+    */
+#ifdef FIXIT_CSII //	checked - ajw 9/28/98
+    TimeQuake = PendingTimeQuake;
+    PendingTimeQuake = false;
+#else
+    TimeQuake = false;
 #endif
 
     /*
@@ -1890,6 +2070,16 @@ bool Main_Loop()
     if (PlayerWins || PlayerLoses) {
         Spawner.Write_Statistics();
     }
+
+#ifndef REMASTER_BUILD
+    /*
+    **	A replay ends with its scenario.
+    */
+    if (Is_Replay_Controlled() && (PlayerWins || PlayerLoses || PlayerRestarts)) {
+        End_Replay();
+        return (!GameActive);
+    }
+#endif
 
     /*
     **	Check for player wins or loses according to global event flag.
@@ -2404,7 +2594,7 @@ void Play_Movie(char const* name, ThemeType theme, bool clrscrn, bool immediate)
     /*
     ** Don't play movies in editor mode
     */
-    if (Debug_Map) {
+    if (Debug_Map || Is_Replay_Seeking()) {
         return;
     }
 #ifdef CHEAT_KEYS
@@ -4387,14 +4577,20 @@ void Shake_The_Screen(int shakes, HousesType house)
 #else
     shakes += shakes;
 
-    Hide_Mouse();
-    SeenPage.Blit(HidPage);
+    bool is_shown = !Is_Replay_Seeking();
+    if (is_shown) {
+        Hide_Mouse();
+        SeenPage.Blit(HidPage);
+    }
     int oldyoff = 0;
     int newyoff = 0;
     while (shakes--) {
         do {
             newyoff = Sim_Random_Pick(0, 2) - 1;
         } while (newyoff == oldyoff);
+        if (!is_shown) {
+            continue;
+        }
         switch (newyoff) {
         case -1:
             HidPage.Blit(SeenPage, 0, 2, 0, 0, SeenPage.Get_Width(), SeenPage.Get_Height() - 2);
@@ -4408,8 +4604,10 @@ void Shake_The_Screen(int shakes, HousesType house)
         }
         Frame_Limiter();
     }
-    HidPage.Blit(SeenPage);
-    Show_Mouse();
+    if (is_shown) {
+        HidPage.Blit(SeenPage);
+        Show_Mouse();
+    }
 #endif
 }
 

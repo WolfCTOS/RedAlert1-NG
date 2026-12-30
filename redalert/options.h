@@ -69,6 +69,7 @@ public:
     ** File I/O routines
     */
     void Load_Settings(void);
+    void Remove_Duplicate_Hotkeys(void);
     void Save_Settings(void);
 
     void Set(void);
@@ -150,6 +151,9 @@ public:
     KeyNumType KeyTeam8;
     KeyNumType KeyTeam9;
     KeyNumType KeyTeam10;
+    KeyNumType KeyQuickSave;
+    KeyNumType KeyQuickLoad;
+    KeyNumType KeyMapSnapshot;
 
     /*
     **	These are static because this object is written to saved games as a whole.

@@ -353,6 +353,8 @@ int Optimize_Moves(PathType* path, int (*callback)(CELL, FacingType), int thresh
 **	INI.CPP
 */
 void Write_Scenario_INI(char* root);
+#define MAP_SNAPSHOT_FILE_NAME "MAPSNAP.MPR"
+bool Write_Map_Snapshot(void);
 bool Read_Scenario_INI(char* root, bool fresh = true);
 int Scan_Place_Object(ObjectClass* obj, CELL cell);
 void Assign_Houses(void);
@@ -517,6 +519,8 @@ bool Load_Game(const char* file_name);
 bool Read_Object(void* ptr, int class_size, FileClass& file, bool has_vtable);
 bool Save_Game(int id, char const* descr, bool bargraph = false);
 bool Save_Game(const char* file_name, const char* descr);
+void Save_Snapshot(Pipe& dest);
+void Load_Snapshot(Straw& source);
 bool Write_Object(void* ptr, int class_size, FileClass& file);
 void Code_All_Pointers(void);
 void Decode_All_Pointers(void);
@@ -537,6 +541,8 @@ bool Start_Scenario(char* root, bool briefing = true);
 void Set_Scenario_Difficulty(int difficulty);
 HousesType Select_House(void);
 void Clear_Scenario(void);
+void Load_Rules(void);
+void Update_Object_Heaps(void);
 void Do_Briefing(char const* text);
 void Do_Lose(void);
 void Do_Win(void);

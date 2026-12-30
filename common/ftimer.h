@@ -461,7 +461,6 @@ private:
 template <class T>
 inline CDTimerClass<T>::CDTimerClass(NoInitClass const& x)
     : BasicTimerClass<T>(x)
-    , WasStarted(false)
 {
 }
 

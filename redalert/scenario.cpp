@@ -60,6 +60,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include <time.h>
 #include "replay.h"
 #include "spawner.h"
 #include "msgbox.h"
@@ -67,6 +68,7 @@
 #include "factory.h"
 #include "carry.h"
 #include "common/framelimit.h"
+#include "common/xstraw.h"
 
 extern int PreserveVQAScreen;
 
@@ -2247,7 +2249,18 @@ bool Read_Scenario_INI(char* fname, bool)
     CCFileClass file(fname);
     //	file.Cache();
 
-    int result = ini.Load(file, true);
+    /*
+    ** A replay has its own copy of the map.
+    */
+    void const* map_data = NULL;
+    int map_size = 0;
+    int result;
+    if (Get_Playback_Map(fname, map_data, map_size)) {
+        BufferStraw straw(map_data, map_size);
+        result = ini.Load(straw, true);
+    } else {
+        result = ini.Load(file, true);
+    }
     if (result == 0) {
         //		Mono_Printf("ini.Load failed");
         GlyphX_Debug_Print("Failed to load scenario file");
@@ -2290,13 +2303,30 @@ bool Read_Scenario_INI(char* fname, bool)
     /*
     **	Reset the rules values to their initial settings.
     */
-#ifdef FIXIT_NAME_OVERRIDE
-    for (int index = 0; index < ARRAY_SIZE(NameOverride); index++) {
-        if (NameOverride[index] != NULL)
-            free((void*)NameOverride[index]);
-        NameOverride[index] = NULL;
-        NameIDOverride[index] = 0;
+    Rule.Reset();
+
+    /*
+    **	A replay can have its own rules files. Those aren't part of the rules that the game started with.
+    */
+    if (Has_Playback_Rules()) {
+        Rule.Playback_Rules(RuleINI);
+#ifdef FIXIT_CSII
+        Rule.Playback_Rules(AftermathINI);
+#endif
+
+        /*
+        **	For civilians, remove the graphics name override from the base rules (can still be overridden in
+        **	scenario-specific INI).
+        */
+        for (int index = 0; index < InfantryTypes.Count(); index++) {
+            InfantryTypeClass* type = InfantryTypes.Ptr(index);
+            if (type->IsCivilian) {
+                type->GraphicName[0] = '\0';
+            }
+        }
     }
+
+#ifdef FIXIT_NAME_OVERRIDE
     if (Session.Type == GAME_NORMAL) {
         Special.IsShadowGrow = false;
     }
@@ -2310,58 +2340,7 @@ bool Read_Scenario_INI(char* fname, bool)
     //	Session.Messages.Add_Message(NULL, 0, NULL, PCOLOR_GREEN, TPF_6PT_GRAD|TPF_USE_GRAD_PAL|TPF_FULLSHADOW, 1);
     //	Session.Messages.Add_Message(NULL, 0, NULL, PCOLOR_GREEN, TPF_6PT_GRAD|TPF_USE_GRAD_PAL|TPF_FULLSHADOW, 1);
     //	Session.Messages.Add_Message(NULL, 0, NULL, PCOLOR_GREEN, TPF_6PT_GRAD|TPF_USE_GRAD_PAL|TPF_FULLSHADOW, 1);
-    WeaponTypeClass::As_Pointer(WEAPON_FLAMER)->Sound = VOC_NONE;
-    InfantryTypeClass::As_Reference(INFANTRY_THIEF).IsDoubleOwned = false;
-    InfantryTypeClass::As_Reference(INFANTRY_E4).IsDoubleOwned = false;
-    InfantryTypeClass::As_Reference(INFANTRY_SPY).PrimaryWeapon = NULL;
-    InfantryTypeClass::As_Reference(INFANTRY_SPY).SecondaryWeapon = NULL;
-    InfantryTypeClass::As_Reference(INFANTRY_GENERAL).IsBomber = false;
-    UnitTypeClass::As_Reference(UNIT_HARVESTER).IsExploding = false;
-    UnitTypeClass::As_Reference(UNIT_ANT1).Level = -1;
-    UnitTypeClass::As_Reference(UNIT_ANT2).Level = -1;
-    UnitTypeClass::As_Reference(UNIT_ANT3).Level = -1;
-    BuildingTypeClass::As_Reference(STRUCT_QUEEN).Level = -1;
-    BuildingTypeClass::As_Reference(STRUCT_LARVA1).Level = -1;
-    BuildingTypeClass::As_Reference(STRUCT_LARVA2).Level = -1;
 #endif
-
-    /*
-    **	The rules files normally do not have this setting, so clear the value of the
-    **	previous scenario.
-    */
-    Rule.IsFixAIAlly = false;
-
-    Rule.General(RuleINI);
-    Rule.Recharge(RuleINI);
-    Rule.AI(RuleINI);
-    Rule.Powerups(RuleINI);
-    Rule.Land_Types(RuleINI);
-    Rule.Themes(RuleINI);
-    Rule.IQ(RuleINI);
-    Rule.Objects(RuleINI);
-    Rule.Difficulty(RuleINI);
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98 - Except does this _change_ any rules, or just add to them? - Just adds.
-    Rule.General(AftermathINI);
-    Rule.Recharge(AftermathINI);
-    Rule.AI(AftermathINI);
-    Rule.Powerups(AftermathINI);
-    Rule.Land_Types(AftermathINI);
-    Rule.Themes(AftermathINI);
-    Rule.IQ(AftermathINI);
-    Rule.Objects(AftermathINI);
-    Rule.Difficulty(AftermathINI);
-#endif
-
-    /*
-    **	For civilians, remove the graphics name override from the base rules (can still be overridden in
-    *scenario-specific INI).
-    */
-    for (int iindex = 0; iindex < InfantryTypes.Count(); iindex++) {
-        InfantryTypeClass* itype = InfantryTypes.Ptr(iindex);
-        if (itype->IsCivilian) {
-            itype->GraphicName[0] = '\0';
-        }
-    }
 
     /*
     **	Override any rules values specified in this
@@ -2420,7 +2399,12 @@ bool Read_Scenario_INI(char* fname, bool)
     Scen.LoseMovie = ini.Get_VQType(BASIC, "Lose", Scen.LoseMovie);
     Scen.ActionMovie = ini.Get_VQType(BASIC, "Action", Scen.ActionMovie);
     Scen.IsToCarryOver = ini.Get_Bool(BASIC, "ToCarryOver", Scen.IsToCarryOver);
-    Scen.IsToInherit = ini.Get_Bool(BASIC, "ToInherit", Scen.IsToInherit);
+
+    /*
+    **	Only a mission can take over objects. In other games the list still has the objects of the
+    **	last mission or loaded save of this player, so they would appear for this player only.
+    */
+    Scen.IsToInherit = Session.Type == GAME_NORMAL && ini.Get_Bool(BASIC, "ToInherit", Scen.IsToInherit);
     Scen.IsInheritTimer = ini.Get_Bool(BASIC, "TimerInherit", Scen.IsInheritTimer);
     Scen.IsEndOfGame = ini.Get_Bool(BASIC, "EndOfGame", Scen.IsEndOfGame);
     Scen.IsTanyaEvac = ini.Get_Bool(BASIC, "CivEvac", Scen.IsTanyaEvac);
@@ -2803,6 +2787,64 @@ bool Read_Scenario_INI(char* fname, bool)
     return (true);
 }
 
+/*
+**	Writes the map and everything that is on it to the INI database.
+*/
+static void Put_Scenario_Objects(CCINIClass& ini)
+{
+    HouseClass::Write_INI(ini);
+    TeamTypeClass::Write_INI(ini);
+    TriggerTypeClass::Write_INI(ini);
+    Map.Write_INI(ini);
+    TerrainClass::Write_INI(ini);
+    UnitClass::Write_INI(ini);
+    VesselClass::Write_INI(ini);
+    InfantryClass::Write_INI(ini);
+    BuildingClass::Write_INI(ini);
+    Base.Write_INI(ini);
+    OverlayClass::Write_INI(ini);
+    SmudgeClass::Write_INI(ini);
+}
+
+/***********************************************************************************************
+ * Write_Map_Snapshot -- Writes the current state of the battlefield to a map file.            *
+ *                                                                                             *
+ *    The file starts as a copy of the scenario, so the rules in the scenario are kept. The    *
+ *    objects are replaced with the ones that exist now.                                       *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  bool; Was the file written?                                                        *
+ *                                                                                             *
+ * WARNINGS:   Replaces the previous snapshot.                                                 *
+ *=============================================================================================*/
+bool Write_Map_Snapshot(void)
+{
+    static char const* const BASIC = "Basic";
+    CCINIClass ini;
+
+    void const* map_data = NULL;
+    int map_size = 0;
+    CCFileClass scenario(Scen.ScenarioName);
+    if (Get_Playback_Map(Scen.ScenarioName, map_data, map_size)) {
+        BufferStraw straw(map_data, map_size);
+        ini.Load(straw, true);
+    } else if (scenario.Is_Available()) {
+        ini.Load(scenario, true);
+    }
+
+    char name[64];
+    time_t now = time(NULL);
+    strftime(name, sizeof(name), "Map Snapshot %Y-%m-%d %H:%M", localtime(&now));
+    ini.Put_String(BASIC, "Name", name);
+    ini.Put_Int(BASIC, "NewINIFormat", 3);
+
+    Put_Scenario_Objects(ini);
+
+    CDFileClass file(MAP_SNAPSHOT_FILE_NAME);
+    return (ini.Save(file, true) != 0);
+}
+
 /***********************************************************************************************
  * Write_Scenario_INI -- Write the scenario INI file.                                          *
  *                                                                                             *
@@ -2869,18 +2911,7 @@ void Write_Scenario_INI(char* fname)
         ini.Put_Bool(BASIC, "IsCoopMode", Scen.IsCoopMode);
     }
 
-    HouseClass::Write_INI(ini);
-    TeamTypeClass::Write_INI(ini);
-    TriggerTypeClass::Write_INI(ini);
-    Map.Write_INI(ini);
-    TerrainClass::Write_INI(ini);
-    UnitClass::Write_INI(ini);
-    VesselClass::Write_INI(ini);
-    InfantryClass::Write_INI(ini);
-    BuildingClass::Write_INI(ini);
-    Base.Write_INI(ini);
-    OverlayClass::Write_INI(ini);
-    SmudgeClass::Write_INI(ini);
+    Put_Scenario_Objects(ini);
 
     if (strlen(Scen.BriefingText)) {
         ini.Put_TextBlock("Briefing", Scen.BriefingText);
@@ -3268,24 +3299,6 @@ void Announce_Start_Allies(void)
  * HISTORY:                                                                                    *
  *   06/09/1995 BRR : Created.                                                                 *
  *=============================================================================================*/
-static int ReserveInfantryIndex = 0;
-static void Reserve_Infantry()
-{
-    if (Infantry.Count() == Infantry.Length()) {
-        delete Infantry.Ptr(ReserveInfantryIndex);
-        ReserveInfantryIndex = (ReserveInfantryIndex + 1) % Infantry.Length();
-    }
-}
-
-static int ReserveUnitIndex = 0;
-static void Reserve_Unit()
-{
-    if (Units.Count() == Units.Length()) {
-        delete Units.Ptr(ReserveUnitIndex);
-        ReserveUnitIndex = (ReserveUnitIndex + 1) % Units.Length();
-    }
-}
-
 static void Create_Units(bool official)
 {
     static struct
@@ -3327,8 +3340,6 @@ static void Create_Units(bool official)
     TechnoClass* obj; // newly-created object
     int i, j, k;      // loop counters
     int scaleval;     // value to scale # units or infantry
-
-    ReserveInfantryIndex = ReserveUnitIndex = 0;
 
     /*
     **	For the current BuildLevel, find the max allowable index into the tables
@@ -3625,7 +3636,6 @@ static void Create_Units(bool official)
             **	  - Attach a flag to it for capture-the-flag mode
             */
             scaleval = 1;
-            Reserve_Unit();
             obj = new UnitClass(UNIT_MCV, house);
             if (!obj->Unlimbo(Cell_Coord(centroid), DIR_N)) {
                 if (!Scan_Place_Object(obj, centroid)) {
@@ -3677,7 +3687,6 @@ static void Create_Units(bool official)
                 if (hptr->ActLike != HOUSE_USSR && hptr->ActLike != HOUSE_UKRAINE) {
                     for (k = 0; k < 2; k++)
                         if (utable[i].AllyType[k] != UNIT_NONE) {
-                            Reserve_Unit();
                             obj = new UnitClass(utable[i].AllyType[k], house);
                             if (!Scan_Place_Object(obj, centerpt)) {
                                 delete obj;
@@ -3696,7 +3705,6 @@ static void Create_Units(bool official)
                     */
                     for (k = 0; k < 2; k++)
                         if (utable[i].SovietType[k] != UNIT_NONE) {
-                            Reserve_Unit();
                             obj = new UnitClass(utable[i].SovietType[k], house);
                             if (!Scan_Place_Object(obj, centerpt)) {
                                 delete obj;
@@ -3733,7 +3741,6 @@ static void Create_Units(bool official)
                 */
                 if (hptr->ActLike != HOUSE_USSR && hptr->ActLike != HOUSE_UKRAINE) {
                     for (k = 0; k < itable[i].AllyCount; k++) {
-                        Reserve_Infantry();
                         obj = new InfantryClass(itable[i].AllyType, house);
                         if (!Scan_Place_Object(obj, centerpt)) {
                             delete obj;
@@ -3751,7 +3758,6 @@ static void Create_Units(bool official)
                     **	Create Soviet infantry
                     */
                     for (k = 0; k < itable[i].SovietCount; k++) {
-                        Reserve_Infantry();
                         obj = new InfantryClass(itable[i].SovietType, house);
                         if (!Scan_Place_Object(obj, centerpt)) {
                             delete obj;
