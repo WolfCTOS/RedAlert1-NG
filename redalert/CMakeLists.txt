@@ -141,6 +141,7 @@ set(REDALERT_SRC
     trigtype.cpp
     txtlabel.cpp
     typeset.cpp
+    cellpack.cpp
     typetable.cpp
     udata.cpp
     unit.cpp
