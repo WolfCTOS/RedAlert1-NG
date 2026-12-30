@@ -240,12 +240,12 @@ bool OverlayClass::Mark(MarkType mark)
 }
 
 /*
-**	The overlay of each cell is in one of these sections of the map file. The original one has a byte for each
-**	cell, and 255 stands for no overlay. The other has two bytes, and 65535 stands for no overlay. Maps only have
-**	it if they use a higher number than the original can store.
+**	The map file has the overlay number of each cell. Up to NewINIFormat=3 that is one byte, and 255 stands for no
+**	overlay. From NewINIFormat=4 on it is two bytes, and 65535 stands for no overlay. Maps only get format 4 if they
+**	use a number that doesn't fit in one byte, because older versions of the game can't read it.
 */
 static char const* const OVERLAY_PACK = "OverlayPack";
-static char const* const OVERLAY_PACK_WIDE = "OverlayPack2";
+static int const WIDE_OVERLAY_FORMAT = 4;
 static unsigned char const OVERLAY_PACK_NONE = 255;
 static unsigned short const OVERLAY_PACK_WIDE_NONE = MAX_TYPES;
 
@@ -268,9 +268,8 @@ static unsigned short const OVERLAY_PACK_WIDE_NONE = MAX_TYPES;
 void OverlayClass::Read_INI(CCINIClass& ini)
 {
     if (NewINIFormat > 1) {
-        bool is_wide = ini.Is_Present(OVERLAY_PACK_WIDE);
-        int len =
-            ini.Get_UUBlock(is_wide ? OVERLAY_PACK_WIDE : OVERLAY_PACK, _staging_buffer, sizeof(_staging_buffer));
+        bool is_wide = NewINIFormat >= WIDE_OVERLAY_FORMAT;
+        int len = ini.Get_UUBlock(OVERLAY_PACK, _staging_buffer, sizeof(_staging_buffer));
 
         if (len > 0) {
             BufferStraw bpipe(_staging_buffer, len);
@@ -365,7 +364,7 @@ void OverlayClass::Read_INI(CCINIClass& ini)
     }
 }
 
-template <class T> static void Write_Overlay_Pack(CCINIClass& ini, char const* section, T none)
+template <class T> static void Write_Overlay_Pack(CCINIClass& ini, T none)
 {
     BufferPipe bpipe(_staging_buffer, sizeof(_staging_buffer));
     LCWPipe comppipe(LCWPipe::COMPRESS);
@@ -380,7 +379,7 @@ template <class T> static void Write_Overlay_Pack(CCINIClass& ini, char const* s
         total += comppipe.Put(&number, sizeof(T));
     }
     if (total) {
-        ini.Put_UUBlock(section, _staging_buffer, total);
+        ini.Put_UUBlock(OVERLAY_PACK, _staging_buffer, total);
     }
 }
 
@@ -391,20 +390,17 @@ void OverlayClass::Write_INI(CCINIClass& ini)
     */
     ini.Clear(INI_Name());
     ini.Clear(OVERLAY_PACK);
-    ini.Clear(OVERLAY_PACK_WIDE);
 
     bool is_wide = false;
     for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
         is_wide = is_wide || Map[cell].Overlay >= OVERLAY_PACK_NONE;
     }
 
-    /*
-    **	The original section is always there, so that other programs can still load the map. The high numbers are
-    **	missing in it.
-    */
-    Write_Overlay_Pack<unsigned char>(ini, OVERLAY_PACK, OVERLAY_PACK_NONE);
     if (is_wide) {
-        Write_Overlay_Pack<unsigned short>(ini, OVERLAY_PACK_WIDE, OVERLAY_PACK_WIDE_NONE);
+        ini.Put_Int("Basic", "NewINIFormat", WIDE_OVERLAY_FORMAT);
+        Write_Overlay_Pack<unsigned short>(ini, OVERLAY_PACK_WIDE_NONE);
+    } else {
+        Write_Overlay_Pack<unsigned char>(ini, OVERLAY_PACK_NONE);
     }
 
     //	for (CELL index = 0; index < MAP_CELL_TOTAL; index++) {
