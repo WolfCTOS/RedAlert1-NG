@@ -2198,7 +2198,7 @@ static int Process_Reconnect_Dialog(CDTimerClass<SystemTimerClass>* timeout_time
 {
     static int displayed_time = 0; // time value currently displayed
     int new_time;
-    int oldest_index; // index of person requiring a reconnect
+    int oldest_index = 0; // index of person requiring a reconnect
     int i, j;
 
     //------------------------------------------------------------------------
