@@ -156,6 +156,12 @@ Replays only work with the version of the game that recorded them. To turn off r
 AutoSaveReplays=no
 ```
 
+#### Soylent Green in VanillaRA
+
+The Soylent Green cheat of the PlayStation version turns ore into civilians, which scream when a harvester collects them. Right click these sidebar buttons in order during a game: Repair, Sell, Map, Map, Sell, Repair. They stand in for the X, O, triangle, triangle, O, X of the PlayStation. A beep confirms the code, and entering it again turns the cheat off.
+
+It only changes what you see and hear. Gems, the value of the ore and the radar stay the same, and it does not put network games or recordings out of sync.
+
 ### Starting Red Alert from a client
 
 `vanillara.exe -SPAWN` starts the game that is described in `spawn.ini`, without showing the menu. The file has the format that the CnCNet 5 client writes. The game exits when the match is over.
@@ -171,14 +177,15 @@ AutoSaveReplays=no
 
 VanillaRA keeps running, with sound, when it is minimized or another window has the focus. This needs an SDL build.
 
-Three command line switches let VanillaRA run without getting in the way, for example during automated testing:
+Four command line switches let VanillaRA run without getting in the way, for example during automated testing:
 
 - `-MINIMIZED` starts the game in a minimized window without taking the focus. It overrides fullscreen for that run without changing `redalert.ini`. It needs an SDL3 build.
 - `-NOAUDIO` runs the game without sound and without opening an audio device.
 - `-NOINTRO` skips the startup movie and goes straight to the main menu. On a first run, when `PlayIntro` in `redalert.ini` is not `no` yet, it also skips the automatic start of the first mission and leaves `PlayIntro` as it is. Mission movies still play.
+- `-LOCALHOST` binds the network socket to `127.0.0.1`, so that Windows Firewall does not ask for permission. Network games then only work between copies of the game on the same computer, started with `-SPAWN` and without a tunnel.
 
 ```sh
-vanillara -MINIMIZED -NOAUDIO -NOINTRO
+vanillara -MINIMIZED -NOAUDIO -NOINTRO -LOCALHOST
 ```
 
 ### Remastered
