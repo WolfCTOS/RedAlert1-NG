@@ -65,7 +65,7 @@ static VersionProtocolType VersionProtocol[] = {
     {0x00010000, COMM_PROTOCOL_MULTI_E_COMP},
 };
 
-#define GAME_VERSION 0x30003
+#define GAME_VERSION 0x30004
 VersionClass VerNum;
 
 /***************************************************************************

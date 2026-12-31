@@ -58,6 +58,12 @@ public:
     void Stop_Playback();
 
     /*
+    ** Applies the settings of the lobby to the network game that is about to start. The players of the session stay as they
+    ** are. Returns false if the settings aren't valid.
+    */
+    bool Start_Lobby(std::string const& settings);
+
+    /*
     ** Stores the settings of a skirmish in a saved game, and applies those of the one that is loaded.
     */
     void Save_Skirmish(Pipe& pipe) const;
@@ -155,9 +161,15 @@ public:
     bool Is_Paranoia_Disabled() const;
 
     bool IsRequested; // Was -SPAWN given?
-    bool IsActive;    // Is the game being run by the spawner?
+    bool IsActive;    // Are the settings of the spawner in use?
     bool IsHost;      // Is this player the host of the game?
     bool IsChatMuted; // Allow only a fixed list of messages?
+
+    /*
+    ** Was the game set up by a client? It then has its own rules files, timeouts and statistics, and the base of a player
+    ** who leaves blows up. A game from the lobby only uses the settings, and otherwise works like any network game.
+    */
+    bool IsClientGame;
 
     /*
     ** Gameplay options. All are off when the spawner isn't active.
@@ -179,6 +191,7 @@ public:
 private:
     bool Read_Settings(CCINIClass& ini);
     bool Read_Players(CCINIClass& ini);
+    bool Check_Players();
     void Read_Houses(CCINIClass& ini);
     bool Start_Network(CCINIClass& ini);
     bool Fail(const char* message) const;
