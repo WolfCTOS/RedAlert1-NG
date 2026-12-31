@@ -1592,13 +1592,21 @@ bool DisplayClass::Map_Cell(CELL cell, HouseClass* house, bool check_radar_spied
     ** First check for the condition where we're spying on a house's radar
     ** facility, to see if his mapping is applicable to us.
     */
+    bool is_player_mapped = false;
     if (Session.Type != GAME_GLYPHX_MULTIPLAYER) {
         // Original code. ST - 8/15/2019 10:26AM
-        if (house && house != PlayerPtr) {
-            if (house->RadarSpied & (1 << (PlayerPtr->Class->House)))
+        if (house && house != PlayerPtr
+            && ((house->RadarSpied & (1 << (PlayerPtr->Class->House))) != 0
+                || ((Session.Type == GAME_NORMAL || Spawner.IsAllyReveal) && house->Is_Ally(PlayerPtr)))) {
+            /*
+            ** Computer players use what they have explored, so it must not depend on who the player of this computer is.
+            ** The other computers would go out of sync.
+            */
+            if (Session.Type == GAME_NORMAL) {
                 house = PlayerPtr;
-            if ((Session.Type == GAME_NORMAL || Spawner.IsAllyReveal) && house->Is_Ally(PlayerPtr))
-                house = PlayerPtr;
+            } else {
+                is_player_mapped = Map_Cell(cell, PlayerPtr, check_radar_spied, and_for_allies);
+            }
         }
     } else {
         // Version to work with any human player, not just PlayerPtr
@@ -1640,7 +1648,7 @@ bool DisplayClass::Map_Cell(CELL cell, HouseClass* house, bool check_radar_spied
         if (!cellptr->Is_Visible(house)) {
             cellptr->Redraw_Objects();
         }
-        return (false);
+        return (is_player_mapped);
     }
 #else
     if (cellptr->IsMapped) {
