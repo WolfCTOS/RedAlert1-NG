@@ -104,6 +104,7 @@ set(REDALERT_SRC
     reinf.cpp
     replay.cpp
     replaybar.cpp
+    rollback.cpp
     rules.cpp
     saveload.cpp
     scenario.cpp

@@ -12,6 +12,7 @@
 
 #include "function.h"
 #include "replay.h"
+#include "rollback.h"
 #include "carry.h"
 #include "event.h"
 #include "list.h"
@@ -522,12 +523,19 @@ bool Start_Playback(void)
         WWMessageBox().Process(error);
         return false;
     }
+
+#ifndef REMASTER_BUILD
+    Rollback_Playback_Test_Start();
+#endif
     return true;
 }
 
 void Stop_Playback(void)
 {
     if (Session.Play) {
+#ifndef REMASTER_BUILD
+        Rollback_Reset();
+#endif
         Session.RecordFile.Close();
         Session.RecordFile.Set_Name(COMMAND_LINE_REPLAY_NAME);
         Session.Play = false;

@@ -132,6 +132,7 @@
 
 #include "function.h"
 #include "spawner.h"
+#include "rollback.h"
 #include "vortex.h"
 #include "rules.h"
 #include "utracker.h"
@@ -4101,6 +4102,15 @@ void HouseClass::Remove_Player(void)
  *=========================================================================*/
 void HouseClass::End_Multiplayer_Game(void)
 {
+    /*
+    ** In a rollback game this frame may still be a prediction. Main_Loop calls
+    ** Rollback_Finalize_Confirmed_End once the frame is confirmed, so keep the connections and
+    ** scores alive until then.
+    */
+    if (Rollback_Is_Active()) {
+        return;
+    }
+
     /*
     ** Add up the scores
     */
