@@ -1727,7 +1727,7 @@ static void Check_Spectator_Command(char const* text, IPXAddressClass& address)
     static int _exit_frame = -1; // Prevents leaving twice.
     int const length = sizeof(_command) - 1;
 
-    if (!Spawner.IsActive || !PlayerPtr->IsDefeated || strnicmp(text, _command, length) != 0
+    if (!Spawner.IsClientGame || !PlayerPtr->IsDefeated || strnicmp(text, _command, length) != 0
         || (text[length] != ' ' && text[length] != '\0') || (_exit_frame != -1 && _exit_frame <= Frame)) {
         return;
     }

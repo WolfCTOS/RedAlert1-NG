@@ -45,6 +45,7 @@ SpawnerClass::SpawnerClass()
     , IsActive(false)
     , IsHost(true)
     , IsChatMuted(false)
+    , IsClientGame(false)
     , IsAftermath(false)
     , IsAftermathFastBuild(false)
     , IsAllyReveal(false)
@@ -77,6 +78,7 @@ SpawnerClass::SpawnerClass()
 void SpawnerClass::Init()
 {
     IsActive = IsRequested && CCFileClass(SPAWN_INI).Is_Available();
+    IsClientGame = IsActive;
     if (IsRequested && !IsActive) {
         DBG_ERROR("No SPAWN.INI found, starting normally.");
     }
@@ -84,12 +86,12 @@ void SpawnerClass::Init()
 
 const char* SpawnerClass::Rules_Filename() const
 {
-    return IsActive && CCFileClass("SPAWN.XDP").Is_Available() ? "SPAWN.XDP" : "RULES.INI";
+    return IsClientGame && CCFileClass("SPAWN.XDP").Is_Available() ? "SPAWN.XDP" : "RULES.INI";
 }
 
 const char* SpawnerClass::Aftermath_Rules_Filename() const
 {
-    return IsActive && CCFileClass("SPAWNAM.XDP").Is_Available() ? "SPAWNAM.XDP" : "AFTRMATH.INI";
+    return IsClientGame && CCFileClass("SPAWNAM.XDP").Is_Available() ? "SPAWNAM.XDP" : "AFTRMATH.INI";
 }
 
 /*
@@ -140,6 +142,7 @@ bool SpawnerClass::Start(bool& gameloaded)
     if (!Read_Settings(ini)) {
         return false;
     }
+    IsClientGame = true;
 
     /*
     ** Continue a mission or a skirmish from a saved game.
@@ -223,9 +226,59 @@ bool SpawnerClass::Start_Playback(std::string const& settings)
     return true;
 }
 
+bool SpawnerClass::Start_Lobby(std::string const& settings)
+{
+    /*
+    ** The network code has already set these up.
+    */
+    GameType const type = Session.Type;
+    bool const is_official = Session.ScenarioIsOfficial;
+    int const custom_seed = CustomSeed;
+    int const scenario = Scen.Scenario;
+    std::string const filename = Scen.ScenarioName;
+
+    Stop_Playback();
+    IsActive = true;
+    File = settings;
+
+    /*
+    ** Without this option the rules decide, even if the previous game had it on.
+    */
+    Special.UseMCVDeploy = false;
+    Special.IsMCVDeploy = false;
+
+    CCINIClass ini;
+    BufferStraw straw(File.data(), (int)File.size());
+    bool const is_valid = ini.Load(straw, false) && Read_Settings(ini) && !IsSinglePlayer;
+
+    Session.Type = type;
+    Session.ScenarioIsOfficial = is_official;
+    CustomSeed = custom_seed;
+    Scen.Set_Scenario_Name(filename.c_str());
+    Scen.Scenario = scenario;
+    IsClientGame = false;
+
+    if (!is_valid || !Check_Players()) {
+        Stop_Playback();
+        return false;
+    }
+    Read_Houses(ini);
+    return true;
+}
+
 void SpawnerClass::Stop_Playback()
 {
     bool const is_requested = IsRequested;
+
+    /*
+    ** Nothing else turns these options of the lobby off again.
+    */
+    if (IsActive && !IsClientGame) {
+        Special.UseMCVDeploy = false;
+        Special.IsMCVDeploy = false;
+        Special.IsEarlyWin = false;
+    }
+
     *this = SpawnerClass();
     IsRequested = is_requested;
 }
@@ -285,6 +338,7 @@ void SpawnerClass::On_Mission_Loaded()
     *this = SpawnerClass();
     IsRequested = is_spawned;
     IsActive = is_spawned;
+    IsClientGame = is_spawned;
     IsSinglePlayer = is_spawned;
     IsStarted = is_started;
     File = "[Settings]\r\nIsSinglePlayer=Yes\r\nScenario=SCG01EA.INI\r\n";
@@ -293,6 +347,7 @@ void SpawnerClass::On_Mission_Loaded()
 bool SpawnerClass::Read_Settings(CCINIClass& ini)
 {
     IsSinglePlayer = ini.Get_Bool(SETTINGS, "IsSinglePlayer", false);
+    IsClientGame = !ini.Get_Bool(SETTINGS, "Lobby", false);
 
     char scenario[sizeof(Scen.ScenarioName)];
     ini.Get_String(SETTINGS, "Scenario", "", scenario, sizeof(scenario));
@@ -439,6 +494,29 @@ bool SpawnerClass::Read_Players(CCINIClass& ini)
         Session.Type = GAME_INTERNET;
     }
 
+    Session.MaxPlayers = Rule.MaxPlayers;
+    if (!Check_Players()) {
+        return false;
+    }
+
+    /*
+    ** A network game needs timing settings too.
+    */
+    if (Session.Type == GAME_INTERNET) {
+        Session.CommProtocol = (CommProtocolType)Get_Int_In_Range(
+            ini, SETTINGS, "NetworkVersionProtocol", 0, COMM_PROTOCOL_SINGLE_NO_COMP, COMM_PROTOCOL_MULTI_E_COMP);
+        Session.FrameSendRate = Get_Int_In_Range(ini, SETTINGS, "FrameSendRate", 4, 1, 20);
+        Session.MaxAhead = Session.FrameSendRate * 5;
+    }
+
+    return true;
+}
+
+/*
+** Checks and counts the players of the session.
+*/
+bool SpawnerClass::Check_Players()
+{
     /*
     ** All players have to assign everybody to the same houses. That goes by color, and then by name.
     */
@@ -456,7 +534,6 @@ bool SpawnerClass::Read_Players(CCINIClass& ini)
     }
 
     Session.NumPlayers = Session.Players.Count();
-    Session.MaxPlayers = Rule.MaxPlayers;
     if (Session.NumPlayers > Rule.MaxPlayers) {
         return Fail("SPAWN.INI has too many players.");
     }
@@ -467,17 +544,6 @@ bool SpawnerClass::Read_Players(CCINIClass& ini)
     */
     HumanCount = Session.NumPlayers;
     HouseCount = HumanCount + Session.Options.AIPlayers;
-
-    /*
-    ** A network game needs timing settings too.
-    */
-    if (Session.Type == GAME_INTERNET) {
-        Session.CommProtocol = (CommProtocolType)Get_Int_In_Range(
-            ini, SETTINGS, "NetworkVersionProtocol", 0, COMM_PROTOCOL_SINGLE_NO_COMP, COMM_PROTOCOL_MULTI_E_COMP);
-        Session.FrameSendRate = Get_Int_In_Range(ini, SETTINGS, "FrameSendRate", 4, 1, 20);
-        Session.MaxAhead = Session.FrameSendRate * 5;
-    }
-
     return true;
 }
 
@@ -674,7 +740,7 @@ bool SpawnerClass::Can_Build_Off(HousesType house, HouseClass const* other) cons
 
 bool SpawnerClass::Is_Tracking_Statistics() const
 {
-    return IsActive && !IsSinglePlayer;
+    return IsClientGame && !IsSinglePlayer;
 }
 
 void SpawnerClass::On_Connection_Lost(HousesType house)
@@ -692,7 +758,7 @@ void SpawnerClass::On_Out_Of_Sync()
     /*
     **	The snapshots of the players can be compared to find out what went wrong.
     */
-    if (IsActive) {
+    if (IsClientGame) {
         Write_Map_Snapshot();
     }
 }
@@ -704,13 +770,13 @@ bool SpawnerClass::Can_Ally_With_Computer() const
 
 bool SpawnerClass::Is_Speed_Locked() const
 {
-    return IsActive && (!IsHost || IsQuickMatch) && !Session.Play
+    return IsClientGame && (!IsHost || IsQuickMatch) && !Session.Play
            && (Session.Type == GAME_IPX || Session.Type == GAME_INTERNET) && Session.NumPlayers > 1;
 }
 
 bool SpawnerClass::Is_Auto_Resign() const
 {
-    return IsActive && !IsSinglePlayer && !In_Coop_Mode();
+    return IsClientGame && !IsSinglePlayer && !In_Coop_Mode();
 }
 
 const char* SpawnerClass::Shown_Name(const char* name) const
@@ -930,7 +996,7 @@ static bool Read_Peer(CCINIClass& ini, const char* section, SpawnerPeer& peer)
 
 bool Spawner_Is_Muted(IPXAddressClass& address)
 {
-    if (!Spawner.IsActive || Session.Type != GAME_INTERNET || PacketTransport == NULL) {
+    if (!Spawner.IsClientGame || Session.Type != GAME_INTERNET || PacketTransport == NULL) {
         return false;
     }
 

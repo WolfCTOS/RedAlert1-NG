@@ -522,9 +522,9 @@ bool Read_Scenario(char* name)
         }
 
         /*
-        ** The rules files of the spawner already have the multiplayer changes.
+        ** The rules files of the client already have the multiplayer changes.
         */
-        if (Spawner.IsActive) {
+        if (Spawner.IsClientGame) {
             readini = false;
         }
         if (readini) {
@@ -2297,7 +2297,7 @@ bool Read_Scenario_INI(char* fname, bool)
             /*
             ** Clients can change the map before the game starts, so a spawned game doesn't check the digest.
             */
-            if (!Spawner.IsActive) {
+            if (!Spawner.IsClientGame) {
                 return (false);
             }
 #endif
