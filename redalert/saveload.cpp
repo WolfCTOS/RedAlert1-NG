@@ -1120,7 +1120,7 @@ bool Load_Game(const char* file_name)
             readini = false;
             break;
         case GAME_SKIRMISH:
-            readini = bAftermathMultiplayer && !Spawner.IsActive;
+            readini = bAftermathMultiplayer && !Spawner.IsClientGame;
             break;
         default:
 #ifdef FIXIT_VERSION_3

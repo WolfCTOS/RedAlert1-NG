@@ -1,5 +1,5 @@
 add_custom_target(tests)
-add_dependencies(tests test_miscasm test_face test_rect test_fading test_lcw test_xordelta test_irandom test_fatpixel test_tobuff test_drawline test_putpixel test_drawbuff test_zipfile)
+add_dependencies(tests test_miscasm test_face test_rect test_fading test_lcw test_xordelta test_irandom test_fatpixel test_tobuff test_drawline test_putpixel test_drawbuff test_zipfile test_lobby)
 
 add_executable(test_miscasm miscasm.cpp)
 target_include_directories(test_miscasm PUBLIC .. ../common)
@@ -78,3 +78,7 @@ target_include_directories(test_zipfile PUBLIC .. ../common)
 target_compile_definitions(test_zipfile PUBLIC TRUE_FALSE_DEFINED ENGLISH $<$<CONFIG:DEBUG>:_DEBUG> _WINDOWS _CRT_SECURE_NO_DEPRECATE _CRT_NONSTDC_NO_DEPRECATE WINSOCK_IPX)
 target_link_libraries(test_zipfile PUBLIC common ${STATIC_LIBS})
 add_test(NAME zipfile COMMAND ${TARGET_SYSTEM_EMULATOR} $<TARGET_FILE:test_zipfile>)
+
+add_executable(test_lobby lobby.cpp ../redalert/lobby.cpp)
+target_compile_definitions(test_lobby PUBLIC $<$<CONFIG:DEBUG>:_DEBUG> _CRT_SECURE_NO_DEPRECATE _CRT_NONSTDC_NO_DEPRECATE)
+add_test(NAME lobby COMMAND ${TARGET_SYSTEM_EMULATOR} $<TARGET_FILE:test_lobby>)

@@ -55,7 +55,7 @@ Every computer turns the final lobby into the same kind of settings text that Cn
 
 **House order.** Players get their houses in order of color, as now. AIs follow in row order. Settings per house, such as `SpawnLocations` and the alliances, have to follow that order and not the order of the rows.
 
-**The spawner needs a split.** `Spawner.IsActive` now means two things: “use these settings” and “CnCNet started this game”. A LAN game needs only the first, so the second becomes its own flag, `IsClientGame`. These stay on for CnCNet games only:
+**The spawner needs a split.** `Spawner.IsActive` now means two things: “use these settings” and “CnCNet started this game”. A LAN game needs only the first, so the second is its own flag, `IsClientGame`. The settings text of a lobby has the line `Lobby=Yes`, so that a replay knows the difference too. These stay on for CnCNet games only:
 
 - Shorter connection timeouts and the CnCNet connection error text (`queue.cpp`)
 - `SPAWN.XDP` and `SPAWNAM.XDP` in place of the normal rules files (`spawner.cpp`)
@@ -65,7 +65,9 @@ Every computer turns the final lobby into the same kind of settings text that Cn
 
 Returning to the menu after a match already works: the game switches the spawner off there when no client started it. Saved skirmish games use this today.
 
-**Existing code to change.** `Read_Players` empties the player list and changes the game type to an internet game, so the lobby can’t call it as it is. The part that checks the settings moves to its own function.
+**Shared check.** `Read_Players` empties the player list and changes the game type to an internet game, so the lobby can’t call it. The part that checks the settings is its own function, `Check_Players`, and `Start_Lobby` uses it too.
+
+**Differences from the old LAN start.** A map’s own `CompEasyBonus` no longer changes the difficulty of the AIs, because the lobby sets it. The spawner’s fix for units placed in the top left corner now also works in LAN games.
 
 ## Network messages
 
@@ -74,19 +76,19 @@ The host keeps the only real copy of the lobby and sends the whole of it after e
 | Message | From | Contents | Size |
 | --- | --- | --- | --- |
 | `NET_LOBBY_STATE` (new) | Host to each guest | Version number, map, options and all 16 rows | About 410 bytes |
-| `NET_LOBBY_REQUEST` (new) | Guest to host | Wanted country, color, start, team and Ready | Under 30 bytes |
+| `NET_LOBBY_REQUEST` (new) | Guest to host | Wanted country, color, start, team and Ready | 13 bytes |
 | `NET_GO` (changed) | Host to each guest | Also the lobby version number to play with | As now |
 
 - **Size:** 410 bytes fits in one packet, under the game’s 546-byte limit. The buffers for these messages have to grow, because they are sized for the largest message there is now.
-- **How often:** the host sends at most 5 updates per second, with the newest state. Dragging a scroll bar or clicking quickly doesn’t flood 15 guests.
+- **How often:** the host sends at most 5 updates per second, with the newest state. It repeats the state twice per second to a guest who hasn’t confirmed it yet. Dragging a scroll bar or clicking quickly doesn’t flood 15 guests.
 - **Checking:** the host checks every value in a request before using it. Guests check every value in the state too, so a damaged packet can’t crash the game.
-- **Starting:** the host starts only after every guest has confirmed the latest version number. Otherwise it waits, and names the player it is waiting for.
-- **Old versions:** `GAME_VERSION` goes up by one. The existing join check then refuses older versions with a clear message, instead of letting them join and go out of sync.
+- **Starting:** the host starts only after every guest has confirmed the latest version number. Otherwise it waits, and after 10 seconds it names the player it is waiting for.
+- **Old versions:** `GAME_VERSION` goes up by one, to `0x30004`. The existing join check then refuses older versions with a clear message, instead of letting them join and go out of sync.
 - **CnCNet:** games started by the CnCNet client don’t use these messages, so they aren’t affected.
 
 ## Screen
 
-The layout follows the approved 640×400 render and uses only graphics that are in the game. The new code goes in its own files, `lobby.cpp` and `lobby.h`, instead of making `netdlg.cpp` longer.
+The layout follows the approved 640×400 render and uses only graphics that are in the game. The new code goes in its own files instead of making `netdlg.cpp` longer. `lobby.cpp` has the rules of the lobby and `netlobby.cpp` its network messages; both exist already.
 
 - **Player list:** one new control draws the 10 visible rows, 16 pixels each, and handles the clicks. It replaces about 50 separate dropdown controls. The scroll bar and mouse wheel move it.
 - **Dropdowns:** one shared popup list opens over the screen for whichever field was clicked. It opens upward when there is no room below, and scrolls for long lists such as the start positions.
@@ -101,7 +103,7 @@ A guest who doesn’t have the map sees “No preview”. They get the map when 
 
 ## Build order and tests
 
-The work goes in one branch, `lan-lobby`, in five steps. Each step is tested before the next one starts, and the current LAN screen keeps working until step 4.
+The work goes in the branch `lan-lobby`, in five steps. Steps 1 to 3 are done, and the old LAN screen uses them. Each step is tested before the next one starts, and the current LAN screen keeps working until step 4.
 
 1. **Split the spawner flag.** CnCNet games must behave exactly as before. Test: spawned games of 4 players with 4 AIs, a spectator game, a replay and a saved skirmish.
 2. **Settings from the lobby.** Build the settings text from a lobby in memory and start a game with it. Test: all options on and all off, teams, start positions, and the house order with mixed colors.

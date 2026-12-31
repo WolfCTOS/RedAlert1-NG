@@ -74,6 +74,7 @@ set(REDALERT_SRC
     layer.cpp
     list.cpp
     loaddlg.cpp
+    lobby.cpp
     logic.cpp
     map.cpp
     mapeddlg.cpp
@@ -163,6 +164,7 @@ if(NETWORKING)
         ipxgconn.cpp
         ipxmgr.cpp
         netdlg.cpp
+        netlobby.cpp
         sendfile.cpp
     )
 endif()

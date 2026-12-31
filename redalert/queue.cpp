@@ -647,7 +647,7 @@ static void Queue_AI_Multiplayer(void)
     };
 
     int timeout_factor = (Session.Type == GAME_INTERNET) ? 6 : 1;
-    int const dialog_time = Spawner.IsActive ? SPAWNER_DLG_TIME : FRAMESYNC_DLG_TIME * timeout_factor;
+    int const dialog_time = Spawner.IsClientGame ? SPAWNER_DLG_TIME : FRAMESYNC_DLG_TIME * timeout_factor;
 
     //........................................................................
     // Variables for sending, receiving & parsing packets:
@@ -752,7 +752,7 @@ static void Queue_AI_Multiplayer(void)
                               net,
                               MIXFILE_RESEND_DELTA,
                               dialog_time,
-                              Spawner.IsActive ? SPAWNER_START_TIMEOUT : MIXFILE_TIMEOUT,
+                              Spawner.IsClientGame ? SPAWNER_START_TIMEOUT : MIXFILE_TIMEOUT,
                               multi_packet_buf,
                               my_sent,
                               their_frame,
@@ -764,7 +764,7 @@ static void Queue_AI_Multiplayer(void)
                 Register_Game_End_Time();
             }
 
-            if (rc == RC_NOT_RESPONDING && Spawner.IsActive) {
+            if (rc == RC_NOT_RESPONDING && Spawner.IsClientGame) {
                 WWMessageBox().Process(
                     "Failed to connect... Please check your connection, Anti-Virus and Firewall settings!");
             } else if (rc == RC_NOT_RESPONDING) {
@@ -888,7 +888,7 @@ static void Queue_AI_Multiplayer(void)
 #endif
         iFramesyncTimeout = FRAMESYNC_TIMEOUT;
     iFramesyncTimeout *= 2 * timeout_factor;
-    if (Spawner.IsActive) {
+    if (Spawner.IsClientGame) {
         iFramesyncTimeout = SPAWNER_TIMEOUT;
     }
 
@@ -2380,7 +2380,7 @@ static int Process_Reconnect_Dialog(CDTimerClass<SystemTimerClass>* timeout_time
             /*
             ** Giving up counts as resigning, unless the match never started.
             */
-            if (Spawner.IsActive && Frame != 0) {
+            if (Spawner.IsClientGame && Frame != 0) {
                 PlayerPtr->IsResigner = true;
             }
             return (1);

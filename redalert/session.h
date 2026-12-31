@@ -39,6 +39,7 @@
 #include "common/endianness.h"
 #include "msglist.h"
 #include "connect.h"
+#include "lobby.h"
 #include "version.h"
 #include "event.h"
 #include <stdint.h>
@@ -214,6 +215,8 @@ typedef enum NetCommandType : int32_t
     NET_MESSAGE,             // Here's a message
     NET_PING,                // I'm pinging you to take a time measurement
     NET_LOADGAME,            // start a game by loading a saved game
+    NET_LOBBY_STATE,         // The host sends the whole lobby
+    NET_LOBBY_REQUEST,       // A player confirms the lobby, or asks the host for a change
     NET_REQ_SCENARIO = 1000, // Reqest that host sends the scenario file to the other players.
     NET_FILE_INFO = 1001,    // Info about the file that is going to be transferred
     NET_FILE_CHUNK = 1002,   // A chunk of scenario
@@ -434,7 +437,8 @@ typedef struct GlobalPacketType
         } Message;
         struct
         {
-            int OneWay; // one-way response time
+            int OneWay;             // one-way response time
+            unsigned int LobbyRevision; // revision of the lobby to start with
         } ResponseTime;
         struct
         {
@@ -445,6 +449,7 @@ typedef struct GlobalPacketType
             unsigned int ID;       // unique ID for this chat node
             PlayerColorType Color; // my color
         } Chat;
+        unsigned char LobbyData[LOBBY_STATE_SIZE]; // see LobbyClass and LobbyRequest
     };
 } GlobalPacketType;
 #pragma pack(pop)
@@ -508,6 +513,7 @@ inline void SwapGlobalPacketType(GlobalPacketType* gpt, bool sending)
     case NET_GO:
     case NET_LOADGAME:
         gpt->ResponseTime.OneWay = le32toh(gpt->ResponseTime.OneWay);
+        gpt->ResponseTime.LobbyRevision = le32toh(gpt->ResponseTime.LobbyRevision);
         break;
 
     case NET_MESSAGE:
