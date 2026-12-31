@@ -33,6 +33,7 @@
 
 #include "function.h"
 #include "common/video.h"
+#include "common/gpurender.h"
 #include <algorithm>
 #include <math.h>
 #include <vector>
@@ -600,10 +601,11 @@ static bool Copy_Zoomed_Map(void)
     int width = Map.TacScreenWidth;
     int height = Map.TacScreenHeight;
     if (!Is_Video_Layer_Supported() || width + Map.TacPixelX > LogicPage->Get_Width()
-        || height + Map.TacPixelY > LogicPage->Get_Height() || !LogicPage->Lock()) {
+        || height + Map.TacPixelY > LogicPage->Get_Height() || !LogicPage->Lock_CPU()) {
         return (false);
     }
 
+    GpuRender_SyncToCPU(&ZoomPage);
     int view_width = Lepton_To_Pixel(Map.TacLeptonWidth);
     int view_height = Lepton_To_Pixel(Map.TacLeptonHeight);
     int source_stride = ZoomPage.Get_Width() + ZoomPage.Get_XAdd() + ZoomPage.Get_Pitch();
@@ -642,7 +644,7 @@ static bool Copy_Zoomed_Map(void)
         }
         memcpy(dest + y * dest_stride, copy, width);
     }
-    LogicPage->Unlock();
+    LogicPage->Unlock_CPU();
     return (true);
 }
 #endif
@@ -711,12 +713,13 @@ void DisplayClass::End_Zoomed_Draw(void)
     }
 #endif
 
-    if (LogicPage->Lock()) {
+    if (LogicPage->Lock_CPU()) {
         int width = min(TacScreenWidth, LogicPage->Get_Width() - TacPixelX);
         int height = min(TacScreenHeight, LogicPage->Get_Height() - TacPixelY);
         int source_stride = ZoomPage.Get_Width() + ZoomPage.Get_XAdd() + ZoomPage.Get_Pitch();
         int dest_stride = LogicPage->Get_Width() + LogicPage->Get_XAdd() + LogicPage->Get_Pitch();
 
+        GpuRender_SyncToCPU(&ZoomPage);
         ZoomScaler.Set_Palette(InGamePalette);
         ZoomScaler.Scale((unsigned char const*)ZoomPage.Get_Offset() + TacPixelY * source_stride + TacPixelX,
                          Lepton_To_Pixel(TacLeptonWidth),
@@ -726,7 +729,7 @@ void DisplayClass::End_Zoomed_Draw(void)
                          width,
                          height,
                          dest_stride);
-        LogicPage->Unlock();
+        LogicPage->Unlock_CPU();
     }
 }
 

@@ -45,6 +45,8 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "gbuffer.h"
+#include "gpurender.h"
+#include <string.h>
 
 int TotalLocks = 0;
 extern bool GameInFocus;
@@ -96,6 +98,9 @@ void GraphicBufferClass::Attach_DD_Surface(GraphicBufferClass* attach_buffer)
  *=========================================================================*/
 void GraphicBufferClass::Init(int w, int h, void* buffer, int size, GBC_Enum flags)
 {
+    GpuRender_ReleaseBuffer(this);
+    GpuState = nullptr;
+
     Size = size; // find size of physical buffer
     Width = w;   // Record width of Buffer
     Height = h;  // Record height of Buffer
@@ -145,6 +150,9 @@ void GraphicBufferClass::Init(int w, int h, void* buffer, int size, GBC_Enum fla
 
 void GraphicBufferClass::Un_Init()
 {
+    GpuRender_ReleaseBuffer(this);
+    GpuState = nullptr;
+
     if (IsHardware) {
         if (VideoSurfacePtr != nullptr) {
             while (LockCount) {
@@ -169,6 +177,7 @@ void GraphicBufferClass::Un_Init()
  *=========================================================================*/
 GraphicBufferClass::GraphicBufferClass()
     : VideoSurfacePtr(nullptr)
+    , GpuState(nullptr)
 {
     GraphicBuff = this; // Get a pointer to our self
 }
@@ -190,6 +199,7 @@ GraphicBufferClass::GraphicBufferClass()
  *=========================================================================*/
 GraphicBufferClass::GraphicBufferClass(int w, int h, void* buffer, int size)
     : VideoSurfacePtr(nullptr)
+    , GpuState(nullptr)
 {
     Init(w, h, buffer, size, GBC_NONE);
 }
@@ -207,6 +217,7 @@ GraphicBufferClass::GraphicBufferClass(int w, int h, void* buffer, int size)
  *=========================================================================*/
 GraphicBufferClass::GraphicBufferClass(int w, int h, void* buffer)
     : VideoSurfacePtr(nullptr)
+    , GpuState(nullptr)
 {
     Init(w, h, buffer, w * h, GBC_NONE);
 }
@@ -228,6 +239,7 @@ GraphicBufferClass::GraphicBufferClass(int w, int h, void* buffer)
  *====================================================================================*/
 GraphicBufferClass::GraphicBufferClass(int w, int h, GBC_Enum flags)
     : VideoSurfacePtr(nullptr)
+    , GpuState(nullptr)
 {
     Init(w, h, NULL, w * h, flags);
 }
@@ -244,11 +256,31 @@ GraphicBufferClass::GraphicBufferClass(int w, int h, GBC_Enum flags)
  *=========================================================================*/
 GraphicBufferClass::~GraphicBufferClass()
 {
+    GpuRender_ReleaseBuffer(this);
+    GpuState = nullptr;
 
     //
     // Release the direct draw surface if it exists
     //
     Un_Init();
+}
+
+void* GraphicBufferClass::Get_Shadow_Data()
+{
+    if (IsHardware && VideoSurfacePtr != nullptr) {
+        return VideoSurfacePtr->GetData();
+    }
+
+    return Buffer;
+}
+
+int GraphicBufferClass::Get_Shadow_Pitch()
+{
+    if (IsHardware && VideoSurfacePtr != nullptr) {
+        return VideoSurfacePtr->GetPitch();
+    }
+
+    return Width;
 }
 
 bool GraphicBufferClass::Lock()

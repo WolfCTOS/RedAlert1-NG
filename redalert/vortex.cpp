@@ -764,7 +764,7 @@ void ChronalVortexClass::Coordinate_Remap(GraphicViewPortClass* inbuffer,
     int dest_width = width;
     int dest_height = height;
 
-    if (inbuffer->Lock()) {
+    if (inbuffer->Lock_CPU()) {
 
         /*
         ** Get a pointer to the section of buffer we are going to work on.
@@ -791,9 +791,8 @@ void ChronalVortexClass::Coordinate_Remap(GraphicViewPortClass* inbuffer,
             destptr += width - dest_width;
         }
 
+        inbuffer->Unlock_CPU();
         destbuf.To_Page(destx, desty, dest_width, dest_height, *inbuffer);
-
-        inbuffer->Unlock();
     }
 }
 

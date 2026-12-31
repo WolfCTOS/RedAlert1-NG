@@ -229,7 +229,7 @@ bool SaveSurfaceRect(int xRect, int yRect, int wRect, int hRect, char* pBits, Wi
                                      WindowList[window][WINDOWY] + LogicPage->Get_YPos(),
                                      WindowList[window][WINDOWWIDTH],
                                      WindowList[window][WINDOWHEIGHT]);
-    if (draw_window.Lock()) {
+    if (draw_window.Lock_CPU()) {
         int iPitchSurf = draw_window.Get_Pitch()
                          + draw_window.Get_Width(); //	Meaning of "Pitch" in this class seems to mean the eol skip.
         const char* pLineSurf = (char*)draw_window.Get_Offset() + xRect + yRect * iPitchSurf;
@@ -245,7 +245,7 @@ bool SaveSurfaceRect(int xRect, int yRect, int wRect, int hRect, char* pBits, Wi
             pLineSurf += iPitchSurf;
             pLineSave += wRect;
         }
-        draw_window.Unlock();
+        draw_window.Unlock_CPU();
         return true;
     } else {
         //		debugprint( "SaveSurfaceRect Could not lock surface.\n" );
@@ -262,7 +262,7 @@ bool RestoreSurfaceRect(int xRect, int yRect, int wRect, int hRect, const char* 
                                      WindowList[window][WINDOWY] + LogicPage->Get_YPos(),
                                      WindowList[window][WINDOWWIDTH],
                                      WindowList[window][WINDOWHEIGHT]);
-    if (draw_window.Lock()) {
+    if (draw_window.Lock_CPU()) {
         int iPitchSurf = draw_window.Get_Pitch()
                          + draw_window.Get_Width(); //	Meaning of "Pitch" in this class seems to mean the eol skip.
         char* pLineSurf = (char*)draw_window.Get_Offset() + xRect + yRect * iPitchSurf;
@@ -278,7 +278,7 @@ bool RestoreSurfaceRect(int xRect, int yRect, int wRect, int hRect, const char* 
             pLineSurf += iPitchSurf;
             pLineSave += wRect;
         }
-        draw_window.Unlock();
+        draw_window.Unlock_CPU();
         return true;
     } else {
         //		debugprint( "RestoreSurfaceRect Could not lock surface.\n" );

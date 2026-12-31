@@ -44,6 +44,8 @@
 #include "wwmouse.h"
 #include "settings.h"
 #include "debugstring.h"
+#include "gpurender.h"
+#include "gpurender_sdl3.h"
 
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -58,6 +60,7 @@ static SDL_Palette* palette;
 static SDL_PixelFormat pixel_format;
 static SDL_ScaleMode scale_mode = SDL_SCALEMODE_NEAREST;
 static bool palette_textures; // Can the graphics card look up the colors of the palette?
+static bool gpu_renderer;     // The GPU renderer backend owns the 32-bit game surfaces.
 static SDL_FRect render_dst;
 static void Release_Video_Layer();
 
@@ -339,7 +342,9 @@ bool Set_Video_Mode(int w, int h, int bits_per_pixel)
     DBG_INFO("  pixel format: %s (%d bpp)", SDL_GetPixelFormatName(pixel_format), SDL_BITSPERPIXEL(pixel_format));
 
     DBG_INFO("SDL3 drivers available: (user preference '%s')", Settings.Video.Driver.c_str());
-    const char* renderer_name = nullptr;
+    bool prefer_gpu = Settings.Video.Driver.empty() || Settings.Video.Driver == "default"
+                      || Settings.Video.Driver == "gpu";
+    const char* renderer_name = prefer_gpu ? "gpu" : nullptr;
     for (int i = 0; i < SDL_GetNumRenderDrivers(); i++) {
         const char* name = SDL_GetRenderDriver(i);
         bool selected = Settings.Video.Driver.compare(name) == 0;
@@ -347,17 +352,30 @@ bool Set_Video_Mode(int w, int h, int bits_per_pixel)
             renderer_name = name;
         }
 
-        DBG_INFO(" %s%s", name, (selected ? " (selected)" : ""));
+        DBG_INFO(" %s%s%s",
+                 name,
+                 (selected ? " (selected)" : ""),
+                 (prefer_gpu && strcmp(name, "gpu") == 0 && !selected ? " (GPU rendering preferred)" : ""));
     }
 
     renderer = SDL_CreateRenderer(window, renderer_name);
+    if (renderer == nullptr && prefer_gpu && Settings.Video.Driver != "gpu") {
+        const char* fallback = Settings.Video.Driver == "default" ? nullptr : Settings.Video.Driver.c_str();
+        DBG_WARN("SDL_CreateRenderer(\"gpu\") failed: %s, falling back", SDL_GetError());
+        renderer = SDL_CreateRenderer(window, fallback);
+    }
     if (renderer == nullptr) {
         DBG_ERROR("SDL_CreateRenderer failed: %s", SDL_GetError());
         Reset_Video_Mode();
         return false;
     }
 
-    DBG_INFO("Initialized SDL3 driver '%s'", SDL_GetRendererName(renderer));
+    const char* driver_name = SDL_GetRendererName(renderer);
+    DBG_INFO("Initialized SDL3 driver '%s'", driver_name);
+    gpu_renderer = driver_name != nullptr && strcmp(driver_name, "gpu") == 0 && GpuSDL3_Init(renderer, w, h);
+    if (gpu_renderer) {
+        DBG_INFO("  using the 32-bit GPU renderer");
+    }
 
     /*
     ** Pick the first usable pixel format or the user requested one.
@@ -560,6 +578,10 @@ void Reset_Video_Mode(void)
     }
 
     Release_Video_Layer();
+    if (gpu_renderer) {
+        GpuSDL3_Shutdown();
+        gpu_renderer = false;
+    }
     SDL_DestroyRenderer(renderer);
     renderer = nullptr;
 
@@ -736,6 +758,10 @@ void Set_DD_Palette(void* rpalette)
 
     SDL_SetPaletteColors(palette, colors, 0, 256);
 
+    if (gpu_renderer) {
+        GpuSDL3_UpdatePalette(rcolors);
+    }
+
     /*
     ** Cursor needs to be updated when palette changes.
     */
@@ -844,6 +870,10 @@ public:
 
     bool Is_Supported() const
     {
+        if (gpu_renderer) {
+            return false;
+        }
+
         /*
         ** Without this SDL would convert the picture for every change of the palette. The game scales it faster by
         ** itself then.
@@ -1161,24 +1191,26 @@ public:
         SDL_SetSurfacePalette(surface, palette);
 
         if (flags & GBC_VISIBLE) {
-            if (palette_textures) {
-                texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STREAMING, w, h);
-                if (texture == nullptr || !SDL_SetTexturePalette(texture, palette)) {
-                    SDL_DestroyTexture(texture);
-                    texture = nullptr;
-                    palette_textures = false;
+            if (!gpu_renderer) {
+                if (palette_textures) {
+                    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STREAMING, w, h);
+                    if (texture == nullptr || !SDL_SetTexturePalette(texture, palette)) {
+                        SDL_DestroyTexture(texture);
+                        texture = nullptr;
+                        palette_textures = false;
+                    }
                 }
-            }
-            if (texture == nullptr) {
-                windowSurface = SDL_CreateSurface(w, h, pixel_format);
-                texture = SDL_CreateTexture(renderer, pixel_format, SDL_TEXTUREACCESS_STREAMING, w, h);
-            }
+                if (texture == nullptr) {
+                    windowSurface = SDL_CreateSurface(w, h, pixel_format);
+                    texture = SDL_CreateTexture(renderer, pixel_format, SDL_TEXTUREACCESS_STREAMING, w, h);
+                }
 
-            /*
-            ** The first palette entry is transparent for the cursor's sake, so don't blend the frame.
-            */
-            SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
-            SDL_SetTextureScaleMode(texture, scale_mode);
+                /*
+                ** The first palette entry is transparent for the cursor's sake, so don't blend the frame.
+                */
+                SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
+                SDL_SetTextureScaleMode(texture, scale_mode);
+            }
             frontSurface = this;
         }
     }
@@ -1246,10 +1278,6 @@ public:
 
     void RenderSurface()
     {
-        if (windowSurface != nullptr) {
-            SDL_BlitSurface(surface, NULL, windowSurface, NULL);
-        }
-
         if (Settings.Video.HardwareCursor) {
             /*
             ** Swap cursor before a frame is drawn. This reduces flickering when it's done only once per frame.
@@ -1273,7 +1301,37 @@ public:
             } else {
                 SDL_ShowCursor();
             }
-        } else if (windowSurface != nullptr && !Get_Mouse_State() && hwcursor.Surface != nullptr) {
+        }
+
+        if (gpu_renderer) {
+            bool drawCursor = !Settings.Video.HardwareCursor && !Get_Mouse_State() && hwcursor.Surface != nullptr;
+            int mouse_x = 0;
+            int mouse_y = 0;
+            if (drawCursor) {
+                Get_Video_Mouse(mouse_x, mouse_y);
+            }
+            GpuSDL3_PresentFrame(surface->pixels,
+                                 surface->w,
+                                 surface->h,
+                                 render_dst,
+                                 scale_mode,
+                                 drawCursor,
+                                 drawCursor ? static_cast<const unsigned char*>(hwcursor.Surface->pixels) : nullptr,
+                                 drawCursor ? hwcursor.Surface->w : 0,
+                                 drawCursor ? hwcursor.Surface->h : 0,
+                                 hwcursor.HotX,
+                                 hwcursor.HotY,
+                                 mouse_x,
+                                 mouse_y);
+            return;
+        }
+
+        if (windowSurface != nullptr) {
+            SDL_BlitSurface(surface, NULL, windowSurface, NULL);
+        }
+
+        if (!Settings.Video.HardwareCursor && windowSurface != nullptr && !Get_Mouse_State()
+            && hwcursor.Surface != nullptr) {
             /*
             ** Draw software emulated cursor.
             */

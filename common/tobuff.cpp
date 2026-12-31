@@ -10,12 +10,19 @@
 // GNU General Public License along with permitted additional restrictions
 // with this program. If not, see https://github.com/electronicarts/CnC_Remastered_Collection
 #include "graphicsviewport.h"
+#include "gbuffer.h"
+#include "gpurender.h"
 #include <algorithm>
 #include <cstring>
 
 int Buffer_To_Buffer(void* thisptr, int x, int y, int w, int h, void* buff, int size)
 {
     GraphicViewPortClass& vp = *static_cast<GraphicViewPortClass*>(thisptr);
+
+    if (GpuRender_Active() && vp.Get_Graphic_Buffer() != nullptr) {
+        GpuRender_SyncToCPU(vp.Get_Graphic_Buffer());
+    }
+
     int xstart = x;
     int ystart = y;
     int xend = x + w - 1;

@@ -11,6 +11,7 @@
 // with this program. If not, see https://github.com/electronicarts/CnC_Remastered_Collection
 #include "debugstring.h"
 #include "graphicsviewport.h"
+#include "gpurender.h"
 #include "keyframe.h"
 #include "shape.h"
 #include <string.h>
@@ -1360,6 +1361,22 @@ void Buffer_Frame_To_Page(int x,
     }
 
     va_end(ap);
+
+    if (GpuRender_Active() && !(flags & SHAPE_PREDATOR)) {
+        if (GpuRender_DrawFrame(viewport,
+                                frame_data,
+                                width,
+                                height,
+                                x,
+                                y,
+                                static_cast<unsigned int>(flags),
+                                fade_table,
+                                fade_count,
+                                ghost_lookup,
+                                ghost_table)) {
+            return;
+        }
+    }
 
     int xstart = x;
     int ystart = y;

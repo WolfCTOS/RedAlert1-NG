@@ -1,5 +1,6 @@
 #include "drawmisc.h"
 #include "gbuffer.h"
+#include "gpurender.h"
 #include <string.h>
 
 #ifdef _WIN32
@@ -21,6 +22,15 @@ void (*Misc_Focus_Restore_Function)(void) = nullptr;
 
 void Fat_Put_Pixel(int x, int y, int value, int size, GraphicViewPortClass& gvp)
 {
+    if (size == 0) {
+        return;
+    }
+
+    if (GpuRender_Active()
+        && GpuRender_FillRect(gvp, x, y, x + size - 1, y + size - 1, static_cast<unsigned char>(value))) {
+        return;
+    }
+
     char* buf;
     int w;
     int pitch;

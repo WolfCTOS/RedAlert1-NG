@@ -920,7 +920,7 @@ void CC_Draw_DIB(const char* pDIB, int xDest, int yDest, int iWidth, WindowNumbe
                                          WindowList[window][WINDOWY] + LogicPage->Get_YPos(),
                                          WindowList[window][WINDOWWIDTH],
                                          WindowList[window][WINDOWHEIGHT]);
-        if (draw_window.Lock()) {
+        if (draw_window.Lock_CPU()) {
             int iDestPitch = draw_window.Get_Pitch()
                              + draw_window.Get_Width(); //	Meaning of "Pitch" in this class seems to mean the eol skip.
             char* pLineDest = (char*)draw_window.Get_Offset() + xDest + (yDest + iHeight - 1) * iDestPitch;
@@ -935,7 +935,7 @@ void CC_Draw_DIB(const char* pDIB, int xDest, int yDest, int iWidth, WindowNumbe
                 pLineDest -= iDestPitch;
                 pLineSrc += iSrcPitch;
             }
-            draw_window.Unlock();
+            draw_window.Unlock_CPU();
         }
     }
     //	else

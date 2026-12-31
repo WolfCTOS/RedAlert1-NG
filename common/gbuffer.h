@@ -155,6 +155,22 @@ public:
 
     void Scale_Rotate(BitmapClass& bmp, TPoint2D const& pt, int scale, unsigned char angle);
 
+    /*
+    ** CPU visible copy of the buffer contents. Only valid after the GPU
+    ** contents were copied back with GpuRender_SyncToCPU.
+    */
+    void* Get_Shadow_Data();
+    int Get_Shadow_Pitch();
+
+    void* Get_Gpu_State() const
+    {
+        return GpuState;
+    }
+    void Set_Gpu_State(void* state)
+    {
+        GpuState = state;
+    }
+
     // Member to get a pointer to a direct draw surface
     VideoSurface* Get_DD_Surface()
     {
@@ -163,6 +179,7 @@ public:
 
 protected:
     VideoSurface* VideoSurfacePtr; // Pointer to the related direct draw surface
+    void* GpuState;                // Backend specific GPU surface (SDL3 GPU backend)
 };
 
 #endif

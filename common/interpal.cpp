@@ -42,6 +42,7 @@
 #include "ccfile.h"
 #include "gbuffer.h"
 #include "winasm.h"
+#include "gpurender.h"
 
 void Show_Mouse();
 void Hide_Mouse();
@@ -325,27 +326,43 @@ void Interpolate_2X_Scale(GraphicBufferClass* source,
         Hide_Mouse();
 
     Wait_Blit();
-    /*
-    ** Lock video surfaces if requred
-    */
-    if (source->Get_IsDirectDraw()) {
-        if (!source->Lock()) {
+    if (GpuRender_Active()) {
+        if (!source->Lock_CPU()) {
             if (dest == &SeenBuff)
                 Show_Mouse();
             return;
         }
         source_locked = true;
-    }
-    if (dest->Get_IsDirectDraw()) {
-        if (!dest->Lock()) {
-            if (source_locked) {
-                source->Unlock();
-            }
+        if (!dest->Lock_CPU()) {
+            source->Unlock_CPU();
             if (dest == &SeenBuff)
                 Show_Mouse();
             return;
         }
         dest_locked = true;
+    } else {
+        /*
+        ** Lock video surfaces if requred
+        */
+        if (source->Get_IsDirectDraw()) {
+            if (!source->Lock()) {
+                if (dest == &SeenBuff)
+                    Show_Mouse();
+                return;
+            }
+            source_locked = true;
+        }
+        if (dest->Get_IsDirectDraw()) {
+            if (!dest->Lock()) {
+                if (source_locked) {
+                    source->Unlock();
+                }
+                if (dest == &SeenBuff)
+                    Show_Mouse();
+                return;
+            }
+            dest_locked = true;
+        }
     }
 
     //
@@ -387,10 +404,20 @@ void Interpolate_2X_Scale(GraphicBufferClass* source,
         break;
     }
 
-    if (source_locked)
-        source->Unlock();
-    if (dest_locked)
-        dest->Unlock();
+    if (source_locked) {
+        if (GpuRender_Active()) {
+            source->Unlock_CPU();
+        } else {
+            source->Unlock();
+        }
+    }
+    if (dest_locked) {
+        if (GpuRender_Active()) {
+            dest->Unlock_CPU();
+        } else {
+            dest->Unlock();
+        }
+    }
     if (dest == &SeenBuff)
         Show_Mouse();
 #endif

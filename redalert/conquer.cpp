@@ -65,6 +65,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "common/gpurender.h"
 #include "replay.h"
 #include "replaybar.h"
 #include "spawner.h"
@@ -2898,6 +2899,7 @@ void Play_Movie(char const* name, ThemeType theme, bool clrscrn, bool immediate)
 #endif
                 // Set_Palette(BlackPalette);
                 SysMemPage.Clear();
+                GpuRender_SyncToCPU(&SysMemPage);
                 InMovie = true;
                 VQA_Play(vqa, VQAMODE_RUN);
                 VQA_Close(vqa);
@@ -3407,33 +3409,67 @@ void CC_Draw_Shape(void const* shapefile,
             }
 
             if (draw_window.Lock()) {
-                if ((flags & (SHAPE_GHOST | SHAPE_FADING)) == (SHAPE_GHOST | SHAPE_FADING)) {
-                    Buffer_Frame_To_Page(x,
-                                         y,
-                                         width,
-                                         height,
-                                         buffer,
-                                         draw_window,
-                                         flags | SHAPE_TRANS,
-                                         ghostdata,
-                                         fadingdata,
-                                         1,
-                                         predoffset);
-                } else {
-                    if (flags & SHAPE_FADING) {
-                        Buffer_Frame_To_Page(
-                            x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, fadingdata, 1, predoffset);
-                    } else {
-                        if (flags & SHAPE_PREDATOR) {
-                            Buffer_Frame_To_Page(
-                                x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, predoffset);
+                bool cpu_shape = GpuRender_Active() && (flags & SHAPE_PREDATOR) != 0;
+                if (cpu_shape) {
+                    draw_window.Unlock();
+                    if (draw_window.Lock_CPU()) {
+                        if ((flags & (SHAPE_GHOST | SHAPE_FADING)) == (SHAPE_GHOST | SHAPE_FADING)) {
+                            Buffer_Frame_To_Page(x,
+                                                 y,
+                                                 width,
+                                                 height,
+                                                 buffer,
+                                                 draw_window,
+                                                 flags | SHAPE_TRANS,
+                                                 ghostdata,
+                                                 fadingdata,
+                                                 1,
+                                                 predoffset);
                         } else {
+                            if (flags & SHAPE_FADING) {
+                                Buffer_Frame_To_Page(
+                                    x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, fadingdata, 1, predoffset);
+                            } else {
+                                if (flags & SHAPE_PREDATOR) {
+                                    Buffer_Frame_To_Page(
+                                        x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, predoffset);
+                                } else {
+                                    Buffer_Frame_To_Page(
+                                        x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, ghostdata, predoffset);
+                                }
+                            }
+                        }
+                        draw_window.Unlock_CPU();
+                    }
+                } else {
+                    if ((flags & (SHAPE_GHOST | SHAPE_FADING)) == (SHAPE_GHOST | SHAPE_FADING)) {
+                        Buffer_Frame_To_Page(x,
+                                             y,
+                                             width,
+                                             height,
+                                             buffer,
+                                             draw_window,
+                                             flags | SHAPE_TRANS,
+                                             ghostdata,
+                                             fadingdata,
+                                             1,
+                                             predoffset);
+                    } else {
+                        if (flags & SHAPE_FADING) {
                             Buffer_Frame_To_Page(
-                                x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, ghostdata, predoffset);
+                                x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, fadingdata, 1, predoffset);
+                        } else {
+                            if (flags & SHAPE_PREDATOR) {
+                                Buffer_Frame_To_Page(
+                                    x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, predoffset);
+                            } else {
+                                Buffer_Frame_To_Page(
+                                    x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, ghostdata, predoffset);
+                            }
                         }
                     }
+                    draw_window.Unlock();
                 }
-                draw_window.Unlock();
             }
         }
     }
@@ -3630,11 +3666,14 @@ int VQ_Call_Back(unsigned char*, int)
     Check_VQ_Palette_Set();
 #ifdef MOVIE640
     if (IsVQ640) {
+        GpuRender_SyncFromCPU(&VQ640);
         VQ640.Blit(SeenBuff, HIRES_ADJ_W, HIRES_ADJ_H);
     } else {
+        GpuRender_SyncFromCPU(&SysMemPage);
         Interpolate_2X_Scale_Centered(&SysMemPage, Settings.Video.InterpolationMode);
     }
 #else
+    GpuRender_SyncFromCPU(&SysMemPage);
     Interpolate_2X_Scale_Centered(&SysMemPage, Settings.Video.InterpolationMode);
 #endif
     Frame_Limiter();

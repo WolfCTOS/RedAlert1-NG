@@ -11,12 +11,20 @@
 // with this program. If not, see https://github.com/electronicarts/CnC_Remastered_Collection
 #include "drawbuff.h"
 #include "graphicsviewport.h"
+#include "gbuffer.h"
+#include "gpurender.h"
 #include <string.h>
 #include <algorithm>
 
 int Buffer_Get_Pixel(void* thisptr, int x, int y)
 {
     GraphicViewPortClass& vp = *static_cast<GraphicViewPortClass*>(thisptr);
+
+    if (GpuRender_Active()) {
+        if (vp.Get_Graphic_Buffer() != nullptr) {
+            GpuRender_SyncToCPU(vp.Get_Graphic_Buffer());
+        }
+    }
 
     if ((unsigned)x < (unsigned)vp.Get_Width() && (unsigned)y < (unsigned)vp.Get_Height()) {
         return *(reinterpret_cast<unsigned char*>(vp.Get_Offset()) + x
@@ -30,6 +38,10 @@ void Buffer_Put_Pixel(void* thisptr, int x, int y, unsigned char color)
 {
     GraphicViewPortClass& vp = *static_cast<GraphicViewPortClass*>(thisptr);
 
+    if (GpuRender_Active() && GpuRender_PutPixel(vp, x, y, color)) {
+        return;
+    }
+
     if ((unsigned)x < (unsigned)vp.Get_Width() && (unsigned)y < (unsigned)vp.Get_Height()) {
         *(reinterpret_cast<unsigned char*>(vp.Get_Offset()) + x
           + y * (vp.Get_Pitch() + vp.Get_XAdd() + vp.Get_Width())) = color;
@@ -39,6 +51,10 @@ void Buffer_Put_Pixel(void* thisptr, int x, int y, unsigned char color)
 void Buffer_Fill_Rect(void* thisptr, int sx, int sy, int dx, int dy, unsigned char color)
 {
     GraphicViewPortClass& vp = *static_cast<GraphicViewPortClass*>(thisptr);
+
+    if (GpuRender_Active() && GpuRender_FillRect(vp, sx, sy, dx, dy, color)) {
+        return;
+    }
 
     // If we aren't drawing within the viewport, return
     if (sx >= vp.Get_Width() || sy >= vp.Get_Height() || dx < 0 || dy < 0) {
@@ -71,6 +87,11 @@ void Buffer_Fill_Rect(void* thisptr, int sx, int sy, int dx, int dy, unsigned ch
 void Buffer_Clear(void* thisptr, unsigned char color)
 {
     GraphicViewPortClass& vp = *static_cast<GraphicViewPortClass*>(thisptr);
+
+    if (GpuRender_Active() && GpuRender_Clear(vp, color)) {
+        return;
+    }
+
     unsigned char* offset = reinterpret_cast<unsigned char*>(vp.Get_Offset());
 
     for (int h = 0; h < vp.Get_Height(); ++h) {
@@ -84,6 +105,11 @@ void Buffer_Remap(void* thisptr, int sx, int sy, int width, int height, void* re
     GraphicViewPortClass& vp = *static_cast<GraphicViewPortClass*>(thisptr);
 
     if (remap == nullptr) {
+        return;
+    }
+
+    if (GpuRender_Active()
+        && GpuRender_Remap(vp, sx, sy, width, height, static_cast<const unsigned char*>(remap))) {
         return;
     }
 
@@ -130,6 +156,15 @@ int Buffer_To_Page(int x, int y, int w, int h, void* buffer, void* view)
 {
     GraphicViewPortClass& vp = *static_cast<GraphicViewPortClass*>(view);
 
+    if (buffer == nullptr) {
+        return 0;
+    }
+
+    if (GpuRender_Active()
+        && GpuRender_FromPage(vp, x, y, w, h, static_cast<const unsigned char*>(buffer))) {
+        return 0;
+    }
+
     int xstart = x;
     int ystart = y;
     int xend = x + w - 1;
@@ -137,10 +172,6 @@ int Buffer_To_Page(int x, int y, int w, int h, void* buffer, void* view)
 
     int xoffset = 0;
     int yoffset = 0;
-
-    if (buffer == nullptr) {
-        return 0;
-    }
 
     // If we aren't drawing within the viewport, return
     if (xstart >= vp.Get_Width() || ystart >= vp.Get_Height() || xend < 0 || yend < 0) {
