@@ -285,7 +285,6 @@ void CC_Draw_Pip(const ObjectClass* object,
                  void const* ghostdata = 0,
                  DirType rotation = DIR_N);
 
-void Go_Editor(bool flag);
 char* CC_Get_Shape_Filename(void const* shapeptr);
 void CC_Add_Shape_To_Global(void const* shapeptr, char* filename, char code);
 void Bubba_Print(char* format, ...);
@@ -355,7 +354,6 @@ int Optimize_Moves(PathType* path, int (*callback)(CELL, FacingType), int thresh
 /*
 **	INI.CPP
 */
-void Write_Scenario_INI(char* root);
 #define MAP_SNAPSHOT_FILE_NAME "MAPSNAP.MPR"
 bool Write_Map_Snapshot(void);
 bool Read_Scenario_INI(char* root, bool fresh = true);
@@ -549,11 +547,6 @@ void Dump(void);
 /*
 ** SCENARIO.CPP
 */
-void Disect_Scenario_Name(char const* name,
-                          int& scenario,
-                          ScenarioPlayerType& player,
-                          ScenarioDirType& dir,
-                          ScenarioVarType& var);
 void Post_Load_Game(int load_net);
 bool End_Game(void);
 bool Read_Scenario(char* root);

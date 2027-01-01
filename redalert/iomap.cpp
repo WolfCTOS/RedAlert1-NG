@@ -250,15 +250,10 @@ bool MouseClass::Load(Straw& file)
     Free_Cells();
 
     /*
-    ** Read the entire map object in.  Only read in sizeof(MouseClass), so if we're
-    ** in editor mode, none of the map editor object is read in.
+    ** Read the entire map object in.
     */
     file.Get(this, sizeof(*this));
-#ifdef SCENARIO_EDITOR
-    new (this) MapEditClass(NoInitClass());
-#else
     new (this) MouseClass(NoInitClass());
-#endif
 
     /*
     ** Reallocate the cell array

@@ -86,10 +86,6 @@ void TabClass::Draw_It(bool complete)
 {
     SidebarClass::Draw_It(complete);
 
-    if (Debug_Map) {
-        return;
-    }
-
 // Disable tab drawing for menu, credits buttons etc. ST - 5/27/2019
 #ifndef REMASTER_BUILD
     /*
