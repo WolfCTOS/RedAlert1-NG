@@ -86,6 +86,10 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "beacon.h"
+#include "hotkeys.h"
+#include "planning.h"
+#include "planview.h"
 #include "spawner.h"
 #include "vortex.h"
 #include "xpipe.h"
@@ -1079,6 +1083,25 @@ void DisplayClass::AI(KeyNumType& input, int x, int y)
     }
 #ifndef REMASTER_BUILD
     Zoom_AI();
+
+    /*
+    ** A beacon is placed with the next left click. Escape cancels that, and must not open the
+    ** options dialog.
+    */
+    if (Beacon_Is_Placing() && (KeyNumType)(input & ~WWKEY_VK_BIT) == KN_ESC) {
+        Beacon_Cancel_Placement();
+        Set_Default_Mouse(MOUSE_NORMAL, Map.IsSmall);
+        input = KN_NONE;
+    }
+    if (Beacon_Is_Placing() && (KeyNumType)(input & ~WWKEY_VK_BIT) == KN_RMOUSE) {
+        Beacon_Deselect();
+        Beacon_Cancel_Placement();
+        Set_Default_Mouse(MOUSE_NORMAL, Map.IsSmall);
+        input = KN_NONE;
+    }
+    if (Beacon_Is_Placing()) {
+        Set_Default_Mouse(Is_Over_Tactical(x, y) ? MOUSE_NUCLEAR_BOMB : MOUSE_NORMAL, Map.IsSmall);
+    }
 #endif
 
     MapClass::AI(input, x, y);
@@ -2312,6 +2335,8 @@ void DisplayClass::Draw_It(bool forced)
                 TacPixelX, TacPixelY + mapbottom, TacPixelX + viewright - 1, TacPixelY + viewbottom - 1, BLACK);
         }
 
+        Plan_View_Draw();
+        Beacon_Draw();
         End_Zoomed_Draw();
 #endif
 
@@ -3237,6 +3262,20 @@ int DisplayClass::TacticalClass::Action(unsigned flags, KeyNumType& key)
         */
         Map.Set_Cursor_Pos(cell);
 
+#ifndef REMASTER_BUILD
+        /*
+        ** While a beacon is being placed, the next left click only places it.
+        */
+        if (Beacon_Is_Placing()) {
+            if (flags & RIGHTPRESS) {
+                Map.Mouse_Right_Press();
+            } else if (flags & LEFTRELEASE) {
+                Beacon_Place_At(cell);
+            }
+            return (GadgetClass::Action(0, key));
+        }
+#endif
+
         /*
         **	Determine the object that the mouse is currently over.
         */
@@ -3594,6 +3633,16 @@ int DisplayClass::TacticalClass::Command_Object(unsigned flags, KeyNumType& key)
  *=============================================================================================*/
 void DisplayClass::Mouse_Right_Press(void)
 {
+#ifndef REMASTER_BUILD
+    Beacon_Deselect();
+    Plan_View_Deselect();
+    if (Beacon_Is_Placing()) {
+        Beacon_Cancel_Placement();
+        Set_Default_Mouse(MOUSE_NORMAL, Map.IsSmall);
+        return;
+    }
+#endif
+
     if (PendingObjectPtr && PendingObjectPtr->Is_Techno()) {
         // PendingObjectPtr->Transmit_Message(RADIO_OVER_OUT);
         PendingObjectPtr = 0;
@@ -3973,6 +4022,30 @@ void DisplayClass::Mouse_Left_Up(CELL cell, bool shadow, ObjectClass* object, Ac
  *=============================================================================================*/
 void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* object, ActionType action, bool wsmall)
 {
+#ifndef REMASTER_BUILD
+    /*
+    ** A click on the battlefield can hit a node of the player's own routes, but only while
+    ** waypoint mode is on and the click is not a drag.
+    */
+    bool const tactical_click = !wsmall && !IsRubberBand && !IsRepairMode && !IsSellMode
+        && IsTargettingMode == SPC_NONE && PendingObjectPtr == NULL && PendingObject == NULL
+        && !Debug_Map && !Beacon_Is_Placing();
+    if (tactical_click && Plan_Is_Active() && Plan_View_Handle_Click(cell, object)) {
+        IsTentative = false;
+        return;
+    }
+    Plan_View_Deselect();
+
+    /*
+    ** A plain click can select one of the player's own beacons. Every other click deselects it
+    ** again.
+    */
+    bool const beacon_click = tactical_click && object == NULL && CurrentObject.Count() == 0 && action == ACTION_NONE;
+    if (!beacon_click || !Beacon_Select(cell)) {
+        Beacon_Deselect();
+    }
+#endif
+
     if (PendingObjectPtr) {
         /*
         **	Try to place the pending object onto the map.
@@ -3988,6 +4061,9 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
         if (IsRubberBand) {
             Refresh_Band();
             Select_These(XYP_Coord(BandX, BandY), XYP_Coord(x, y));
+#ifndef REMASTER_BUILD
+            Hotkey_Type_Select_Band();
+#endif
 
             Set_Default_Mouse(MOUSE_NORMAL, wsmall);
             IsRubberBand = false;
@@ -3996,6 +4072,15 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
             Map.Flag_To_Redraw(false);
 
         } else {
+
+#ifndef REMASTER_BUILD
+            /*
+            ** Without this a click on a selected unit would do nothing, or give it an order.
+            */
+            if (action != ACTION_TOGGLE_SELECT && Hotkey_Is_Type_Select_Target(object)) {
+                action = ACTION_SELECT;
+            }
+#endif
 
             /*
             **	Toggle the select state of the object.
@@ -4009,6 +4094,9 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
                     } else {
                         object->Select();
                     }
+#ifndef REMASTER_BUILD
+                    Hotkey_Type_Select_Toggle(object);
+#endif
                 }
             }
 
@@ -4023,6 +4111,9 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
                 }
                 if (object->Select()) {
                     Unselect_All_Except(object);
+#ifndef REMASTER_BUILD
+                    Hotkey_Type_Select_Click(object);
+#endif
                     Set_Default_Mouse(MOUSE_NORMAL, wsmall);
                 }
             }

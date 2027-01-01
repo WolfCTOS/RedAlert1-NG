@@ -131,6 +131,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "hotkeys.h"
 #include "spawner.h"
 #include "rollback.h"
 #include "vortex.h"
@@ -1946,6 +1947,17 @@ void HouseClass::Super_Weapon_Handler(void)
 void HouseClass::Attacked(BuildingClass* source)
 {
     assert(Houses.ID(this) == ID);
+
+#ifndef REMASTER_BUILD
+#ifdef FIXIT_BASE_ANNOUNCE
+    if (source != NULL
+        && ((Session.Type == GAME_NORMAL && IsPlayerControl) || PlayerPtr->Class->House == Class->House)) {
+#else
+    if (source != NULL && PlayerPtr->Class->House == Class->House) {
+#endif
+        Hotkey_Add_Radar_Event(Coord_Cell(source->Center_Coord()));
+    }
+#endif
 
 #ifdef FIXIT_BASE_ANNOUNCE
     if (SpeakAttackDelay == 0

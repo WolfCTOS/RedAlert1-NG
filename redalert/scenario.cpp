@@ -60,6 +60,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "hotkeys.h"
 #include <time.h>
 #include "replay.h"
 #include "spawner.h"
@@ -943,6 +944,15 @@ void Clear_Scenario(bool snapshot)
 #ifdef FIXIT_VERSION_3 //	Stalemate games.
     Scen.bLocalProposesDraw = false;
     Scen.bOtherProposesDraw = false;
+#endif
+
+#ifndef REMASTER_BUILD
+    /*
+    ** A rollback loads a snapshot while the player may be holding a hotkey.
+    */
+    if (!snapshot) {
+        Hotkey_Clear();
+    }
 #endif
 }
 

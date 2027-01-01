@@ -56,6 +56,10 @@
 #include "vortex.h"
 #include "carry.h"
 #include "spawner.h"
+#ifndef REMASTER_BUILD
+#include "beacon.h"
+#include "planning.h"
+#endif
 
 #ifdef REMASTER_BUILD
 extern bool DLLSave(Pipe& file);
@@ -360,6 +364,15 @@ static void Put_All(Pipe& pipe, int save_net, bool snapshot)
     if (save_net) {
         Save_MPlayer_Values(pipe);
     }
+
+#ifndef REMASTER_BUILD
+    /*
+    ** Beacons come last, in a block of their own so that more kinds of data can be added to it.
+    ** The waypoint routes follow in a block of their own.
+    */
+    Beacon_Save(pipe);
+    Plan_Save(pipe);
+#endif
 
     pipe.Flush();
 }
@@ -733,6 +746,18 @@ static void Get_All(Straw& straw, int& load_net, bool snapshot)
     if (load_net) {
         Load_MPlayer_Values(straw);
     }
+
+#ifndef REMASTER_BUILD
+    /*
+    ** Beacons come last, and the waypoint routes after them. Older saves end before both
+    ** blocks, and a save without a beacon block has no route block either.
+    */
+    if (Beacon_Load(straw, snapshot)) {
+        Plan_Load(straw, snapshot);
+    } else {
+        Plan_Clear();
+    }
+#endif
 }
 
 /***********************************************************************************************

@@ -49,6 +49,11 @@
 #include "replaybar.h"
 #include "msgbox.h"
 #include "event.h"
+#ifndef REMASTER_BUILD
+#include "beacon.h"
+#include "hotkeys.h"
+#include "planning.h"
+#endif
 
 #ifdef FIXIT_VERSION_3 //	Stalemate games.
 #include "wolstrng.h"
@@ -94,7 +99,14 @@ unsigned char EventClass::EventLength[EventClass::LAST_EVENT] = {
     0,                                         //	PROPOSE_DRAW
     0,                                         //	RETRACT_DRAW
 #endif
-    size_of(EventClass, Data.General), // REMOVE_PLAYER
+    size_of(EventClass, Data.General),   // REMOVE_PLAYER
+    0,                                   // CHEER
+    size_of(EventClass, Data.SellCell),  // BEACON_PLACE
+    size_of(EventClass, Data.SellCell),  // BEACON_DELETE
+    size_of(EventClass, Data.MegaMission), // PLAN_ORDER
+    size_of(EventClass, Data.NavCom),      // PLAN_CONNECT
+    size_of(EventClass, Data.Target),      // PLAN_DELETE
+    0,                                     // PLAN_COMMIT
 };
 
 const char* EventClass::EventNames[EventClass::LAST_EVENT] = {
@@ -107,6 +119,13 @@ const char* EventClass::EventNames[EventClass::LAST_EVENT] = {
     "PROPOSE_DRAW",  "RETRACT_DRAW",
 #endif
     "REMOVE_PLAYER",
+    "CHEER",
+    "BEACON_PLACE",
+    "BEACON_DELETE",
+    "PLAN_ORDER",
+    "PLAN_CONNECT",
+    "PLAN_DELETE",
+    "PLAN_COMMIT",
 };
 
 /***********************************************************************************************
@@ -646,6 +665,9 @@ void EventClass::Execute(void)
     **	and NavCom to the values specified.
     */
     case MEGAMISSION_F:
+#ifndef REMASTER_BUILD
+        Plan_External_Event(Data.MegaMission_F.Whom.As_TARGET());
+#endif
         techno = Data.MegaMission_F.Whom.As_Techno();
         if (techno && techno->IsActive && techno->Is_Foot()) {
             ((FootClass*)techno)->IsFormationMove = true;
@@ -659,6 +681,9 @@ void EventClass::Execute(void)
         // Fall thru to next case...
 
     case MEGAMISSION:
+#ifndef REMASTER_BUILD
+        Plan_External_Event(Data.MegaMission.Whom.As_TARGET());
+#endif
         if (Debug_Print_Events) {
             printf("Whom:%x Tgt:%x Dest:%x ",
                    Data.MegaMission.Whom.As_TARGET(),
@@ -818,6 +843,9 @@ void EventClass::Execute(void)
     **	Request that the unit/infantry/aircraft go into idle mode.
     */
     case IDLE:
+#ifndef REMASTER_BUILD
+        Plan_External_Event(Data.Target.Whom.As_TARGET());
+#endif
         techno = Data.Target.Whom.As_Techno();
         if (techno != NULL && techno->IsActive && !techno->IsInLimbo && !techno->IsTethered
             && techno->What_Am_I() != RTTI_BUILDING) {
@@ -835,6 +863,9 @@ void EventClass::Execute(void)
     **	Request that the unit/infantry/aircraft scatter from its current location.
     */
     case SCATTER:
+#ifndef REMASTER_BUILD
+        Plan_External_Event(Data.Target.Whom.As_TARGET());
+#endif
         techno = Data.Target.Whom.As_Techno();
         if (techno != NULL && techno->Is_Foot() && techno->IsActive && !techno->IsInLimbo && !techno->IsTethered) {
             ((FootClass*)techno)->IsScattering = true;
@@ -1042,6 +1073,61 @@ void EventClass::Execute(void)
         Sound_Effect(VOC_INCOMING_MESSAGE);
         break;
 #endif
+
+    /*
+    **	Infantry of a house cheer.
+    */
+    case CHEER:
+#ifndef REMASTER_BUILD
+        Hotkey_Cheer_Execute(Houses.Raw_Ptr(ID));
+#endif
+        break;
+
+    /*
+    **	Place or remove a beacon.
+    */
+    case BEACON_PLACE:
+#ifndef REMASTER_BUILD
+        Beacon_Place_Event(Houses.Raw_Ptr(ID), Data.SellCell.Cell);
+#endif
+        break;
+
+    case BEACON_DELETE:
+#ifndef REMASTER_BUILD
+        Beacon_Delete_Event(Houses.Raw_Ptr(ID), Data.SellCell.Cell);
+#endif
+        break;
+
+    /*
+    **	Waypoint routes.
+    */
+    case PLAN_ORDER:
+#ifndef REMASTER_BUILD
+        Plan_Order_Event(Houses.Raw_Ptr(ID),
+                         Data.MegaMission.Whom.As_TARGET(),
+                         (int)Data.MegaMission.Mission,
+                         Data.MegaMission.Target.As_TARGET(),
+                         Data.MegaMission.Destination.As_TARGET());
+#endif
+        break;
+
+    case PLAN_CONNECT:
+#ifndef REMASTER_BUILD
+        Plan_Connect_Event(Houses.Raw_Ptr(ID), Data.NavCom.Whom.As_TARGET(), Data.NavCom.Where.As_TARGET());
+#endif
+        break;
+
+    case PLAN_DELETE:
+#ifndef REMASTER_BUILD
+        Plan_Delete_Event(Houses.Raw_Ptr(ID), Data.Target.Whom.As_TARGET());
+#endif
+        break;
+
+    case PLAN_COMMIT:
+#ifndef REMASTER_BUILD
+        Plan_Commit_Event(Houses.Raw_Ptr(ID));
+#endif
+        break;
 
     /*
     **	Default: do nothing.

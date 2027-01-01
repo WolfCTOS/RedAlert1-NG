@@ -57,6 +57,14 @@ struct ReplayHeaderType
 static char const ReplayMagic[4] = {'R', 'A', 'R', 'P'};
 static unsigned int const REPLAY_VERSION = 5;
 
+std::string Time_Stamp(void)
+{
+    time_t now = time(NULL);
+    char stamp[32];
+    strftime(stamp, sizeof(stamp), "%Y-%m-%d-%H-%M-%S", localtime(&now));
+    return stamp;
+}
+
 /*
 ** Is the current file one that was named by Start_Recording()?
 */
@@ -380,10 +388,7 @@ void Start_Recording(bool is_continued)
             return;
         }
 
-        time_t now = time(NULL);
-        char stamp[32];
-        strftime(stamp, sizeof(stamp), "%Y-%m-%d-%H-%M-%S", localtime(&now));
-        std::string name = std::string("game-") + stamp + ".replay";
+        std::string name = std::string("game-") + Time_Stamp() + ".replay";
         Session.RecordFile.Set_Name(name.c_str());
         Session.Record = true;
         IsAutoSaved = true;
