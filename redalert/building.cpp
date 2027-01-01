@@ -3616,7 +3616,8 @@ bool BuildingClass::Can_Capture(void) const
 
     // Only allow capturing of multiplayer-owned structures
     if (Session.Type != GAME_NORMAL) {
-        if (*this == STRUCT_V01 && !Class->NeedsEngineer) { // Check to fix exploit in specific map 'Tournament Ore Rift'
+        if (*this == STRUCT_V01
+            && !Class->NeedsEngineer) { // Check to fix exploit in specific map 'Tournament Ore Rift'
             can_capture = false;
         }
     }
@@ -5909,8 +5910,8 @@ void BuildingClass::Produce_Cash(void)
     assert(IsActive);
 
     CashProductionTimer = Class->ProduceCashDelay;
-    if (!House->Is_Passive() && Strength > 0 && Mission != MISSION_CONSTRUCTION
-        && Mission != MISSION_DECONSTRUCTION && (!Class->IsPowered || House->Power_Fraction() >= 1)) {
+    if (!House->Is_Passive() && Strength > 0 && Mission != MISSION_CONSTRUCTION && Mission != MISSION_DECONSTRUCTION
+        && (!Class->IsPowered || House->Power_Fraction() >= 1)) {
         int amount = Class->ProduceCashAmount;
         if (amount > 0) {
             House->Refund_Money(amount);

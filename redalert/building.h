@@ -233,14 +233,14 @@ public:
         , Factory(x)
         , CountDown(x)
         , CashProductionTimer(x)
-        , PlacementDelay(x) {};
+        , PlacementDelay(x){};
 #else
     BuildingClass(NoInitClass const& x)
         : TechnoClass(x)
         , Class(x)
         , CountDown(x)
         , CashProductionTimer(x)
-        , PlacementDelay(x) {};
+        , PlacementDelay(x){};
 #endif
     virtual ~BuildingClass(void);
     operator StructType(void) const

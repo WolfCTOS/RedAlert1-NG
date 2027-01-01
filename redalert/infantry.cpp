@@ -664,11 +664,9 @@ void InfantryClass::Per_Cell_Process(PCPType why)
                         tech->Renovate();
                     } else {
 #ifdef FIXIT_ENGINEER //	checked - ajw 9/28/98
-                        if (iscapturable
-                            && (is_tech || capture_tech || tech->Health_Ratio() <= EngineerCaptureLevel)) {
+                        if (iscapturable && (is_tech || capture_tech || tech->Health_Ratio() <= EngineerCaptureLevel)) {
 #else
-                        if (iscapturable
-                            && (is_tech || capture_tech || tech->Health_Ratio() <= Rule.ConditionRed)) {
+                        if (iscapturable && (is_tech || capture_tech || tech->Health_Ratio() <= Rule.ConditionRed)) {
 #endif
                             if (tech->Trigger.Is_Valid()) {
                                 tech->Trigger->Spring(TEVENT_PLAYER_ENTERED, this);
@@ -3104,9 +3102,9 @@ ActionType InfantryClass::What_Action(ObjectClass const* object) const
     }
 
     if (Class->IsCapture && action == ACTION_ATTACK) {
-        bool const captures_passive_tech =
-            object->What_Am_I() == RTTI_BUILDING && ((BuildingClass const*)object)->Class->IsCaptureable
-            && ((BuildingClass const*)object)->House->Is_Passive();
+        bool const captures_passive_tech = object->What_Am_I() == RTTI_BUILDING
+                                           && ((BuildingClass const*)object)->Class->IsCaptureable
+                                           && ((BuildingClass const*)object)->House->Is_Passive();
         if ((!House->Is_Ally(object) || captures_passive_tech)
             && (
                 // Disable capturing of helicopters			 (object->What_Am_I() == RTTI_AIRCRAFT && ((AircraftClass
