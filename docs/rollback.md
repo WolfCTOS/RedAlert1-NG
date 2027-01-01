@@ -99,7 +99,7 @@ vanillara -MINIMIZED -NOAUDIO -NOINTRO -LOCALHOST
 The process exits with code 0 on a pass and 1 on a failure, writes `ROLLBACK TEST PASS/FAIL` with
 rollbacks, maximum depth, predicted steps and snapshot/restore timings to the log, and keeps a
 `<log>.progress` file with the current frame. `REDALERT_ROLLBACK_TEST_FRAMES=<n>` stops after frame
-`n`. Only replays from this replay format (version 4) can be loaded. Frames whose recorded events
+`n`. Only replays from this replay format (version 5) can be loaded. Frames whose recorded events
 only come from the local player may not exercise a rollback; a two-player replay does.
 
 ### Unattended two-client network test

@@ -1300,22 +1300,6 @@ void UnitClass::Active_Click_With(ActionType action, CELL cell)
 #endif
 }
 
-void UnitClass::Player_Assign_Mission(MissionType mission, TARGET target, TARGET destination)
-{
-    assert(Units.ID(this) == ID);
-    assert(IsActive);
-
-    if (mission == MISSION_HARVEST) {
-        ArchiveTarget = TARGET_NONE;
-    } else if (mission == MISSION_ENTER) {
-        BuildingClass* building = As_Building(destination);
-        if (building != NULL && *building == STRUCT_REFINERY && building->In_Radio_Contact()) {
-            building->Transmit_Message(RADIO_OVER_OUT);
-        }
-    }
-    DriveClass::Player_Assign_Mission(mission, target, destination);
-}
-
 /***********************************************************************************************
  * UnitClass::Enter_Idle_Mode -- Unit enters idle mode state.                                  *
  *                                                                                             *
