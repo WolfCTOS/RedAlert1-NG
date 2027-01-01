@@ -3937,7 +3937,9 @@ void Rollback_Queue_Record_Frame(int frame,
 
 void Rollback_Queue_Stop_Game(void)
 {
+#ifdef NETWORKING
     Stop_Game();
+#endif
 }
 
 void Get_Queue_State(QueueStateType& state)
