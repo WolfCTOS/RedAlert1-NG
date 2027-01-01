@@ -102,6 +102,10 @@ public:
 
         REMOVE_PLAYER, // Another player left the game or lost the connection.
 
+        CHEER,         // Infantry of a house cheer.
+        BEACON_PLACE,  // Place a beacon at a cell.
+        BEACON_DELETE, // Remove the beacon of a house at a cell.
+
         LAST_EVENT, // one past the last event
     } EventType;
 

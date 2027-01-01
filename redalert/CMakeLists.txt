@@ -9,6 +9,7 @@ set(REDALERT_SRC
     base.cpp
     bbdata.cpp
     bdata.cpp
+    beacon.cpp
     bench.cpp
     bigcheck.cpp
     building.cpp

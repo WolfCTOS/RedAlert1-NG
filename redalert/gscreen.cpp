@@ -45,6 +45,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "beacon.h"
 #include "hotkeys.h"
 #include "replaybar.h"
 
@@ -371,6 +372,7 @@ void GScreenClass::Render(void)
     ** Runs every pass before the map is drawn, also when a replay plays and the input is skipped.
     */
     Hotkey_Follow_AI();
+    Beacon_Flag_AI();
 #endif
 
     // This is unnessasary surely?	ST - 10/16/96 2:30PM

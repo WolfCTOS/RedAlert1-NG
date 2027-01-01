@@ -96,6 +96,21 @@ static void Test_Table()
     CHECK(!HotkeyTable[HOTKEY_SCREENSHOT].IsShiftAllowed);
     CHECK(HotkeyTable[HOTKEY_SCREENSHOT].IsViewerAllowed);
 
+    CHECK(strcmp(HotkeyTable[HOTKEY_CHEER].IniName, "KeyCheer") == 0);
+    CHECK(HotkeyTable[HOTKEY_CHEER].Default == KN_C);
+    CHECK(!HotkeyTable[HOTKEY_CHEER].IsShiftAllowed);
+    CHECK(!HotkeyTable[HOTKEY_CHEER].IsViewerAllowed);
+
+    CHECK(strcmp(HotkeyTable[HOTKEY_BEACON].IniName, "KeyBeacon") == 0);
+    CHECK(HotkeyTable[HOTKEY_BEACON].Default == (KeyNumType)(KN_B | KN_CTRL_BIT));
+    CHECK(!HotkeyTable[HOTKEY_BEACON].IsShiftAllowed);
+    CHECK(!HotkeyTable[HOTKEY_BEACON].IsViewerAllowed);
+
+    CHECK(strcmp(HotkeyTable[HOTKEY_DELETE].IniName, "KeyDeleteBeacon") == 0);
+    CHECK(HotkeyTable[HOTKEY_DELETE].Default == KN_DELETE);
+    CHECK(!HotkeyTable[HOTKEY_DELETE].IsShiftAllowed);
+    CHECK(!HotkeyTable[HOTKEY_DELETE].IsViewerAllowed);
+
     CHECK(HotkeyTable[HOTKEY_CURSOR_POSITION].IniName != NULL);
     CHECK(strcmp(HotkeyTable[HOTKEY_CURSOR_POSITION].IniName, "KeyCursorPosition") == 0);
     CHECK(HotkeyTable[HOTKEY_CURSOR_POSITION].Default == KN_NONE);

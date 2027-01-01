@@ -49,6 +49,10 @@
 #include "replaybar.h"
 #include "msgbox.h"
 #include "event.h"
+#ifndef REMASTER_BUILD
+#include "beacon.h"
+#include "hotkeys.h"
+#endif
 
 #ifdef FIXIT_VERSION_3 //	Stalemate games.
 #include "wolstrng.h"
@@ -94,7 +98,10 @@ unsigned char EventClass::EventLength[EventClass::LAST_EVENT] = {
     0,                                         //	PROPOSE_DRAW
     0,                                         //	RETRACT_DRAW
 #endif
-    size_of(EventClass, Data.General), // REMOVE_PLAYER
+    size_of(EventClass, Data.General),   // REMOVE_PLAYER
+    0,                                   // CHEER
+    size_of(EventClass, Data.SellCell),  // BEACON_PLACE
+    size_of(EventClass, Data.SellCell),  // BEACON_DELETE
 };
 
 const char* EventClass::EventNames[EventClass::LAST_EVENT] = {
@@ -107,6 +114,9 @@ const char* EventClass::EventNames[EventClass::LAST_EVENT] = {
     "PROPOSE_DRAW",  "RETRACT_DRAW",
 #endif
     "REMOVE_PLAYER",
+    "CHEER",
+    "BEACON_PLACE",
+    "BEACON_DELETE",
 };
 
 /***********************************************************************************************
@@ -1028,6 +1038,30 @@ void EventClass::Execute(void)
         Sound_Effect(VOC_INCOMING_MESSAGE);
         break;
 #endif
+
+    /*
+    **	Infantry of a house cheer.
+    */
+    case CHEER:
+#ifndef REMASTER_BUILD
+        Hotkey_Cheer_Execute(Houses.Raw_Ptr(ID));
+#endif
+        break;
+
+    /*
+    **	Place or remove a beacon.
+    */
+    case BEACON_PLACE:
+#ifndef REMASTER_BUILD
+        Beacon_Place_Event(Houses.Raw_Ptr(ID), Data.SellCell.Cell);
+#endif
+        break;
+
+    case BEACON_DELETE:
+#ifndef REMASTER_BUILD
+        Beacon_Delete_Event(Houses.Raw_Ptr(ID), Data.SellCell.Cell);
+#endif
+        break;
 
     /*
     **	Default: do nothing.

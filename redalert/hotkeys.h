@@ -16,6 +16,7 @@
 #include "defines.h"
 #include "wwkeyboard.h"
 
+class HouseClass;
 class ObjectClass;
 
 /*
@@ -42,6 +43,8 @@ bool Hotkey_Is_Type_Select_Target(ObjectClass const* object);
 void Hotkey_Select_Combatants(bool is_shift);
 void Hotkey_Health_Nav(bool is_shift);
 void Hotkey_Deploy(void);
+void Hotkey_Cheer(void);
+void Hotkey_Cheer_Execute(HouseClass* house);
 void Hotkey_Detach(TARGET target, bool all);
 void Hotkey_Clear(void);
 

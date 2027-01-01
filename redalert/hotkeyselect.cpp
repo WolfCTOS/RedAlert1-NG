@@ -11,12 +11,17 @@
 // with this program. If not, see https://github.com/electronicarts/CnC_Remastered_Collection
 
 #include "function.h"
+#include "beacon.h"
 #include "hotkeylookup.h"
 #include "hotkeys.h"
 #include "options.h"
+#include <chrono>
 #include <vector>
 
 #ifndef REMASTER_BUILD
+
+static bool CheerUsed = false;
+static std::chrono::steady_clock::time_point CheerTime;
 
 /*
 ** A unit of the player can take part in hotkey selection. Buildings never do.
@@ -519,6 +524,8 @@ void Hotkey_Clear(void)
     HealthList.clear();
     HealthKept.clear();
     Hotkey_View_Clear();
+    Beacon_Clear();
+    CheerUsed = false;
 }
 
 /*
@@ -578,6 +585,45 @@ void Hotkey_Deploy(void)
 
     if (any_no_deploy && !any_deploy && has_mcv) {
         Speak(VOX_DEPLOY);
+    }
+}
+
+/*
+** Cheer.
+*/
+void Hotkey_Cheer(void)
+{
+    std::chrono::steady_clock::time_point const now = std::chrono::steady_clock::now();
+    if (CheerUsed && (now - CheerTime) < std::chrono::seconds(3)) {
+        return;
+    }
+    CheerUsed = true;
+    CheerTime = now;
+    OutList.Add(EventClass(EventClass::CHEER));
+}
+
+void Hotkey_Cheer_Execute(HouseClass* house)
+{
+    if (house == NULL || !house->IsActive) {
+        return;
+    }
+    for (int index = 0; index < Infantry.Count(); index++) {
+        InfantryClass* infantry = Infantry.Ptr(index);
+        if (infantry == NULL || !infantry->IsActive || infantry->IsInLimbo
+            || (HouseClass*)infantry->House != house) {
+            continue;
+        }
+        if (infantry->Strength <= 0 || Target_Legal(infantry->NavCom) || Target_Legal(infantry->TarCom)) {
+            continue;
+        }
+        if (infantry->IsDriving || infantry->IsFiring || infantry->IsProne || infantry->Class->IsDog) {
+            continue;
+        }
+        if (infantry->Doing != DO_NOTHING && infantry->Doing != DO_STAND_READY && infantry->Doing != DO_STAND_GUARD) {
+            continue;
+        }
+        DoType const gesture = (((unsigned)Frame + (unsigned)index) & 1) ? DO_GESTURE1 : DO_GESTURE2;
+        infantry->Do_Action(gesture);
     }
 }
 

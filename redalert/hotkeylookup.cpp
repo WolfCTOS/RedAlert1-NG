@@ -24,6 +24,9 @@ HotkeyInfo const HotkeyTable[HOTKEY_COUNT] = {
     {"KeyTabInfantry", (KeyNumType)(KN_E | KN_CTRL_BIT), false, false},
     {"KeyTabUnits", (KeyNumType)(KN_R | KN_CTRL_BIT), false, false},
     {"KeyScreenshot", (KeyNumType)(KN_S | KN_CTRL_BIT), false, true},
+    {"KeyCheer", KN_C, false, false},
+    {"KeyBeacon", (KeyNumType)(KN_B | KN_CTRL_BIT), false, false},
+    {"KeyDeleteBeacon", KN_DELETE, false, false},
     {"KeyCursorPosition", KN_NONE, false, true},
 };
 

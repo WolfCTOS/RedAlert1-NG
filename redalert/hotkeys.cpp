@@ -11,6 +11,7 @@
 // with this program. If not, see https://github.com/electronicarts/CnC_Remastered_Collection
 
 #include "function.h"
+#include "beacon.h"
 #include "hotkeylookup.h"
 #include "hotkeys.h"
 #include "options.h"
@@ -153,6 +154,20 @@ void Hotkey_Process(KeyNumType& input, KeyNumType key)
 
     case HOTKEY_SCREENSHOT:
         Hotkey_Screenshot();
+        break;
+
+    case HOTKEY_CHEER:
+        Hotkey_Cheer();
+        break;
+
+    case HOTKEY_BEACON:
+        Beacon_Toggle_Placement();
+        break;
+
+    case HOTKEY_DELETE:
+        if (!Beacon_Delete_Key()) {
+            return;
+        }
         break;
 
     case HOTKEY_CURSOR_POSITION:
