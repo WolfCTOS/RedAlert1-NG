@@ -65,6 +65,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "hotkeys.h"
 #include "replay.h"
 #include "replaybar.h"
 #include "spawner.h"
@@ -973,6 +974,13 @@ void Keyboard_Process(KeyNumType& input)
         Handle_View(3, action);
         input = KN_NONE;
     }
+
+    /*
+    **	Handle the hotkeys of the newer commands.
+    */
+#ifndef REMASTER_BUILD
+    Hotkey_Process(input, key);
+#endif
 
 #ifdef CHEAT_KEYS
     if (input != 0 && Debug_Flag && input && (input & KN_RLSE_BIT) == 0) {

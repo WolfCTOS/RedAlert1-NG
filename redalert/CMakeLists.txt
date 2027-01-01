@@ -61,6 +61,8 @@ set(REDALERT_SRC
     heap.cpp
     help.cpp
     hires.cpp
+    hotkeylookup.cpp
+    hotkeys.cpp
     house.cpp
     iconlist.cpp
     iconset.cpp

@@ -1,0 +1,203 @@
+#include "../redalert/hotkeylookup.h"
+#include <stdio.h>
+#include <string.h>
+
+static int Errors = 0;
+
+#define CHECK(condition)                                                                                               \
+    do {                                                                                                               \
+        if (!(condition)) {                                                                                            \
+            fprintf(stderr, "Line %d: %s is false\n", __LINE__, #condition);                                           \
+            Errors++;                                                                                                  \
+        }                                                                                                              \
+    } while (0)
+
+enum
+{
+    TEST_A,
+    TEST_SHIFT_A,
+    TEST_B,
+    TEST_C,
+    TEST_NONE,
+    TEST_COUNT
+};
+
+static HotkeyInfo const TestInfo[TEST_COUNT] = {
+    {"TestA", KN_A, true, true},
+    {"TestShiftA", (KeyNumType)(KN_A | KN_SHIFT_BIT), false, true},
+    {"TestB", KN_B, false, true},
+    {"TestC", KN_C, true, false},
+    {"TestNone", KN_NONE, true, true},
+};
+
+static KeyNumType const TestKeys[TEST_COUNT] = {
+    KN_A,
+    (KeyNumType)(KN_A | KN_SHIFT_BIT),
+    KN_B,
+    KN_C,
+    KN_NONE,
+};
+
+static void Test_Table()
+{
+    CHECK(HotkeyTable[HOTKEY_CURSOR_POSITION].IniName != NULL);
+    CHECK(strcmp(HotkeyTable[HOTKEY_CURSOR_POSITION].IniName, "KeyCursorPosition") == 0);
+    CHECK(HotkeyTable[HOTKEY_CURSOR_POSITION].Default == KN_NONE);
+    CHECK(!HotkeyTable[HOTKEY_CURSOR_POSITION].IsShiftAllowed);
+    CHECK(HotkeyTable[HOTKEY_CURSOR_POSITION].IsViewerAllowed);
+
+    KeyNumType keys[HOTKEY_COUNT] = {KN_A};
+    bool is_shift = true;
+    CHECK(Find_Hotkey(KN_A, keys, is_shift) == HOTKEY_CURSOR_POSITION);
+    CHECK(!is_shift);
+    CHECK(Find_Hotkey((KeyNumType)(KN_A | KN_SHIFT_BIT), keys, is_shift) == HOTKEY_NONE);
+}
+
+static void Test_Find_Hotkey()
+{
+    bool is_shift = true;
+
+    /*
+    ** An exact match, also with the VK bit.
+    */
+    CHECK(Find_Hotkey(KN_A, TestKeys, is_shift, TestInfo, TEST_COUNT) == TEST_A);
+    CHECK(!is_shift);
+    CHECK(Find_Hotkey((KeyNumType)(KN_A | WWKEY_VK_BIT), TestKeys, is_shift, TestInfo, TEST_COUNT) == TEST_A);
+    CHECK(!is_shift);
+    CHECK(Find_Hotkey((KeyNumType)(KN_A | KN_SHIFT_BIT | WWKEY_VK_BIT),
+                      TestKeys,
+                      is_shift,
+                      TestInfo,
+                      TEST_COUNT)
+          == TEST_SHIFT_A);
+    CHECK(!is_shift);
+
+    /*
+    ** Other modifiers, releases and mouse buttons do not match.
+    */
+    CHECK(Find_Hotkey((KeyNumType)(KN_A | KN_CTRL_BIT), TestKeys, is_shift, TestInfo, TEST_COUNT) == HOTKEY_NONE);
+    CHECK(Find_Hotkey((KeyNumType)(KN_A | KN_ALT_BIT), TestKeys, is_shift, TestInfo, TEST_COUNT) == HOTKEY_NONE);
+    CHECK(Find_Hotkey((KeyNumType)(KN_A | KN_RLSE_BIT), TestKeys, is_shift, TestInfo, TEST_COUNT) == HOTKEY_NONE);
+    CHECK(Find_Hotkey((KeyNumType)(KN_A | KN_SHIFT_BIT | KN_RLSE_BIT), TestKeys, is_shift, TestInfo, TEST_COUNT)
+          == HOTKEY_NONE);
+    CHECK(Find_Hotkey((KeyNumType)(KN_A | WWKEY_BTN_BIT), TestKeys, is_shift, TestInfo, TEST_COUNT) == HOTKEY_NONE);
+    CHECK(Find_Hotkey((KeyNumType)(KN_LMOUSE | WWKEY_BTN_BIT), TestKeys, is_shift, TestInfo, TEST_COUNT)
+          == HOTKEY_NONE);
+    CHECK(Find_Hotkey((KeyNumType)(KN_A | KN_CTRL_BIT | KN_SHIFT_BIT), TestKeys, is_shift, TestInfo, TEST_COUNT)
+          == HOTKEY_NONE);
+    CHECK(!is_shift);
+
+    /*
+    ** KN_NONE bindings never match.
+    */
+    CHECK(Find_Hotkey(KN_NONE, TestKeys, is_shift, TestInfo, TEST_COUNT) == HOTKEY_NONE);
+    CHECK(Find_Hotkey((KeyNumType)WWKEY_VK_BIT, TestKeys, is_shift, TestInfo, TEST_COUNT) == HOTKEY_NONE);
+    CHECK(Find_Hotkey((KeyNumType)KN_SHIFT_BIT, TestKeys, is_shift, TestInfo, TEST_COUNT) == HOTKEY_NONE);
+    CHECK(Find_Hotkey((KeyNumType)(KN_NONE | KN_SHIFT_BIT), TestKeys, is_shift, TestInfo, TEST_COUNT) == HOTKEY_NONE);
+    CHECK(!is_shift);
+
+    /*
+    ** The Shift variant is only for rows that allow it, and only without an exact match.
+    */
+    CHECK(Find_Hotkey((KeyNumType)(KN_B | KN_SHIFT_BIT), TestKeys, is_shift, TestInfo, TEST_COUNT) == HOTKEY_NONE);
+    CHECK(!is_shift);
+    CHECK(Find_Hotkey(KN_C, TestKeys, is_shift, TestInfo, TEST_COUNT) == TEST_C);
+    CHECK(!is_shift);
+    CHECK(Find_Hotkey((KeyNumType)(KN_C | KN_SHIFT_BIT), TestKeys, is_shift, TestInfo, TEST_COUNT) == TEST_C);
+    CHECK(is_shift);
+    CHECK(Find_Hotkey((KeyNumType)(KN_C | KN_SHIFT_BIT | WWKEY_VK_BIT),
+                      TestKeys,
+                      is_shift,
+                      TestInfo,
+                      TEST_COUNT)
+          == TEST_C);
+    CHECK(is_shift);
+    CHECK(Find_Hotkey((KeyNumType)(KN_A | KN_SHIFT_BIT), TestKeys, is_shift, TestInfo, TEST_COUNT) == TEST_SHIFT_A);
+    CHECK(!is_shift);
+}
+
+static void Test_Release()
+{
+    CHECK(Is_Hotkey_Release((KeyNumType)(KN_A | KN_RLSE_BIT), KN_A));
+    CHECK(Is_Hotkey_Release(
+        (KeyNumType)(KN_A | KN_RLSE_BIT | KN_SHIFT_BIT | KN_CTRL_BIT | KN_ALT_BIT | WWKEY_VK_BIT),
+        KN_A));
+    CHECK(Is_Hotkey_Release((KeyNumType)(KN_A | KN_RLSE_BIT), (KeyNumType)(KN_A | KN_SHIFT_BIT)));
+    CHECK(!Is_Hotkey_Release(KN_A, KN_A));
+    CHECK(!Is_Hotkey_Release((KeyNumType)(KN_B | KN_RLSE_BIT), KN_A));
+    CHECK(!Is_Hotkey_Release((KeyNumType)(KN_A | KN_RLSE_BIT), KN_NONE));
+    CHECK(!Is_Hotkey_Release((KeyNumType)KN_RLSE_BIT, KN_NONE));
+}
+
+static void Test_Repeat()
+{
+    HotkeyRepeatClass repeat;
+    CHECK(!repeat.Is_Repeat(KN_A, 0));
+    CHECK(repeat.Is_Repeat(KN_A, 1));
+    CHECK(repeat.Is_Repeat((KeyNumType)(KN_A | WWKEY_VK_BIT), 20));
+    CHECK(repeat.Is_Repeat((KeyNumType)(KN_A | KN_CTRL_BIT | KN_SHIFT_BIT), 40));
+
+    /*
+    ** A release ends a hold, also when it has modifiers. A release of another key and a mouse
+    ** button leave the state alone.
+    */
+    CHECK(!repeat.Is_Repeat((KeyNumType)(KN_A | KN_RLSE_BIT | WWKEY_VK_BIT), 50));
+    CHECK(!repeat.Is_Repeat(KN_A, 60));
+    CHECK(repeat.Is_Repeat(KN_A, 61));
+
+    HotkeyRepeatClass other;
+    CHECK(!other.Is_Repeat(KN_A, 0));
+    CHECK(!other.Is_Repeat((KeyNumType)(KN_B | KN_RLSE_BIT), 1));
+    CHECK(other.Is_Repeat(KN_A, 2));
+    CHECK(!other.Is_Repeat((KeyNumType)(KN_LMOUSE | WWKEY_BTN_BIT), 3));
+    CHECK(other.Is_Repeat(KN_A, 4));
+    CHECK(!other.Is_Repeat((KeyNumType)(KN_LMOUSE | KN_RLSE_BIT | WWKEY_BTN_BIT), 5));
+    CHECK(other.Is_Repeat(KN_A, 6));
+    CHECK(!other.Is_Repeat(KN_NONE, 7));
+    CHECK(other.Is_Repeat(KN_A, 8));
+
+    /*
+    ** A press of another key becomes the previous press.
+    */
+    HotkeyRepeatClass changed;
+    CHECK(!changed.Is_Repeat(KN_A, 0));
+    CHECK(!changed.Is_Repeat(KN_B, 1));
+    CHECK(!changed.Is_Repeat(KN_A, 2));
+    CHECK(changed.Is_Repeat(KN_A, 3));
+
+    /*
+    ** The time limit, and a repeat refreshes it.
+    */
+    HotkeyRepeatClass limit;
+    CHECK(!limit.Is_Repeat(KN_A, 0));
+    CHECK(limit.Is_Repeat(KN_A, 1100));
+    CHECK(limit.Is_Repeat(KN_A, 2200));
+    CHECK(!limit.Is_Repeat(KN_A, 3301));
+
+    HotkeyRepeatClass late;
+    CHECK(!late.Is_Repeat(KN_A, 0));
+    CHECK(!late.Is_Repeat(KN_A, 1101));
+    CHECK(late.Is_Repeat(KN_A, 1102));
+
+    /*
+    ** Unsigned subtraction works when the clock wraps around.
+    */
+    HotkeyRepeatClass wrap;
+    unsigned const start = 0xFFFFFF00u;
+    CHECK(!wrap.Is_Repeat(KN_A, start));
+    CHECK(wrap.Is_Repeat(KN_A, start + 1000));
+    CHECK(wrap.Is_Repeat(KN_A, start + 2000));
+    CHECK(!wrap.Is_Repeat(KN_A, start + 3101));
+}
+
+int main()
+{
+    Test_Table();
+    Test_Find_Hotkey();
+    Test_Release();
+    Test_Repeat();
+    if (Errors == 0) {
+        printf("All hotkey lookup tests passed\n");
+    }
+    return Errors != 0;
+}
