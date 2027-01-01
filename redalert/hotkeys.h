@@ -55,6 +55,7 @@ void Hotkey_Tab_Structures(void);
 void Hotkey_Tab_Defenses(void);
 void Hotkey_Tab_Infantry(void);
 void Hotkey_Tab_Units(void);
+void Hotkey_Screenshot(void);
 void Hotkey_View_Detach(TARGET target, bool all);
 void Hotkey_View_Clear(void);
 

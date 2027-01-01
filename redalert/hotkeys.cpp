@@ -137,6 +137,10 @@ void Hotkey_Process(KeyNumType& input, KeyNumType key)
         Hotkey_Tab_Units();
         break;
 
+    case HOTKEY_SCREENSHOT:
+        Hotkey_Screenshot();
+        break;
+
     case HOTKEY_CURSOR_POSITION:
         Hotkey_Cursor_Position();
         break;

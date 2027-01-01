@@ -12,7 +12,12 @@
 
 #include "function.h"
 #include "hotkeys.h"
+#include "replay.h"
+#include "common/paths.h"
+#include "common/rawfile.h"
+#include "common/video.h"
 #include <chrono>
+#include <string>
 
 #ifndef REMASTER_BUILD
 
@@ -291,6 +296,33 @@ void Hotkey_Tab_Infantry(void)
 void Hotkey_Tab_Units(void)
 {
     Hotkey_Tab(TAB_UNITS);
+}
+
+/*
+** Screenshot.
+*/
+void Hotkey_Screenshot(void)
+{
+#ifdef SDL3_BUILD
+    std::string const directory = Paths.User_Path();
+    std::string const stamp = Time_Stamp();
+    char name[80];
+    snprintf(name, sizeof(name), "screenshot-%s.png", stamp.c_str());
+    for (int number = 2;; number++) {
+        std::string const path = Paths.Concatenate_Paths(directory.c_str(), name);
+        if (!RawFileClass(path.c_str()).Is_Available()) {
+            break;
+        }
+        snprintf(name, sizeof(name), "screenshot-%s-%d.png", stamp.c_str(), number);
+    }
+
+    std::string const path = Paths.Concatenate_Paths(directory.c_str(), name);
+    if (Save_Video_Screenshot(path.c_str())) {
+        Hotkey_Message(name);
+        return;
+    }
+#endif
+    Hotkey_Message("The screenshot could not be saved");
 }
 
 void Hotkey_View_Detach(TARGET target, bool all)

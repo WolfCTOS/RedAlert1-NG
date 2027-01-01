@@ -48,7 +48,9 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
+#include <string>
 #include <vector>
 
 extern WWKeyboardClass* Keyboard;
@@ -1144,6 +1146,32 @@ static void Release_Video_Layer()
 }
 
 /*
+** A screenshot is taken while a frame is drawn, since the renderer is the only place where the whole
+** picture exists.
+*/
+static bool screenshotPending = false;
+static bool screenshotSaved = false;
+static std::string screenshotFile;
+
+static bool Save_Screenshot()
+{
+    /*
+    ** Only the picture of the game, without the black bars around it.
+    */
+    SDL_Rect const rect = {(int)render_dst.x, (int)render_dst.y, (int)render_dst.w, (int)render_dst.h};
+    SDL_Surface* surface = SDL_RenderReadPixels(renderer, &rect);
+    if (surface == nullptr) {
+        return false;
+    }
+    bool const saved = SDL_SavePNG(surface, screenshotFile.c_str());
+    SDL_DestroySurface(surface);
+    if (!saved) {
+        remove(screenshotFile.c_str());
+    }
+    return saved;
+}
+
+/*
 ** VideoSurfaceSDL3
 */
 class VideoSurfaceSDL3;
@@ -1246,6 +1274,9 @@ public:
 
     void RenderSurface()
     {
+        bool const screenshot = screenshotPending;
+        screenshotPending = false;
+
         if (windowSurface != nullptr) {
             SDL_BlitSurface(surface, NULL, windowSurface, NULL);
         }
@@ -1273,9 +1304,9 @@ public:
             } else {
                 SDL_ShowCursor();
             }
-        } else if (windowSurface != nullptr && !Get_Mouse_State() && hwcursor.Surface != nullptr) {
+        } else if (!screenshot && windowSurface != nullptr && !Get_Mouse_State() && hwcursor.Surface != nullptr) {
             /*
-            ** Draw software emulated cursor.
+            ** Draw software emulated cursor. It is left out of a screenshot.
             */
             int x, y;
             SDL_Rect dst;
@@ -1298,8 +1329,11 @@ public:
         SDL_RenderClear(renderer);
         SDL_RenderTexture(renderer, texture, NULL, &render_dst);
         videoLayer.Render(surface);
-        if (windowSurface == nullptr) {
+        if (windowSurface == nullptr && !screenshot) {
             videoLayer.Render_Cursor(render_dst.w / surface->w, render_dst.h / surface->h);
+        }
+        if (screenshot) {
+            screenshotSaved = Save_Screenshot();
         }
         SDL_RenderPresent(renderer);
     }
@@ -1316,6 +1350,26 @@ void Video_Render_Frame()
     if (frontSurface) {
         frontSurface->RenderSurface();
     }
+}
+
+bool Save_Video_Screenshot(const char* file_name)
+{
+    if (renderer == nullptr || window == nullptr || frontSurface == nullptr || file_name == nullptr
+        || file_name[0] == '\0') {
+        return false;
+    }
+    /*
+    ** A minimized or hidden window can have nothing to read.
+    */
+    if (SDL_GetWindowFlags(window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN)) {
+        return false;
+    }
+    screenshotFile = file_name;
+    screenshotSaved = false;
+    screenshotPending = true;
+    Video_Render_Frame();
+    screenshotPending = false;
+    return screenshotSaved;
 }
 
 /*

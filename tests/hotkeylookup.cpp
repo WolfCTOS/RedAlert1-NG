@@ -91,6 +91,11 @@ static void Test_Table()
     CHECK(!HotkeyTable[HOTKEY_TAB_UNITS].IsShiftAllowed);
     CHECK(!HotkeyTable[HOTKEY_TAB_UNITS].IsViewerAllowed);
 
+    CHECK(strcmp(HotkeyTable[HOTKEY_SCREENSHOT].IniName, "KeyScreenshot") == 0);
+    CHECK(HotkeyTable[HOTKEY_SCREENSHOT].Default == (KeyNumType)(KN_S | KN_CTRL_BIT));
+    CHECK(!HotkeyTable[HOTKEY_SCREENSHOT].IsShiftAllowed);
+    CHECK(HotkeyTable[HOTKEY_SCREENSHOT].IsViewerAllowed);
+
     CHECK(HotkeyTable[HOTKEY_CURSOR_POSITION].IniName != NULL);
     CHECK(strcmp(HotkeyTable[HOTKEY_CURSOR_POSITION].IniName, "KeyCursorPosition") == 0);
     CHECK(HotkeyTable[HOTKEY_CURSOR_POSITION].Default == KN_NONE);

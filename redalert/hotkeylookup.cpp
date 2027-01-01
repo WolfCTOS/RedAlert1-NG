@@ -23,6 +23,7 @@ HotkeyInfo const HotkeyTable[HOTKEY_COUNT] = {
     {"KeyTabDefenses", (KeyNumType)(KN_W | KN_CTRL_BIT), false, false},
     {"KeyTabInfantry", (KeyNumType)(KN_E | KN_CTRL_BIT), false, false},
     {"KeyTabUnits", (KeyNumType)(KN_R | KN_CTRL_BIT), false, false},
+    {"KeyScreenshot", (KeyNumType)(KN_S | KN_CTRL_BIT), false, true},
     {"KeyCursorPosition", KN_NONE, false, true},
 };
 
