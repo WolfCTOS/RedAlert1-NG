@@ -105,6 +105,10 @@ public:
         CHEER,         // Infantry of a house cheer.
         BEACON_PLACE,  // Place a beacon at a cell.
         BEACON_DELETE, // Remove the beacon of a house at a cell.
+        PLAN_ORDER,    // Add an order to the route of a unit.
+        PLAN_CONNECT,  // Make a loop or follow the route of another unit.
+        PLAN_DELETE,   // Remove the orders of a node from the routes of a house.
+        PLAN_COMMIT,   // Carry out the orders that were planned.
 
         LAST_EVENT, // one past the last event
     } EventType;

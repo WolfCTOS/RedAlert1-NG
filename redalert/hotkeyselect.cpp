@@ -15,6 +15,7 @@
 #include "hotkeylookup.h"
 #include "hotkeys.h"
 #include "options.h"
+#include "planning.h"
 #include <chrono>
 #include <vector>
 
@@ -499,6 +500,7 @@ void Hotkey_Health_Nav(bool is_shift)
 void Hotkey_Detach(TARGET target, bool all)
 {
     Hotkey_View_Detach(target, all);
+    Plan_Detach(target, all);
     if (!all) {
         return;
     }
@@ -525,6 +527,7 @@ void Hotkey_Clear(void)
     HealthKept.clear();
     Hotkey_View_Clear();
     Beacon_Clear();
+    Plan_Clear();
     CheerUsed = false;
 }
 
@@ -533,6 +536,11 @@ void Hotkey_Clear(void)
 */
 void Hotkey_Deploy(void)
 {
+    if (Plan_Is_Active()) {
+        Plan_Refuse();
+        return;
+    }
+
     bool any_no_deploy = false;
     bool any_deploy = false;
     bool has_mcv = false;

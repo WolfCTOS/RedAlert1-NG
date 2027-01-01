@@ -93,6 +93,9 @@
 
 #include "function.h"
 #include "spawnhouse.h"
+#ifndef REMASTER_BUILD
+#include "planning.h"
+#endif
 
 /***********************************************************************************************
  * _Counts_As_Civ_Evac -- Is the specified object a candidate for civilian evac logic?         *
@@ -2374,6 +2377,12 @@ void AircraftClass::Player_Assign_Mission(MissionType mission, TARGET target, TA
             Response_Move();
         }
     }
+#ifndef REMASTER_BUILD
+    if (Plan_Is_Active()) {
+        Plan_Refuse();
+        return;
+    }
+#endif
     Queue_Mission(TargetClass(this), mission, target, destination);
 }
 

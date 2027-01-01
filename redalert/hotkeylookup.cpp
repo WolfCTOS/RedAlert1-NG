@@ -27,6 +27,7 @@ HotkeyInfo const HotkeyTable[HOTKEY_COUNT] = {
     {"KeyCheer", KN_C, false, false},
     {"KeyBeacon", (KeyNumType)(KN_B | KN_CTRL_BIT), false, false},
     {"KeyDeleteBeacon", KN_DELETE, false, false},
+    {"KeyPlanningMode", KN_Z, false, false},
     {"KeyCursorPosition", KN_NONE, false, true},
 };
 

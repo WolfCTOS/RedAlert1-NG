@@ -101,6 +101,8 @@ set(REDALERT_SRC
     odata.cpp
     options.cpp
     overlay.cpp
+    planning.cpp
+    planroute.cpp
     power.cpp
     profile.cpp
     queue.cpp

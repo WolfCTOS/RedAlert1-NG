@@ -111,6 +111,11 @@ static void Test_Table()
     CHECK(!HotkeyTable[HOTKEY_DELETE].IsShiftAllowed);
     CHECK(!HotkeyTable[HOTKEY_DELETE].IsViewerAllowed);
 
+    CHECK(strcmp(HotkeyTable[HOTKEY_PLAN].IniName, "KeyPlanningMode") == 0);
+    CHECK(HotkeyTable[HOTKEY_PLAN].Default == KN_Z);
+    CHECK(!HotkeyTable[HOTKEY_PLAN].IsShiftAllowed);
+    CHECK(!HotkeyTable[HOTKEY_PLAN].IsViewerAllowed);
+
     CHECK(HotkeyTable[HOTKEY_CURSOR_POSITION].IniName != NULL);
     CHECK(strcmp(HotkeyTable[HOTKEY_CURSOR_POSITION].IniName, "KeyCursorPosition") == 0);
     CHECK(HotkeyTable[HOTKEY_CURSOR_POSITION].Default == KN_NONE);

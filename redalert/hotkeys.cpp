@@ -15,6 +15,7 @@
 #include "hotkeylookup.h"
 #include "hotkeys.h"
 #include "options.h"
+#include "planning.h"
 #include "spawner.h"
 #include "txtlabel.h"
 #include <chrono>
@@ -88,6 +89,13 @@ void Hotkey_Process(KeyNumType& input, KeyNumType key)
     */
     if (Is_Hotkey_Release(key, OptionsClass::HotkeyKeys[HOTKEY_SELECT_TYPE])) {
         if (Hotkey_Type_Select_Release(Milliseconds())) {
+            input = KN_NONE;
+        }
+        return;
+    }
+
+    if (Is_Hotkey_Release(key, OptionsClass::HotkeyKeys[HOTKEY_PLAN])) {
+        if (Plan_Release()) {
             input = KN_NONE;
         }
         return;
@@ -168,6 +176,10 @@ void Hotkey_Process(KeyNumType& input, KeyNumType key)
         if (!Beacon_Delete_Key()) {
             return;
         }
+        break;
+
+    case HOTKEY_PLAN:
+        Plan_Press();
         break;
 
     case HOTKEY_CURSOR_POSITION:

@@ -39,6 +39,9 @@
 #include "factory.h"
 #include "logic.h"
 #include "vortex.h"
+#ifndef REMASTER_BUILD
+#include "planning.h"
+#endif
 
 static unsigned FramesPerSecond = 0;
 
@@ -210,6 +213,10 @@ void LogicClass::Debug_Dump(MonoClass* mono) const
 void LogicClass::AI(void)
 {
     int index;
+
+#ifndef REMASTER_BUILD
+    Plan_AI();
+#endif
 
     FramesPerSecond++;
 

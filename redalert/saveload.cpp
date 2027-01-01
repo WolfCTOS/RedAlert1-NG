@@ -58,6 +58,7 @@
 #include "spawner.h"
 #ifndef REMASTER_BUILD
 #include "beacon.h"
+#include "planning.h"
 #endif
 
 #ifdef REMASTER_BUILD
@@ -365,8 +366,10 @@ static void Put_All(Pipe& pipe, int save_net)
 #ifndef REMASTER_BUILD
     /*
     ** Beacons come last, in a block of their own so that more kinds of data can be added to it.
+    ** The waypoint routes follow in a block of their own.
     */
     Beacon_Save(pipe);
+    Plan_Save(pipe);
 #endif
 
     pipe.Flush();
@@ -740,9 +743,14 @@ static void Get_All(Straw& straw, int& load_net)
 
 #ifndef REMASTER_BUILD
     /*
-    ** Beacons come last. Older saves end before their block.
+    ** Beacons come last, and the waypoint routes after them. Older saves end before both
+    ** blocks, and a save without a beacon block has no route block either.
     */
-    Beacon_Load(straw);
+    if (Beacon_Load(straw)) {
+        Plan_Load(straw);
+    } else {
+        Plan_Clear();
+    }
 #endif
 }
 

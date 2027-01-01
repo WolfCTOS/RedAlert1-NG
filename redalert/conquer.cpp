@@ -66,6 +66,9 @@
 
 #include "function.h"
 #include "hotkeys.h"
+#ifndef REMASTER_BUILD
+#include "planning.h"
+#endif
 #include "replay.h"
 #include "replaybar.h"
 #include "spawner.h"
@@ -649,6 +652,11 @@ void Keyboard_Process(KeyNumType& input)
     **	All selected units will go into idle mode.
     */
     if (key != 0 && key == Options.KeyStop) {
+#ifndef REMASTER_BUILD
+        if (Plan_Is_Active()) {
+            Plan_Refuse();
+        } else
+#endif
         if (CurrentObject.Count()) {
             for (index = 0; index < CurrentObject.Count(); index++) {
                 ObjectClass const* tech = CurrentObject[index];
@@ -666,6 +674,11 @@ void Keyboard_Process(KeyNumType& input)
     **	All selected units will attempt to go into guard area mode.
     */
     if (key != 0 && key == Options.KeyGuard) {
+#ifndef REMASTER_BUILD
+        if (Plan_Is_Active()) {
+            Plan_Refuse();
+        } else
+#endif
         if (CurrentObject.Count()) {
             for (index = 0; index < CurrentObject.Count(); index++) {
                 ObjectClass const* tech = CurrentObject[index];
@@ -682,6 +695,11 @@ void Keyboard_Process(KeyNumType& input)
     **	All selected units will attempt to scatter.
     */
     if (key != 0 && key == Options.KeyScatter) {
+#ifndef REMASTER_BUILD
+        if (Plan_Is_Active()) {
+            Plan_Refuse();
+        } else
+#endif
         if (CurrentObject.Count()) {
             for (index = 0; index < CurrentObject.Count(); index++) {
                 ObjectClass const* tech = CurrentObject[index];

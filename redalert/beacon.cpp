@@ -544,36 +544,36 @@ void Beacon_Save(Pipe& pipe)
     }
 }
 
-void Beacon_Load(Straw& straw)
+bool Beacon_Load(Straw& straw)
 {
     Beacon_Clear();
 
     uint32_t magic = 0;
     if (!straw.Get(magic) || magic != BEACON_SAVE_MAGIC) {
-        return;
+        return false;
     }
     uint32_t size = 0;
     if (!straw.Get(size) || size < 8 || size > BEACON_SAVE_MAX_SIZE) {
-        return;
+        return false;
     }
 
     uint32_t version = 0;
     if (!straw.Get(version)) {
-        return;
+        return false;
     }
     if (version != BEACON_SAVE_VERSION) {
         Discard_Bytes(straw, size - 4);
-        return;
+        return true;
     }
 
     uint32_t count = 0;
     if (!straw.Get(count)) {
-        return;
+        return false;
     }
     uint32_t const max_count = (uint32_t)(HOUSE_COUNT * MAX_BEACONS_PER_HOUSE);
     if (count > max_count || 8 + count * 12 > size) {
         Discard_Bytes(straw, size - 8);
-        return;
+        return true;
     }
 
     for (uint32_t index = 0; index < count; index++) {
@@ -581,7 +581,7 @@ void Beacon_Load(Straw& straw)
         uint32_t cellValue = 0;
         uint32_t frameValue = 0;
         if (!straw.Get(houseValue) || !straw.Get(cellValue) || !straw.Get(frameValue)) {
-            return;
+            return false;
         }
         if (houseValue >= (uint32_t)HOUSE_COUNT || cellValue > 0x7FFF) {
             continue;
@@ -610,6 +610,7 @@ void Beacon_Load(Straw& straw)
     if (size > used) {
         Discard_Bytes(straw, size - used);
     }
+    return true;
 }
 
 #endif
