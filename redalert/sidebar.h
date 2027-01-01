@@ -171,6 +171,7 @@ public:
                  bool via_capture); // Added via_capture for new sidebar functionality. ST - 9/24/2019 3:15PM
         bool Abandon_Production(int factory);
         bool Scroll(bool up);
+        void Scroll_To(int index);
         bool AI(KeyNumType& input, int x, int y);
         void Draw_It(bool complete);
         void One_Time(int id);

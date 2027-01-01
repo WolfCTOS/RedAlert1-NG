@@ -51,8 +51,6 @@ bool Debug_Icon = false;
 bool Debug_Flag = false;
 bool Debug_Lose = false;
 bool Debug_Win = false;
-bool Debug_Map = false;      // true = map editor mode
-bool Debug_Passable = false; // true = show passable/impassable terrain
 bool Debug_Unshroud = false; // true = hide the shroud
 bool Debug_Threat = false;
 bool Debug_Find_Path = false;
@@ -208,7 +206,6 @@ bool GameInFocus = false;
 */
 PKey FastKey;
 #ifdef CHEAT_KEYS
-PKey SlowKey;
 #endif
 
 #ifdef FIXIT_NAME_OVERRIDE
@@ -414,11 +411,7 @@ ThemeClass Theme;
 /***************************************************************************
 **	This is the main control class for the map.
 */
-#ifdef SCENARIO_EDITOR
-MapEditClass Map;
-#else
 MouseClass Map;
-#endif
 
 /**************************************************************************
 **	The running game score is handled by this class (and member functions).
@@ -474,13 +467,6 @@ bool GameActive;
 */
 int LParam;
 
-#ifdef SCENARIO_EDITOR
-/***************************************************************************
-** The currently-selected cell for the Scenario Editor
-*/
-CELL CurrentCell = 0;
-#endif
-
 /***************************************************************************
 **	Most of the text in the game will use the six point font. These are the
 **	pointers to the fonts. If it is NULL, then the font hasn't been loaded
@@ -491,7 +477,7 @@ void const* MapFontPtr;     // Standard very small font.
 void const* TypeFontPtr;    // Teletype font for mission briefings.
 void const* Font3Ptr;       // Standard very small font.
 void const* Font6Ptr;       // Standard small font.
-void const* EditorFont;     // Font used for scenario editor.
+void const* EditorFont;     // The small EDITFNT font.
 void const* Font8Ptr;       // 8 point proportional.
 void const* FontLEDPtr;     // LED fixed point font.
 void const* VCRFontPtr;     // VCR font pointer.
