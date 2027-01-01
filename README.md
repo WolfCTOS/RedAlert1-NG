@@ -187,6 +187,35 @@ KeyZoomIn=75
 KeyZoomOut=78
 ```
 
+#### Hotkeys from Yuri's Revenge in VanillaRA
+
+All keys of the original game stay the same. These are new:
+
+| Key | Setting | Action |
+| --- | --- | --- |
+| W | `KeySelectType` | Select the units of the same type as the selected ones on the screen, and on the whole map if you press it again. Hold it while you click or drag to select all units of those types on the screen |
+| V | `KeySelectCombatants` | Select your combat units on the screen, and on the whole map if you press it again |
+| J | `KeyHealthNav` | Go through the critical, damaged and healthy units of the selection, or of the screen if nothing is selected |
+| D | `KeyDeploy` | Deploy the selected units: MCVs, minelayers, loaded transports and so on |
+| Ctrl+F | `KeyFollow` | Keep the view on the selected unit. Press it again or move the view to stop |
+| M | `KeyRadarEvent` | Go to the last place where your base was attacked, a unit was lost or reinforcements arrived. Press it again quickly to go further back |
+| Ctrl+Q | `KeyTabStructures` | Scroll the sidebar to the structures, and place one if it is ready |
+| Ctrl+W | `KeyTabDefenses` | Scroll the sidebar to the defenses, and place one if it is ready |
+| Ctrl+E | `KeyTabInfantry` | Scroll the sidebar to the infantry |
+| Ctrl+R | `KeyTabUnits` | Scroll the sidebar to the vehicles, ships and aircraft |
+| Ctrl+S | `KeyScreenshot` | Save a picture of the game as `screenshot-<date>-<time>.png` in the directory of the save games |
+| None | `KeyCursorPosition` | Show the map cell under the mouse |
+
+Shift+V and Shift+J add to the selection. Spectators and replay viewers can only use the follow, radar event, screenshot and cell keys.
+
+The keys are set in the `[SDLHotkeys]` section of `redalert.ini`, with their SDL scan codes. Add 256 for Shift, 512 for Ctrl and 1024 for Alt. 0 turns a key off. A new key does nothing if you already use it for something else:
+
+```ini
+[SDLHotkeys]
+KeyFollow=521
+KeyCursorPosition=14
+```
+
 #### Replays in VanillaRA
 
 Every campaign, skirmish and multiplayer game, whether it is started from the menu or by a client, is recorded to a `game-<date>-<time>.replay` file in the directory of the save games. To play one back, choose _Load Game/Replay_ in the main menu. Each mission or restart gets its own file, and a recording ends when a saved game is loaded.

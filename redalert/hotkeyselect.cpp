@@ -339,6 +339,14 @@ void Hotkey_Type_Select_Toggle(ObjectClass* object)
     }
 }
 
+/*
+** Does a click on this object select its type now?
+*/
+bool Hotkey_Is_Type_Select_Target(ObjectClass const* object)
+{
+    return Hotkey_Is_Type_Selecting() && Is_Player_Unit(object);
+}
+
 void Hotkey_Type_Select_Click(ObjectClass* object)
 {
     if (!Hotkey_Is_Type_Selecting() || !Is_Player_Unit(object)) {

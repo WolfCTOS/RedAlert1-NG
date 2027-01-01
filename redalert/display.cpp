@@ -4001,6 +4001,15 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
 
         } else {
 
+#ifndef REMASTER_BUILD
+            /*
+            ** Without this a click on a selected unit would do nothing, or give it an order.
+            */
+            if (action != ACTION_TOGGLE_SELECT && Hotkey_Is_Type_Select_Target(object)) {
+                action = ACTION_SELECT;
+            }
+#endif
+
             /*
             **	Toggle the select state of the object.
             */

@@ -38,6 +38,7 @@ bool Hotkey_Is_Type_Selecting(void);
 void Hotkey_Type_Select_Band(void);
 void Hotkey_Type_Select_Toggle(ObjectClass* object);
 void Hotkey_Type_Select_Click(ObjectClass* object);
+bool Hotkey_Is_Type_Select_Target(ObjectClass const* object);
 void Hotkey_Select_Combatants(bool is_shift);
 void Hotkey_Health_Nav(bool is_shift);
 void Hotkey_Deploy(void);
