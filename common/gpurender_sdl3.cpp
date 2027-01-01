@@ -36,6 +36,7 @@ struct GpuBuffer
     int width;
     int height;
     bool shadowSynced;
+    GraphicBufferClass* owner;
 };
 
 struct CopyUniform
@@ -245,6 +246,7 @@ static GpuBuffer* EnsureBuffer(GraphicBufferClass* bufferClass)
     buffer->width = width;
     buffer->height = height;
     buffer->shadowSynced = false;
+    buffer->owner = bufferClass;
 
     bufferClass->Set_Gpu_State(buffer);
     buffers[bufferClass] = buffer;
@@ -1375,11 +1377,7 @@ static bool DrawFrame(GraphicViewPortClass& dstVp,
         return true;
     }
 
-    if (flags & SHAPE_CENTER) {
-        x -= width / 2;
-        y -= height / 2;
-    }
-
+    // Buffer_Frame_To_Page has already applied SHAPE_CENTER to x and y.
     int xstart = x;
     int ystart = y;
     int xend = x + width - 1;
@@ -1726,27 +1724,30 @@ void GpuSDL3_UpdatePalette(const unsigned char* palette)
     }
 }
 
-void GpuSDL3_PresentFrame(const void* shadowData,
-                          int width,
-                          int height,
-                          const SDL_FRect& destRect,
-                          SDL_ScaleMode scaleMode,
-                          bool drawCursor,
-                          const unsigned char* cursorPixels,
-                          int cursorWidth,
-                          int cursorHeight,
-                          int cursorHotX,
-                          int cursorHotY,
-                          int cursorX,
-                          int cursorY)
+void GpuSDL3_SyncSurfaceToCPU(const void* shadowData)
+{
+    if (renderer == nullptr || shadowData == nullptr) {
+        return;
+    }
+    auto it = shadowBuffers.find(shadowData);
+    if (it != shadowBuffers.end() && it->second != nullptr && it->second->owner != nullptr) {
+        SyncToCPU(it->second->owner);
+    }
+}
+
+bool GpuSDL3_RenderFrame(const void* shadowData,
+                         int width,
+                         int height,
+                         const SDL_FRect& destRect,
+                         SDL_ScaleMode scaleMode)
 {
     if (renderer == nullptr || width <= 0 || height <= 0) {
-        return;
+        return false;
     }
 
     auto it = shadowBuffers.find(shadowData);
     if (it == shadowBuffers.end() || it->second == nullptr || it->second->texture == nullptr) {
-        return;
+        return false;
     }
     GpuBuffer* visible = it->second;
 
@@ -1757,7 +1758,7 @@ void GpuSDL3_PresentFrame(const void* shadowData,
         finalColorTexture =
             SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, width, height);
         if (finalColorTexture == nullptr) {
-            return;
+            return false;
         }
         SDL_SetTextureBlendMode(finalColorTexture, SDL_BLENDMODE_NONE);
         SDL_SetTextureScaleMode(finalColorTexture, SDL_SCALEMODE_NEAREST);
@@ -1776,23 +1777,8 @@ void GpuSDL3_PresentFrame(const void* shadowData,
     SDL_RenderTexture(renderer, visible->texture, &srcRect, &frameRect);
     SDL_SetGPURenderState(renderer, nullptr);
 
-    if (drawCursor && cursorPixels != nullptr && cursorWidth > 0 && cursorHeight > 0) {
-        SDL_Texture* cursorTexture = PoolUpload(cursorPixels, cursorWidth, cursorWidth, cursorHeight);
-        if (cursorTexture != nullptr) {
-            SDL_SetTextureBlendMode(cursorTexture, SDL_BLENDMODE_BLEND);
-            SDL_SetTextureScaleMode(cursorTexture, SDL_SCALEMODE_NEAREST);
-            SDL_SetGPURenderState(renderer, paletteState);
-            SDL_FRect csrc = {0.0f, 0.0f, (float)cursorWidth, (float)cursorHeight};
-            SDL_FRect cdst = {(float)(cursorX - cursorHotX),
-                              (float)(cursorY - cursorHotY),
-                              (float)cursorWidth,
-                              (float)cursorHeight};
-            SDL_RenderTexture(renderer, cursorTexture, &csrc, &cdst);
-            SDL_SetGPURenderState(renderer, nullptr);
-        }
-    }
-
-    // Present the 32-bit colour frame scaled to the window.
+    // Present the 32-bit colour frame scaled to the window. The software cursor
+    // and the zoom layer are drawn on top by the video backend before presenting.
     SetTarget(nullptr);
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
@@ -1800,5 +1786,5 @@ void GpuSDL3_PresentFrame(const void* shadowData,
     SDL_SetTextureBlendMode(finalColorTexture, SDL_BLENDMODE_NONE);
     SDL_SetTextureScaleMode(finalColorTexture, scaleMode);
     SDL_RenderTexture(renderer, finalColorTexture, &srcRect, &destRect);
-    SDL_RenderPresent(renderer);
+    return true;
 }

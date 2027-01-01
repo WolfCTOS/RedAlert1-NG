@@ -870,15 +870,16 @@ public:
 
     bool Is_Supported() const
     {
-        if (gpu_renderer) {
-            return false;
-        }
-
         /*
         ** Without this SDL would convert the picture for every change of the palette. The game scales it faster by
         ** itself then.
         */
         return renderer != nullptr && !failed && palette_textures;
+    }
+
+    bool Is_Shown() const
+    {
+        return shown && !failed;
     }
 
     /*
@@ -1304,25 +1305,20 @@ public:
         }
 
         if (gpu_renderer) {
-            bool drawCursor = !Settings.Video.HardwareCursor && !Get_Mouse_State() && hwcursor.Surface != nullptr;
-            int mouse_x = 0;
-            int mouse_y = 0;
-            if (drawCursor) {
-                Get_Video_Mouse(mouse_x, mouse_y);
+            bool layer_visible = videoLayer.Is_Shown();
+            if (layer_visible) {
+                /*
+                ** The zoom overlay compares the frame that was drawn over the rough copy of the map. Make the CPU
+                ** copy of the visible page current before the overlay is examined.
+                */
+                GpuSDL3_SyncSurfaceToCPU(surface->pixels);
             }
-            GpuSDL3_PresentFrame(surface->pixels,
-                                 surface->w,
-                                 surface->h,
-                                 render_dst,
-                                 scale_mode,
-                                 drawCursor,
-                                 drawCursor ? static_cast<const unsigned char*>(hwcursor.Surface->pixels) : nullptr,
-                                 drawCursor ? hwcursor.Surface->w : 0,
-                                 drawCursor ? hwcursor.Surface->h : 0,
-                                 hwcursor.HotX,
-                                 hwcursor.HotY,
-                                 mouse_x,
-                                 mouse_y);
+            GpuSDL3_RenderFrame(surface->pixels, surface->w, surface->h, render_dst, scale_mode);
+            if (layer_visible) {
+                videoLayer.Render(surface);
+            }
+            videoLayer.Render_Cursor(render_dst.w / surface->w, render_dst.h / surface->h);
+            SDL_RenderPresent(renderer);
             return;
         }
 
