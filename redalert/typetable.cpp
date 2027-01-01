@@ -152,7 +152,7 @@ static char const* Weapon_Name(WeaponTypeClass const* weapon)
     return (weapon != NULL ? weapon->Name() : NULL);
 }
 
-static char const* Anim_Name(AnimType type)
+static char const* Typetable_Anim_Name(AnimType type)
 {
     return (type != ANIM_NONE ? AnimTypeClass::As_Reference(type).Name() : NULL);
 }
@@ -410,7 +410,7 @@ static void Add_Rules(TypeTableClass& table)
                  sizeof(text),
                  "%d,%s,%d",
                  CrateShares[crate],
-                 CrateAnims[crate] != ANIM_NONE ? Anim_Name(CrateAnims[crate]) : "none",
+                 CrateAnims[crate] != ANIM_NONE ? Typetable_Anim_Name(CrateAnims[crate]) : "none",
                  CrateData[crate]);
         table.Add(CrateNames[crate], text);
     }
@@ -509,7 +509,7 @@ static void Add_Weapons(TypeTableClass& table)
         table.Add("Camera", (int)type.IsCamera);
         table.Add("Charges", (int)type.IsElectric);
         table.Add("TurboBoost", (int)type.IsTurboBoosted);
-        table.Add("Anim", Anim_Name(type.Anim));
+        table.Add("Anim", Typetable_Anim_Name(type.Anim));
         table.Show("Report", type.Sound != VOC_NONE ? Voc_Name(type.Sound) : NULL);
     }
 }
