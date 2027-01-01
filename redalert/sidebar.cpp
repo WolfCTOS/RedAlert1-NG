@@ -2376,8 +2376,7 @@ int SidebarClass::StripClass::SelectClass::Action(unsigned flags, KeyNumType& ke
                         **	A finished building is always cancelled itself, even if another
                         **	queued copy of the same building exists.
                         */
-                        if ((otype == RTTI_BUILDINGTYPE || otype == RTTI_BUILDING)
-                            && linked_factory->Has_Completed()) {
+                        if ((otype == RTTI_BUILDINGTYPE || otype == RTTI_BUILDING) && linked_factory->Has_Completed()) {
                             OutList.Add(EventClass(EventClass::ABANDON, otype, -1));
                         } else {
                             OutList.Add(EventClass(EventClass::ABANDON, otype, oid));
