@@ -15,6 +15,7 @@
 #include "hotkeys.h"
 #include "options.h"
 #include "spawner.h"
+#include "txtlabel.h"
 #include <chrono>
 
 #ifndef REMASTER_BUILD
@@ -34,14 +35,27 @@ static bool Is_Viewer()
     return Session.Play || Spawner.Is_Spectator(PlayerPtr->Class->House);
 }
 
+/*
+** The message of the previous command is replaced, so that repeated commands don't push the chat
+** off the screen.
+*/
 void Hotkey_Message(char const* text)
 {
-    Session.Messages.Add_Message(NULL,
-                                 0,
-                                 text,
-                                 PlayerPtr->RemapColor,
-                                 TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW,
-                                 3 * TICKS_PER_SECOND);
+    static int const MESSAGE_ID = 0x484B;
+    static int const MESSAGE_TIME = 3 * TIMER_SECOND;
+
+    TextLabelClass* label = Session.Messages.Get_Label(MESSAGE_ID);
+    if (label != NULL) {
+        snprintf(label->Text, MAX_MESSAGE_LENGTH, "%s", text);
+        label->UserData1 = TickCount + MESSAGE_TIME;
+    } else {
+        Session.Messages.Add_Message(NULL,
+                                     MESSAGE_ID,
+                                     text,
+                                     PlayerPtr->RemapColor,
+                                     TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW,
+                                     MESSAGE_TIME);
+    }
     Map.Flag_To_Redraw(false);
 }
 
