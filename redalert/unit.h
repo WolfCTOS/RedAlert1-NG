@@ -210,6 +210,7 @@ public:
     */
     virtual ActionType What_Action(CELL cell) const;
     virtual ActionType What_Action(ObjectClass const* object) const;
+    ActionType Deploy_Action(void) const;
     virtual void Active_Click_With(ActionType action, ObjectClass* object);
     virtual void Active_Click_With(ActionType action, CELL cell);
     virtual void Player_Assign_Mission(MissionType mission, TARGET target, TARGET destination);

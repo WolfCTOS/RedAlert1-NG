@@ -12,6 +12,7 @@
 #include "soundio_imp.h"
 #include <al.h>
 #include <alc.h>
+#include <math.h>
 #include <stdlib.h>
 
 enum
@@ -176,6 +177,10 @@ SampleTrackerTypeImp* SoundImp_Init_Sample(int bits_per_sample, bool stereo, int
                 st->Format = Get_OpenAL_Format(bits_per_sample, stereo ? 2 : 1);
                 st->UnusedBufferCount = OPENAL_BUFFER_COUNT;
 
+                // Panned sounds are placed around the listener, so no distance falloff.
+                alSourcei(st->OpenALSource, AL_SOURCE_RELATIVE, AL_TRUE);
+                alSourcef(st->OpenALSource, AL_ROLLOFF_FACTOR, 0.0f);
+
                 return st;
             }
         }
@@ -196,6 +201,22 @@ void SoundImp_Set_Sample_Attributes(SampleTrackerTypeImp* st, int bits_per_sampl
         st->Frequency = rate;
         st->Format = new_format;
     }
+}
+
+void SoundImp_Set_Sample_Pan(SampleTrackerTypeImp* st, int pan)
+{
+    if (pan < -0x7FFF) {
+        pan = -0x7FFF;
+    } else if (pan > 0x7FFF) {
+        pan = 0x7FFF;
+    }
+
+    // A point on the unit circle beside the listener gives the balance. Centred stays at the
+    // listener itself, as before.
+    float x = (float)pan / 32767.0f;
+    float z = pan == 0 ? 0.0f : -sqrtf(1.0f - x * x);
+
+    alSource3f(st->OpenALSource, AL_POSITION, x, 0.0f, z);
 }
 
 void SoundImp_Set_Sample_Volume(SampleTrackerTypeImp* st, unsigned int volume)

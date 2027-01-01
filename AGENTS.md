@@ -55,12 +55,16 @@ vanillara -MINIMIZED -NOAUDIO -NOINTRO -LOCALHOST
 
 Leave out a switch only when the task needs what it turns off:
 
-- Leave out `-MINIMIZED` to take screenshots, to test the mouse, fullscreen or focus handling, or when the user wants to watch or play. A minimized window shows no picture, and the game treats the mouse as being in the middle of the screen.
+- Leave out `-MINIMIZED` to take screenshots, to test the mouse, fullscreen or focus handling, or when the user wants to watch or play. A minimized window shows no picture, and the game treats the mouse as being in the middle of the screen. A test script can still use the mouse in a minimized game with the test hook from [docs/cursor-and-input.md](docs/cursor-and-input.md).
 - Leave out `-NOAUDIO` to test sound, or when the user wants to hear the game.
 - Leave out `-NOINTRO` to test the startup movie or the first run.
 - Leave out `-LOCALHOST` to test with another computer, a CnCNet tunnel or the network game menu.
 
 `vanillatd` does not have these switches.
+
+## Mouse, cursor and keyboard
+
+Read [docs/cursor-and-input.md](docs/cursor-and-input.md) before you change code for the mouse, the cursor or hotkeys, and before you click or type in a running game. It describes how input reaches the game, and has a tested way to control the game from a script. Never move the real mouse of the user with `SetCursorPos`, `SendInput` or `mouse_event`, and do not post normal mouse messages to the window: SDL mixes them with the real mouse, so they end up in the wrong place.
 
 ## Red Alert co-op mode and CnCNet patches
 

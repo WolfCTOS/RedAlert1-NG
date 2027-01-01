@@ -750,6 +750,49 @@ void VesselClass::Per_Cell_Process(PCPType why)
 }
 
 /***********************************************************************************************
+ * VesselClass::Deploy_Action -- Determines if this vessel can deploy at its current location. *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  Returns with the deploy action this vessel can perform.                            *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+ActionType VesselClass::Deploy_Action(void) const
+{
+    assert(Vessels.ID(this) == ID);
+    assert(IsActive);
+
+    ActionType action = ACTION_SELF;
+    if (Class->Max_Passengers() == 0 || !How_Many()) {
+        action = ACTION_NONE;
+    } else {
+        // check to see if the transporter can unload.
+        bool found = false;
+#ifdef FIXIT_CARRIER //	checked - ajw 9/28/98
+        if (*this != VESSEL_CARRIER)
+#endif
+            for (FacingType face = FACING_N; face < FACING_COUNT && !found; face++) {
+                CELL cellnum = Adjacent_Cell(Coord_Cell(Coord), face);
+                CellClass* cell = &Map[cellnum];
+                if (Map.In_Radar(cellnum)) {
+                    if (Ground[cell->Land_Type()].Cost[SPEED_FOOT] == 0 || cell->Flag.Occupy.Building
+                        || cell->Flag.Occupy.Vehicle || cell->Flag.Occupy.Monolith
+                        || (cell->Flag.Composite & 0x01F) == 0x01F) {
+                        continue;
+                    } else {
+                        found = true;
+                    }
+                }
+            }
+        if (!found) {
+            action = ACTION_NONE;
+        }
+    }
+    return (action);
+}
+
+/***********************************************************************************************
  * VesselClass::What_Action -- Determines what action would occur if clicked on object.        *
  *                                                                                             *
  *    Use this function to determine what action would likely occur if the specified object    *
@@ -774,31 +817,7 @@ ActionType VesselClass::What_Action(ObjectClass const* object) const
     ActionType action = DriveClass::What_Action(object);
 
     if (action == ACTION_SELF) {
-        if (Class->Max_Passengers() == 0 || !How_Many()) {
-            action = ACTION_NONE;
-        } else {
-            // check to see if the transporter can unload.
-            bool found = false;
-#ifdef FIXIT_CARRIER //	checked - ajw 9/28/98
-            if (*this != VESSEL_CARRIER)
-#endif
-                for (FacingType face = FACING_N; face < FACING_COUNT && !found; face++) {
-                    CELL cellnum = Adjacent_Cell(Coord_Cell(Coord), face);
-                    CellClass* cell = &Map[cellnum];
-                    if (Map.In_Radar(cellnum)) {
-                        if (Ground[cell->Land_Type()].Cost[SPEED_FOOT] == 0 || cell->Flag.Occupy.Building
-                            || cell->Flag.Occupy.Vehicle || cell->Flag.Occupy.Monolith
-                            || (cell->Flag.Composite & 0x01F) == 0x01F) {
-                            continue;
-                        } else {
-                            found = true;
-                        }
-                    }
-                }
-            if (!found) {
-                action = ACTION_NONE;
-            }
-        }
+        action = Deploy_Action();
     }
 
     /*

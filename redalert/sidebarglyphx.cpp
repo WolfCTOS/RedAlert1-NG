@@ -193,17 +193,11 @@ bool SidebarGlyphxClass::Add(RTTIType type, int id, bool via_capture)
 {
     int column;
 
-    /*
-    ** Add the sidebar only if we're not in editor mode.
-    */
-    if (!Debug_Map) {
-        column = Which_Column(type);
+    column = Which_Column(type);
 
-        if (Column[column].Add(type, id, via_capture)) {
-            // Activate(1);
-            return (true);
-        }
-        return (false);
+    if (Column[column].Add(type, id, via_capture)) {
+        // Activate(1);
+        return (true);
     }
 
     return (false);
@@ -233,10 +227,8 @@ bool SidebarGlyphxClass::Add(RTTIType type, int id, bool via_capture)
  *=============================================================================================*/
 void SidebarGlyphxClass::AI(KeyNumType& input, int x, int y)
 {
-    if (!Debug_Map) {
-        Column[0].AI(input, x, y);
-        Column[1].AI(input, x, y);
-    }
+    Column[0].AI(input, x, y);
+    Column[1].AI(input, x, y);
 }
 
 /***********************************************************************************************
@@ -459,7 +451,7 @@ bool SidebarGlyphxClass::StripClass::Recalc(void)
 {
     int ok;
 
-    if (Debug_Map || !BuildableCount) {
+    if (!BuildableCount) {
         return (false);
     }
 

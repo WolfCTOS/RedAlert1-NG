@@ -958,8 +958,6 @@ public:
     */
     void Tally_Score(void);
 
-    friend class MapEditClass;
-
 private:
     void Silo_Redraw_Check(int oldtib, int oldcap);
     int AI_Building(void);

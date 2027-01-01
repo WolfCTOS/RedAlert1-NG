@@ -314,7 +314,7 @@ void End_Replay(void)
 
 bool Hold_Replay_Frame(void)
 {
-    if (!Is_Replay_Controlled() || Debug_Map) {
+    if (!Is_Replay_Controlled()) {
         return false;
     }
 
@@ -533,7 +533,7 @@ static void Press_Button(int button)
 
 bool Replay_Bar_Mouse(int x, int y)
 {
-    if (!Is_Replay_Controlled() || Debug_Map) {
+    if (!Is_Replay_Controlled()) {
         return false;
     }
 
@@ -602,7 +602,7 @@ bool Replay_Bar_Mouse(int x, int y)
 
 bool Replay_Bar_Key(KeyNumType input)
 {
-    if (!Is_Replay_Controlled() || Debug_Map) {
+    if (!Is_Replay_Controlled()) {
         return false;
     }
 
@@ -922,7 +922,7 @@ static void Draw_Stats(void)
 
 void Draw_Replay_Bar(void)
 {
-    if (!Is_Replay_Controlled() || Debug_Map) {
+    if (!Is_Replay_Controlled()) {
         return;
     }
 

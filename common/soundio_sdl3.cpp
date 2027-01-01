@@ -10,6 +10,7 @@
 // GNU General Public License along with permitted additional restrictions
 // with this program. If not, see https://github.com/electronicarts/CnC_Remastered_Collection
 #include "soundio_imp.h"
+#include "soundpan.h"
 #include <SDL3/SDL.h>
 
 enum
@@ -28,6 +29,17 @@ struct SampleTrackerTypeImp
     SDL_AudioSpec Spec;
 
     bool Playing;
+
+    // The sample's own format, before panning widens mono data to stereo.
+    int BitsPerSample;
+    bool Stereo;
+    int Frequency;
+
+    // Kept in the tracker so the later chunks of a long sample stay panned the same way.
+    int Pan;
+
+    // Room for a panned chunk, which is twice the size of a mono one.
+    unsigned char PanBuffer[CHUNK_SIZE * 2];
 };
 
 static SDL_AudioDeviceID AudioDevice = 0;
@@ -43,11 +55,38 @@ static SDL_AudioSpec Get_SDL_Spec(int bits, bool stereo, int rate)
     return spec;
 }
 
+// A panned mono sample is widened to stereo before it enters the stream, so the stream's
+// source format depends on both the sample and its pan.
+static void Set_Sample_Format(SampleTrackerTypeImp* st)
+{
+    SDL_AudioSpec spec = Get_SDL_Spec(st->BitsPerSample, st->Stereo || st->Pan != 0, st->Frequency);
+
+    if (st->Spec.format == spec.format && st->Spec.channels == spec.channels && st->Spec.freq == spec.freq) {
+        return;
+    }
+
+    st->Spec = spec;
+    SDL_SetAudioStreamFormat(st->Stream, &st->Spec, nullptr);
+}
+
+// A panned mono chunk is widened to stereo, so it holds twice as many source bytes.
+static int Get_Sample_Chunk_Unit(SampleTrackerTypeImp* st)
+{
+    return CHUNK_SIZE * (st->Pan != 0 && !st->Stereo ? 2 : 1);
+}
+
 void SoundImp_Buffer_Sample_Data(SampleTrackerTypeImp* st, const void* data, size_t datalen)
 {
-    SDL_PutAudioStreamData(st->Stream, data, (int)datalen);
+    if (st->Pan == 0) {
+        SDL_PutAudioStreamData(st->Stream, data, (int)datalen);
+    } else {
+        SoundPanGains gains = SoundPan_Gains(st->Pan);
+        size_t out_len = SoundPan_Convert(data, datalen, st->PanBuffer, st->Stereo, st->BitsPerSample, gains);
+        SDL_PutAudioStreamData(st->Stream, st->PanBuffer, (int)out_len);
+    }
 
     // The resampler holds back the end of the data unless it is told that nothing follows.
+    // This uses the original length, also when the data was widened to stereo.
     if (datalen < CHUNK_SIZE) {
         SDL_FlushAudioStream(st->Stream);
     }
@@ -55,7 +94,8 @@ void SoundImp_Buffer_Sample_Data(SampleTrackerTypeImp* st, const void* data, siz
 
 int SoundImp_Get_Sample_Free_Buffer_Count(SampleTrackerTypeImp* st)
 {
-    int used = (SDL_GetAudioStreamQueued(st->Stream) + CHUNK_SIZE - 1) / CHUNK_SIZE;
+    int unit = Get_Sample_Chunk_Unit(st);
+    int used = (SDL_GetAudioStreamQueued(st->Stream) + unit - 1) / unit;
 
     return used < CHUNK_COUNT ? CHUNK_COUNT - used : 0;
 }
@@ -106,14 +146,26 @@ SampleTrackerTypeImp* SoundImp_Init_Sample(int bits_per_sample, bool stereo, int
     st->Stream = stream;
     st->Spec = spec;
     st->Playing = false;
+    st->BitsPerSample = bits_per_sample;
+    st->Stereo = stereo;
+    st->Frequency = rate;
+    st->Pan = 0;
 
     return st;
 }
 
 void SoundImp_Set_Sample_Attributes(SampleTrackerTypeImp* st, int bits_per_sample, bool stereo, int rate)
 {
-    st->Spec = Get_SDL_Spec(bits_per_sample, stereo, rate);
-    SDL_SetAudioStreamFormat(st->Stream, &st->Spec, nullptr);
+    st->BitsPerSample = bits_per_sample;
+    st->Stereo = stereo;
+    st->Frequency = rate;
+    Set_Sample_Format(st);
+}
+
+void SoundImp_Set_Sample_Pan(SampleTrackerTypeImp* st, int pan)
+{
+    st->Pan = pan;
+    Set_Sample_Format(st);
 }
 
 void SoundImp_Set_Sample_Volume(SampleTrackerTypeImp* st, unsigned int volume)
