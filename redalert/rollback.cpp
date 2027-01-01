@@ -34,6 +34,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <map>
 #include <string>
 #include <vector>
@@ -41,34 +42,98 @@
 /* The deepest a client runs ahead of the newest frame whose turns are all known. */
 static int const ROLLBACK_PREDICTION_LIMIT = 8;
 
-/* The oldest snapshot kept is the first unconfirmed frame, so this is a safety cap. */
-static int const ROLLBACK_SNAPSHOT_CAP = ROLLBACK_PREDICTION_LIMIT + 8;
-
 /* Frames between state hash reports. */
 static int const ROLLBACK_HASH_INTERVAL = 8;
 
+/*
+** Frames between snapshots. Frame CRCs and tactical coordinates are still computed every frame;
+** only the expensive full-state snapshot is skipped. The first frame always takes one.
+*/
+static int const ROLLBACK_SNAPSHOT_INTERVAL = 4;
+
 /* A live packet keeps the turn stream reliable but gives up a connection only after a long wait. */
 static int const ROLLBACK_SEND_QUEUE_LIMIT = 24;
-static int const ROLLBACK_STALL_TIMEOUT = 17 * 60 * 60; // 17 seconds, like the spawner timeout.
+
+/* Dropped snapshot buffers kept for the next snapshot. */
+static size_t const ROLLBACK_SPARE_BUFFERS = 4;
+static int const ROLLBACK_STALL_TIMEOUT = 17 * TIMER_SECOND; // 17 seconds, like the spawner timeout.
 
 namespace
 {
+/*
+** Snapshot bytes written by the rollback and replay engines. The buffer remembers its capacity
+** and is handed from a dropped snapshot to the next one, so it is allocated once and never
+** zero-filled.
+*/
+struct SnapshotBuffer
+{
+    SnapshotBuffer()
+        : Length(0)
+        , Capacity(0)
+    {
+    }
+
+    char* Data(void)
+    {
+        return Bytes.get();
+    }
+    char const* Data(void) const
+    {
+        return Bytes.get();
+    }
+    size_t Size(void) const
+    {
+        return Length;
+    }
+
+    void Grow(size_t needed)
+    {
+        if (needed <= Capacity) {
+            return;
+        }
+        size_t newCapacity = Capacity < 64 * 1024 ? 64 * 1024 : Capacity;
+        while (newCapacity < needed) {
+            size_t next = newCapacity + newCapacity / 2;
+            if (next < needed) {
+                next = needed;
+            }
+            newCapacity = next;
+        }
+        std::unique_ptr<char[]> bytes(new char[newCapacity]);
+        if (Length > 0) {
+            memcpy(bytes.get(), Bytes.get(), Length);
+        }
+        Bytes = std::move(bytes);
+        Capacity = newCapacity;
+    }
+
+    std::unique_ptr<char[]> Bytes;
+    size_t Length;
+    size_t Capacity;
+};
+
 class RollbackVectorPipe : public Pipe
 {
 public:
-    RollbackVectorPipe(std::vector<char>& data)
+    RollbackVectorPipe(SnapshotBuffer& data)
         : Data(data)
     {
+        Data.Length = 0;
     }
     using Pipe::Put;
     virtual int Put(void const* source, int slen)
     {
-        Data.insert(Data.end(), (char const*)source, (char const*)source + slen);
+        if (slen <= 0) {
+            return slen;
+        }
+        Data.Grow(Data.Length + (size_t)slen);
+        memcpy(Data.Data() + Data.Length, source, (size_t)slen);
+        Data.Length += (size_t)slen;
         return slen;
     }
 
 private:
-    std::vector<char>& Data;
+    SnapshotBuffer& Data;
 };
 
 struct Snapshot
@@ -88,7 +153,7 @@ struct Snapshot
     }
 
     int Frame;
-    std::vector<char> Data;
+    SnapshotBuffer Data;
 
     /*
     ** State that is not part of Save_Snapshot, saved separately like the replay bar does.
@@ -163,6 +228,7 @@ public:
     {
         Running = false;
         TestMode = false;
+        LiveReplay = false;
         Resimulating = false;
         LocalSlot = -1;
         Frontier = 0;
@@ -202,12 +268,22 @@ public:
         LiveFrameLimit = 0;
         LocalDelay = 0;
         LiveLatencyMs = 0;
+        LiveLatencyJitterMs = 0;
+        LatencySequence = 0;
         PacketsSent = 0;
         PacketsReceived = 0;
         StartTime = std::chrono::steady_clock::now();
         SnapshotTime = 0;
+        SnapshotBytes = 0;
+        SnapshotBytesMax = 0;
+        SnapshotCount = 0;
+        SpareSnapshotBuffers.clear();
         RestoreTime = 0;
         StepTime = 0;
+        LogicTime = 0;
+        LogicMax = 0;
+        LogicFrames = 0;
+        ResimulateTime = 0;
     }
 
     void Start(bool test, int localSlot)
@@ -232,6 +308,14 @@ public:
             return;
         }
         if (Turns[slot].find(frame) != Turns[slot].end()) {
+            return;
+        }
+        /*
+        ** A repeated packet for a frame whose turn was already known must not reinsert it after
+        ** its turn was pruned. A frame before KnownUntil is complete and has no snapshot to roll
+        ** back to.
+        */
+        if (frame < KnownUntil[slot]) {
             return;
         }
         Turn turn;
@@ -308,17 +392,68 @@ public:
         snapshot.TimeQuakeCenter = TimeQuakeCenter;
         snapshot.IsPendingTimeQuake = PendingTimeQuake;
         snapshot.IsAutoSonarPulse = bAutoSonarPulse;
+
+        /*
+        ** Reuse the buffer of a dropped snapshot, or size a fresh one like the previous
+        ** snapshot, so it is not reallocated while it grows.
+        */
+        if (!SpareSnapshotBuffers.empty()) {
+            snapshot.Data = std::move(SpareSnapshotBuffers.back());
+            SpareSnapshotBuffers.pop_back();
+            snapshot.Data.Length = 0;
+        } else if (!Snapshots.empty()) {
+            snapshot.Data.Grow(Snapshots.rbegin()->second.Data.Capacity);
+        }
         RollbackVectorPipe pipe(snapshot.Data);
         Save_Snapshot(pipe);
-        Snapshots[frame] = snapshot;
-
-        while ((int)Snapshots.size() > ROLLBACK_SNAPSHOT_CAP && !Snapshots.empty()
-               && Snapshots.begin()->first < Confirmed) {
-            Snapshots.erase(Snapshots.begin());
+        SnapshotBytes += snapshot.Data.Size();
+        if (snapshot.Data.Size() > (size_t)SnapshotBytesMax) {
+            SnapshotBytesMax = snapshot.Data.Size();
         }
+        SnapshotCount++;
+        std::map<int, Snapshot>::iterator existing = Snapshots.find(frame);
+        if (existing != Snapshots.end()) {
+            RecycleBuffer(existing->second.Data);
+            existing->second = std::move(snapshot);
+        } else {
+            Snapshots[frame] = std::move(snapshot);
+        }
+        PruneSnapshots();
+
         SnapshotTime += std::chrono::duration_cast<std::chrono::microseconds>(
                             std::chrono::steady_clock::now() - start)
                             .count();
+    }
+
+    /*
+    ** Drops snapshots that can no longer be restored. Every snapshot after Confirmed stays,
+    ** because a mispredicted frame after Confirmed may need any of them. Before Confirmed only
+    ** the newest snapshot is kept, so a rollback always has a snapshot at or before its first
+    ** mispredicted frame.
+    */
+    void PruneSnapshots(void)
+    {
+        while (Snapshots.size() > 1) {
+            std::map<int, Snapshot>::iterator oldest = Snapshots.begin();
+            std::map<int, Snapshot>::iterator next = oldest;
+            ++next;
+            if (next->first > Confirmed) {
+                break;
+            }
+            RecycleBuffer(oldest->second.Data);
+            Snapshots.erase(oldest);
+        }
+    }
+
+    void RecycleBuffer(SnapshotBuffer& buffer)
+    {
+        if (!buffer.Bytes) {
+            return;
+        }
+        buffer.Length = 0;
+        if (SpareSnapshotBuffers.size() < ROLLBACK_SPARE_BUFFERS) {
+            SpareSnapshotBuffers.push_back(std::move(buffer));
+        }
     }
 
     void RestoreSnapshot(Snapshot const& snapshot)
@@ -342,7 +477,7 @@ public:
             }
         }
 
-        BufferStraw straw(snapshot.Data.data(), (int)snapshot.Data.size());
+        BufferStraw straw(snapshot.Data.Data(), (int)snapshot.Data.Size());
         Load_Snapshot(straw);
 
         Special = snapshot.Special;
@@ -387,26 +522,43 @@ public:
 
     void UpdateFrameState(int frame)
     {
-        TakeSnapshot(frame);
-        FrameState& state = Meta[frame];
-        state.Crc = Rollback_Queue_Compute_CRC();
-        state.Coord = Map.DesiredTacticalCoord;
+        if (frame == 0 || (frame % ROLLBACK_SNAPSHOT_INTERVAL) == 0) {
+            TakeSnapshot(frame);
+        }
+
+        unsigned int crc = Rollback_Queue_Compute_CRC();
+        COORDINATE coord = Map.DesiredTacticalCoord;
+
+        /*
+        ** A frame before Confirmed was already confirmed, recorded and erased. Re-simulating it
+        ** after a rollback must not bring its Meta entry back.
+        */
+        if (frame >= Confirmed) {
+            FrameState& state = Meta[frame];
+            state.Crc = crc;
+            state.Coord = coord;
+        }
     }
 
     void ExecuteFrame(int frame,
                       std::vector<std::vector<EventClass> > const& events,
                       bool addElapsed)
     {
-        FrameState& state = Meta[frame];
-        state.Events = events;
+        FrameState* state = NULL;
+        if (frame >= Confirmed) {
+            state = &Meta[frame];
+            state->Events = events;
+        }
         std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
         Rollback_Queue_Execute_Frame(frame, events);
         StepTime += std::chrono::duration_cast<std::chrono::microseconds>(
                         std::chrono::steady_clock::now() - start)
                         .count();
-        state.Wins = PlayerWins;
-        state.Loses = PlayerLoses;
-        state.Restarts = PlayerRestarts;
+        if (state != NULL) {
+            state->Wins = PlayerWins;
+            state->Loses = PlayerLoses;
+            state->Restarts = PlayerRestarts;
+        }
         if (!TestMode) {
             /*
             ** Main_Loop reads the outcome of a confirmed frame through
@@ -431,25 +583,31 @@ public:
         DisplayClass::Layer[LAYER_GROUND].Sort();
         TimeQuake = PendingTimeQuake;
         PendingTimeQuake = false;
+        std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
         Logic.AI();
+        long long elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
+                                std::chrono::steady_clock::now() - start)
+                                .count();
+        LogicTime += elapsed;
+        LogicMax = elapsed > LogicMax ? elapsed : LogicMax;
+        LogicFrames++;
         TimeQuake = false;
         if (!PendingTimeQuake) {
             TimeQuakeCenter = 0;
         }
     }
 
-    bool FindSnapshotAtOrBefore(int frame, Snapshot& result) const
+    Snapshot const* FindSnapshotAtOrBefore(int frame) const
     {
         if (Snapshots.empty()) {
-            return false;
+            return NULL;
         }
         std::map<int, Snapshot>::const_iterator it = Snapshots.upper_bound(frame);
         if (it == Snapshots.begin()) {
-            return false;
+            return NULL;
         }
         --it;
-        result = it->second;
-        return true;
+        return &it->second;
     }
 
     /*
@@ -459,19 +617,20 @@ public:
     */
     bool ResimulateLive(int target, int currentFrame)
     {
-        Snapshot restored;
-        if (!FindSnapshotAtOrBefore(target, restored)) {
+        Snapshot const* restored = FindSnapshotAtOrBefore(target);
+        if (restored == NULL) {
             DBG_WARN("Rollback: no snapshot at or before frame %d (confirmed %d, frontier %d)", target, Confirmed, Frontier);
             return false;
         }
-        int restoredFrame = restored.Frame;
+        int restoredFrame = restored->Frame;
         int depth = currentFrame - restoredFrame;
         if (depth > MaxRollbackDepth) {
             MaxRollbackDepth = depth;
         }
         Rollbacks++;
-        RestoreSnapshot(restored);
+        RestoreSnapshot(*restored);
         Resimulating = true;
+        std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 
         for (int frame = restoredFrame; frame < currentFrame; frame++) {
             std::vector<std::vector<EventClass> > events = Dispatch(frame, NULL);
@@ -479,6 +638,9 @@ public:
             AdvanceLogic(frame + 1);
             UpdateFrameState(frame + 1);
         }
+        ResimulateTime += std::chrono::duration_cast<std::chrono::microseconds>(
+                              std::chrono::steady_clock::now() - start)
+                              .count();
         Resimulating = false;
         Map.Flag_To_Redraw(true);
         return true;
@@ -490,19 +652,20 @@ public:
     */
     bool ResimulateInclusive(int target, int lastFrame)
     {
-        Snapshot restored;
-        if (!FindSnapshotAtOrBefore(target, restored)) {
+        Snapshot const* restored = FindSnapshotAtOrBefore(target);
+        if (restored == NULL) {
             DBG_WARN("Rollback: no snapshot at or before frame %d (confirmed %d, frontier %d)", target, Confirmed, Frontier);
             return false;
         }
-        int restoredFrame = restored.Frame;
+        int restoredFrame = restored->Frame;
         int depth = lastFrame - restoredFrame + 1;
         if (depth > MaxRollbackDepth) {
             MaxRollbackDepth = depth;
         }
         Rollbacks++;
-        RestoreSnapshot(restored);
+        RestoreSnapshot(*restored);
         Resimulating = true;
+        std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 
         for (int frame = restoredFrame; frame <= lastFrame; frame++) {
             std::vector<std::vector<EventClass> > events = Dispatch(frame, NULL);
@@ -512,6 +675,9 @@ public:
                 UpdateFrameState(frame + 1);
             }
         }
+        ResimulateTime += std::chrono::duration_cast<std::chrono::microseconds>(
+                              std::chrono::steady_clock::now() - start)
+                              .count();
         Resimulating = false;
         Map.Flag_To_Redraw(true);
         return true;
@@ -561,7 +727,7 @@ public:
             }
             FrameState& state = it->second;
 
-            if (TestMode) {
+            if (TestMode || LiveReplay) {
                 std::map<int, TestFrame>::const_iterator expected = TestFrames.find(Confirmed);
                 if (expected != TestFrames.end() && expected->second.HasCrc
                     && expected->second.Crc != state.Crc) {
@@ -569,10 +735,17 @@ public:
                         FirstMismatchFrame = Confirmed;
                         FirstMismatchExpected = expected->second.Crc;
                         FirstMismatchActual = state.Crc;
+                        if (LiveReplay) {
+                            DBG_WARN("Rollback live replay: CRC mismatch at frame %d (expected %08x, actual %08x)",
+                                     Confirmed,
+                                     expected->second.Crc,
+                                     state.Crc);
+                        }
                     }
                     Mismatches++;
                 }
-            } else {
+            }
+            if (!TestMode) {
                 if (Session.Record) {
                     Rollback_Queue_Record_Frame(Confirmed, state.Crc, state.Coord, state.Events);
                 }
@@ -597,12 +770,16 @@ public:
             Confirmed++;
         }
 
-        while (!Snapshots.empty() && Snapshots.begin()->first < Confirmed) {
-            Snapshots.erase(Snapshots.begin());
-        }
+        PruneSnapshots();
+
+        /*
+        ** Re-simulating from the oldest kept snapshot needs the turns of every frame from there
+        ** on, including frames that are already confirmed.
+        */
+        int keepFrom = Snapshots.empty() ? Confirmed : Snapshots.begin()->first;
         for (int slot = 0; slot < MAX_PLAYERS; slot++) {
             for (std::map<int, Turn>::iterator it = Turns[slot].begin(); it != Turns[slot].end();) {
-                if (it->first < Confirmed) {
+                if (it->first < keepFrom) {
                     Turns[slot].erase(it++);
                 } else {
                     ++it;
@@ -657,6 +834,7 @@ public:
     int LocalSlot;
     bool Running;
     bool TestMode;
+    bool LiveReplay;
     bool Resimulating;
     bool Required[MAX_PLAYERS];
     std::map<int, Turn> Turns[MAX_PLAYERS];
@@ -667,6 +845,7 @@ public:
     int EarliestMispredicted;
 
     std::map<int, Snapshot> Snapshots;
+    std::vector<SnapshotBuffer> SpareSnapshotBuffers;
     std::map<int, FrameState> Meta;
 
     bool PendingWins;
@@ -686,8 +865,15 @@ public:
     unsigned int FirstMismatchActual;
     std::chrono::steady_clock::time_point StartTime;
     long long SnapshotTime;
+    long long SnapshotBytes;
+    long long SnapshotBytesMax;
+    int SnapshotCount;
     long long RestoreTime;
     long long StepTime;
+    long long LogicTime; // Logic.AI of the re-simulated frames.
+    long long LogicMax;
+    int LogicFrames;
+    long long ResimulateTime; // Re-simulated frames in full, including their snapshots and CRCs.
 
     /* Live transport state. */
     int NextSendFrame;
@@ -699,6 +885,8 @@ public:
     int LiveFrameLimit;
     int LocalDelay;
     int LiveLatencyMs;
+    int LiveLatencyJitterMs;
+    int LatencySequence;
     int PacketsSent;
     int PacketsReceived;
     std::map<int, unsigned int> OwnReports;
@@ -842,11 +1030,20 @@ void FinishTest(void)
                     Engine.FirstMismatchActual);
         }
         fprintf(file, "\n");
+        fprintf(file, "logic_frames=%d logic_ms=%.1f logic_max_ms=%.2f resimulate_ms=%.1f\n",
+                Engine.LogicFrames,
+                Engine.LogicTime / 1000.0,
+                Engine.LogicMax / 1000.0,
+                Engine.ResimulateTime / 1000.0);
         fprintf(file, "snapshot_ms=%.1f restore_ms=%.1f step_ms=%.1f wall_s=%.1f\n",
                 Engine.SnapshotTime / 1000.0,
                 Engine.RestoreTime / 1000.0,
                 Engine.StepTime / 1000.0,
                 seconds);
+        fprintf(file, "snapshot_bytes=%lld average=%lld max=%lld\n",
+                Engine.SnapshotBytes,
+                Engine.SnapshotCount > 0 ? Engine.SnapshotBytes / Engine.SnapshotCount : 0,
+                Engine.SnapshotBytesMax);
         fclose(file);
     }
     fflush(stdout);
@@ -1063,11 +1260,24 @@ void PollNetwork(void)
             RollbackPacketHeader header;
             memcpy(&header, buffer, sizeof(header));
             if (header.Magic == ROLLBACK_MAGIC) {
-                if (Engine.LiveLatencyMs > 0) {
+                if (Engine.LiveLatencyMs > 0 || Engine.LiveLatencyJitterMs > 0) {
                     DelayedPacket delayed;
                     delayed.Id = id;
                     delayed.Data.assign(buffer, length);
-                    delayed.Release = now + std::chrono::milliseconds(Engine.LiveLatencyMs);
+                    int delay = Engine.LiveLatencyMs;
+                    if (Engine.LiveLatencyJitterMs > 0) {
+                        unsigned int h = 2166136261u;
+                        h = (h ^ (unsigned int)Engine.LatencySequence++) * 16777619u;
+                        delay += (int)(h % (unsigned int)(Engine.LiveLatencyJitterMs + 1));
+                    }
+                    delayed.Release = now + std::chrono::milliseconds(delay);
+                    /*
+                    ** Packets stay in the order they arrived, so jitter never releases a later packet
+                    ** before an earlier one.
+                    */
+                    if (!DelayedPackets.empty() && delayed.Release < DelayedPackets.back().Release) {
+                        delayed.Release = DelayedPackets.back().Release;
+                    }
                     DelayedPackets.push_back(delayed);
                 } else {
                     ProcessRollbackPacket(buffer, length, id);
@@ -1136,9 +1346,79 @@ bool Rollback_Playback_Test_Is_Active(void)
     return Engine.Running && Engine.TestMode;
 }
 
+/*
+** Live rollback games never receive the lockstep TIMING events, so Main_Loop would keep the
+** initial DesiredFrameRate of 30. Pace them from Options.GameSpeed like lockstep's specified
+** frame rate: speeds 0 and 1 run at 60 FPS, otherwise 60 / GameSpeed FPS, which Main_Loop turns
+** into one frame per GameSpeed ticks of 1/60 second.
+*/
+static void UpdateLiveFrameRate(void)
+{
+    int rate = Options.GameSpeed > 1 ? 60 / (int)Options.GameSpeed : 60;
+    if (rate < 1) {
+        rate = 1;
+    }
+    Session.DesiredFrameRate = rate;
+}
+
+/*
+** Reads every frame of a replay into the engine while its file is at the first frame. Used by the
+** replay-driven test and by the live replay test.
+*/
+static bool LoadTestFrames(CCFileClass& file,
+                           ReplayFrameType const* (*nextFrame)(void),
+                           void (*finishFrame)(void),
+                           bool honorLimit)
+{
+    Engine.TestLastFrame = -1;
+    Engine.TestFrames.clear();
+
+    for (;;) {
+        ReplayFrameType const* header = nextFrame();
+        if (header == NULL) {
+            break;
+        }
+        if (header->Frame < 0 || header->EventCount < 0) {
+            break;
+        }
+        TestFrame frame;
+        frame.HasCrc = true;
+        frame.Crc = header->CRC;
+        frame.Events.resize(MAX_PLAYERS);
+        bool ok = true;
+        for (int i = 0; i < header->EventCount; i++) {
+            EventClass event;
+            if (file.Read(&event, (int)sizeof(EventClass)) != (int)sizeof(EventClass)) {
+                ok = false;
+                break;
+            }
+            int slot = (int)event.ID - (int)HOUSE_MULTI1;
+            if (slot >= 0 && slot < MAX_PLAYERS) {
+                frame.Events[slot].push_back(event);
+            }
+        }
+        finishFrame();
+        if (!ok) {
+            break;
+        }
+        Engine.TestFrames[header->Frame] = frame;
+        if (header->Frame > Engine.TestLastFrame) {
+            Engine.TestLastFrame = header->Frame;
+        }
+        if (honorLimit) {
+            char const* limitEnv = getenv("REDALERT_ROLLBACK_TEST_FRAMES");
+            if (limitEnv != NULL && limitEnv[0] != '\0' && Engine.TestLastFrame >= atoi(limitEnv)) {
+                break;
+            }
+        }
+    }
+    return Engine.TestLastFrame >= 0;
+}
+
 void Rollback_Start_Live(void)
 {
     Engine.Start(false, PlayerPtr->ID - HOUSE_MULTI1);
+    UpdateLiveFrameRate();
     char const* anim = getenv("REDALERT_ROLLBACK_TEST_ANIM");
     if (anim != NULL && anim[0] != '\0') {
         Engine.LiveAnimInterval = atoi(anim);
@@ -1163,6 +1443,33 @@ void Rollback_Start_Live(void)
         Engine.LiveLatencyMs = atoi(latencyEnv);
         if (Engine.LiveLatencyMs < 0) {
             Engine.LiveLatencyMs = 0;
+        }
+    }
+    char const* jitterMsEnv = getenv("REDALERT_ROLLBACK_TEST_LATENCY_JITTER_MS");
+    if (jitterMsEnv != NULL && jitterMsEnv[0] != '\0') {
+        Engine.LiveLatencyJitterMs = atoi(jitterMsEnv);
+        if (Engine.LiveLatencyJitterMs < 0) {
+            Engine.LiveLatencyJitterMs = 0;
+        }
+    }
+    /*
+    ** The live replay test plays the local player's recorded commands of an earlier match instead
+    ** of the captured local input.
+    */
+    char const* liveReplay = getenv("REDALERT_ROLLBACK_TEST_LIVE_REPLAY");
+    if (liveReplay != NULL && liveReplay[0] != '\0') {
+        if (Open_Replay_Frames(liveReplay)
+            && LoadTestFrames(Replay_Frame_File(), Next_Replay_Frame, Finish_Replay_Frame, false)) {
+            Engine.LiveReplay = true;
+            for (int frame = 0; frame < Engine.LocalDelay; frame++) {
+                if (!TestEvents(Engine.LocalSlot, frame).empty()) {
+                    DBG_ERROR("Rollback live replay: recorded frame %d has events of the local slot before input delay %d",
+                              frame,
+                              Engine.LocalDelay);
+                }
+            }
+        } else {
+            DBG_ERROR("Rollback live replay: could not load replay '%s'", liveReplay);
         }
     }
     /*
@@ -1213,20 +1520,24 @@ void Rollback_Tick_Live(void)
 
     int scheduledFrame = frame + Engine.LocalDelay;
     std::vector<EventClass> localEvents;
-    Rollback_Queue_Capture_Local(localEvents);
-    if (Engine.LiveAnimInterval > 0 && frame > 0 && (frame % Engine.LiveAnimInterval) == 0) {
-        /*
-        ** A harmless local event that touches the simulation, so that two unattended test clients
-        ** send non-empty turns and make each other roll back.
-        */
-        EventClass animation(ANIM_MOVE_FLASH,
-                             PlayerPtr->Class->House,
-                             Map.DesiredTacticalCoord,
-                             1 << PlayerPtr->Class->House);
-        animation.Frame = scheduledFrame;
-        animation.ID = PlayerPtr->ID;
-        animation.IsExecuted = 0;
-        localEvents.push_back(animation);
+    if (Engine.LiveReplay) {
+        localEvents = TestEvents(Engine.LocalSlot, scheduledFrame);
+    } else {
+        Rollback_Queue_Capture_Local(localEvents);
+        if (Engine.LiveAnimInterval > 0 && frame > 0 && (frame % Engine.LiveAnimInterval) == 0) {
+            /*
+            ** A harmless local event that touches the simulation, so that two unattended test clients
+            ** send non-empty turns and make each other roll back.
+            */
+            EventClass animation(ANIM_MOVE_FLASH,
+                                 PlayerPtr->Class->House,
+                                 Map.DesiredTacticalCoord,
+                                 1 << PlayerPtr->Class->House);
+            animation.Frame = scheduledFrame;
+            animation.ID = PlayerPtr->ID;
+            animation.IsExecuted = 0;
+            localEvents.push_back(animation);
+        }
     }
     Engine.InsertComplete(Engine.LocalSlot, scheduledFrame, localEvents);
     SendLocalTurns();
@@ -1246,17 +1557,30 @@ void Rollback_Tick_Live(void)
             Frame_Limiter(FL_NONE);
         }
         if (!Engine.CanRun(frame)) {
+            DBG_ERROR("Rollback: timed out waiting for remote turns at frame %d", frame);
             Rollback_Queue_Stop_Game();
             return;
         }
     }
 
     Engine.TickFrame(frame);
+    UpdateLiveFrameRate();
     SendLocalTurns();
     PollNetwork();
     WriteLiveProgress("done");
 
     if (Engine.LiveFrameLimit > 0 && frame + 1 >= Engine.LiveFrameLimit) {
+        if (Engine.LiveReplay) {
+            DBG_WARN("Rollback live replay: confirmed=%d rollbacks=%d max_depth=%d crc_mismatches=%d first_mismatch_frame=%d snapshot_ms=%.1f restore_ms=%.1f step_ms=%.1f",
+                     Engine.Confirmed,
+                     Engine.Rollbacks,
+                     Engine.MaxRollbackDepth,
+                     Engine.Mismatches,
+                     Engine.FirstMismatchFrame,
+                     Engine.SnapshotTime / 1000.0,
+                     Engine.RestoreTime / 1000.0,
+                     Engine.StepTime / 1000.0);
+        }
         GameActive = false;
     }
 #endif
@@ -1317,52 +1641,13 @@ bool Rollback_Playback_Test_Start(void)
     Engine.TestMode = true;
     Engine.TestDelay = delay;
     Engine.TestJitter = jitter;
-    Engine.TestLastFrame = -1;
     Engine.TestPrepared = false;
-    Engine.TestFrames.clear();
 
     /*
     ** Read every recorded frame now, while the replay file is at the first frame. The test feeds
     ** the turns to the engine in its own order and does not use the sequential playback cursor.
     */
-    for (;;) {
-        ReplayFrameType const* header = Next_Playback_Frame();
-        if (header == NULL) {
-            break;
-        }
-        if (header->Frame < 0 || header->EventCount < 0) {
-            break;
-        }
-        TestFrame frame;
-        frame.HasCrc = true;
-        frame.Crc = header->CRC;
-        frame.Events.resize(MAX_PLAYERS);
-        bool ok = true;
-        for (int i = 0; i < header->EventCount; i++) {
-            EventClass event;
-            if (Session.RecordFile.Read(&event, (int)sizeof(EventClass)) != (int)sizeof(EventClass)) {
-                ok = false;
-                break;
-            }
-            int slot = (int)event.ID - (int)HOUSE_MULTI1;
-            if (slot >= 0 && slot < MAX_PLAYERS) {
-                frame.Events[slot].push_back(event);
-            }
-        }
-        Finish_Playback_Frame();
-        if (!ok) {
-            break;
-        }
-        Engine.TestFrames[header->Frame] = frame;
-        if (header->Frame > Engine.TestLastFrame) {
-            Engine.TestLastFrame = header->Frame;
-        }
-        char const* limitEnv = getenv("REDALERT_ROLLBACK_TEST_FRAMES");
-        if (limitEnv != NULL && limitEnv[0] != '\0' && Engine.TestLastFrame >= atoi(limitEnv)) {
-            break;
-        }
-    }
-    if (Engine.TestLastFrame >= 0) {
+    if (LoadTestFrames(Session.RecordFile, Next_Playback_Frame, Finish_Playback_Frame, true)) {
         Engine.Running = true;
         WriteTestProgress("loaded");
         return true;

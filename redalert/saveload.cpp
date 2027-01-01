@@ -180,8 +180,10 @@ static void Load_Skirmish_Values(Straw& straw)
  * HISTORY:                                                                                    *
  *   07/08/1996 JLB : Created.                                                                 *
  *=============================================================================================*/
-static void Put_All(Pipe& pipe, int save_net)
+static void Put_All(Pipe& pipe, int save_net, bool snapshot)
 {
+    bool const do_call_back = !save_net && !snapshot;
+
     /*
     **	Save the scenario global information.
     */
@@ -190,11 +192,11 @@ static void Put_All(Pipe& pipe, int save_net)
     /*
     **	Save the map.  The map must be saved first, since it saves the Theater.
     */
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
-    Map.Save(pipe);
+    Map.Save(pipe, snapshot);
 
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
 
     /*
@@ -202,58 +204,58 @@ static void Put_All(Pipe& pipe, int save_net)
     **	TFixedIHeap class.
     */
     Houses.Save(pipe);
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
     TeamTypes.Save(pipe);
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
     Teams.Save(pipe);
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
     TriggerTypes.Save(pipe);
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
     Triggers.Save(pipe);
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
     Aircraft.Save(pipe);
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
     Anims.Save(pipe);
 
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
 
     Buildings.Save(pipe);
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
     Bullets.Save(pipe);
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
     Infantry.Save(pipe);
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
     Overlays.Save(pipe);
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
     Smudges.Save(pipe);
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
     Templates.Save(pipe);
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
     Terrains.Save(pipe);
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
     Units.Save(pipe);
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
     Factories.Save(pipe);
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
     Vessels.Save(pipe);
 
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
 
     /*
@@ -268,7 +270,7 @@ static void Put_All(Pipe& pipe, int save_net)
         TARGET target = MapTriggers[index]->As_Target();
         pipe.Put(&target, sizeof(target));
     }
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
     count = LogicTriggers.Count();
     pipe.Put(&count, sizeof(count));
@@ -276,7 +278,7 @@ static void Put_All(Pipe& pipe, int save_net)
         TARGET target = LogicTriggers[index]->As_Target();
         pipe.Put(&target, sizeof(target));
     }
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
     for (HousesType h = HOUSE_FIRST; h < HOUSE_COUNT; h++) {
         count = HouseTriggers[h].Count();
@@ -286,28 +288,28 @@ static void Put_All(Pipe& pipe, int save_net)
             pipe.Put(&target, sizeof(target));
         }
     }
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
 
     for (int i = 0; i < LAYER_COUNT; i++) {
         Map.Layer[i].Save(pipe);
     }
 
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
 
     /*
     **	Save the Score
     */
     pipe.Put(&Score, sizeof(Score));
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
 
     /*
     **	Save the AI Base
     */
     Base.Save(pipe);
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
 
     /*
@@ -321,14 +323,14 @@ static void Put_All(Pipe& pipe, int save_net)
         cptr = (CarryoverClass const*)cptr->Get_Next();
     }
 
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
 
     /*
     **	Save out the number of objects in the list.
     */
     pipe.Put(&carry_count, sizeof(carry_count));
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
 
     /*
@@ -339,7 +341,7 @@ static void Put_All(Pipe& pipe, int save_net)
         pipe.Put(object_to_write, sizeof(*object_to_write));
         object_to_write = (CarryoverClass const*)object_to_write->Get_Next();
     }
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
 
     /*
@@ -347,7 +349,7 @@ static void Put_All(Pipe& pipe, int save_net)
     */
     Save_Misc_Values(pipe);
 
-    if (!save_net)
+    if (do_call_back)
         Call_Back();
 
     /*
@@ -515,7 +517,7 @@ bool Save_Game(const char* file_name, const char* descr)
     if (is_skirmish) {
         Save_Skirmish_Values(pipe);
     }
-    Put_All(pipe, save_net);
+    Put_All(pipe, save_net, false);
 
     /*
     **	Output the real final message digest. This is the one that is of
@@ -546,7 +548,7 @@ bool Save_Game(const char* file_name, const char* descr)
  *                                                                                             *
  * WARNINGS:   The scenario must have been cleared. The pointers must be decoded afterwards.   *
  *=============================================================================================*/
-static void Get_All(Straw& straw, int& load_net)
+static void Get_All(Straw& straw, int& load_net, bool snapshot)
 {
     /*
     **	Load the scenario global information.
@@ -604,9 +606,10 @@ static void Get_All(Straw& straw, int& load_net)
     **	what the Theater is; this must be done before any objects are created, so
     **	they'll be properly created.
     */
-    Map.Load(straw);
+    Map.Load(straw, snapshot);
 
-    Call_Back();
+    if (!snapshot)
+        Call_Back();
 
     /*
     **	Load the object data.
@@ -621,7 +624,8 @@ static void Get_All(Straw& straw, int& load_net)
     Buildings.Load(straw);
     Bullets.Load(straw);
 
-    Call_Back();
+    if (!snapshot)
+        Call_Back();
 
     Infantry.Load(straw);
     Overlays.Load(straw);
@@ -669,7 +673,8 @@ static void Get_All(Straw& straw, int& load_net)
         Map.Layer[i].Load(straw);
     }
 
-    Call_Back();
+    if (!snapshot)
+        Call_Back();
 
     /*
     **	Load the Score
@@ -713,7 +718,8 @@ static void Get_All(Straw& straw, int& load_net)
         carry_count--;
     }
 
-    Call_Back();
+    if (!snapshot)
+        Call_Back();
 
     /*
     **	Load miscellaneous variables, including the map size & the Theater
@@ -743,18 +749,18 @@ static void Get_All(Straw& straw, int& load_net)
  *=============================================================================================*/
 void Save_Snapshot(Pipe& dest)
 {
-    Code_All_Pointers();
-    Put_All(dest, 0);
-    Decode_All_Pointers();
+    Code_All_Pointers(true);
+    Put_All(dest, 0, true);
+    Decode_All_Pointers(true);
 }
 
 void Load_Snapshot(Straw& source)
 {
     int load_net = 0;
 
-    Clear_Scenario();
-    Get_All(source, load_net);
-    Decode_All_Pointers();
+    Clear_Scenario(true);
+    Get_All(source, load_net, true);
+    Decode_All_Pointers(true);
     Map.Init_IO();
     Map.Flag_To_Redraw(true);
     ScenarioInit = 0;
@@ -955,7 +961,7 @@ bool Load_Game(const char* file_name)
 
     Clear_Scenario();
 
-    Get_All(straw, load_net);
+    Get_All(straw, load_net, false);
 
     file.Close();
     Decode_All_Pointers();
@@ -1391,14 +1397,14 @@ extern void DLL_Decode_Pointers(void);
  * HISTORY:                                                                                    *
  *   06/24/1995 BRR : Created.                                                                 *
  *=============================================================================================*/
-void Code_All_Pointers(void)
+void Code_All_Pointers(bool snapshot)
 {
     int i, j;
 
     /*
     **	The Map.
     */
-    Map.Code_Pointers();
+    Map.Code_Pointers(snapshot);
 
     /*
     **	The ArrayOf's.
@@ -1477,12 +1483,12 @@ void Code_All_Pointers(void)
  * HISTORY:                                                                                    *
  *   06/24/1995 BRR : Created.                                                                 *
  *=============================================================================================*/
-void Decode_All_Pointers(void)
+void Decode_All_Pointers(bool snapshot)
 {
     /*
     **	The Map.
     */
-    Map.Decode_Pointers();
+    Map.Decode_Pointers(snapshot);
 
     /*
     ** Decode houses first, so we can properly decode all other objects'
