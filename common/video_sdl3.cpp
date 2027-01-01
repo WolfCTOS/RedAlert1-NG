@@ -148,6 +148,13 @@ static SDL_ScaleMode SettingsScaleMode()
         return SDL_SCALEMODE_LINEAR;
     }
 
+    /*
+    ** Sharp like nearest, but every pixel gets the same size when the scale isn't a whole number.
+    */
+    if (str == "pixelart") {
+        return SDL_SCALEMODE_PIXELART;
+    }
+
     if (str != "nearest" && str != "0") {
         DBG_WARN("  scaler '%s' is unsupported", Settings.Video.Scaler.c_str());
     }
@@ -950,7 +957,7 @@ public:
             Uint32* dest = (Uint32*)((char*)data + y * pitch);
             for (int x = 0; x < width; x++) {
                 const SDL_Color& color = palette->colors[row[x]];
-                dest[x] = ((Uint32)color.r << 16) | ((Uint32)color.g << 8) | color.b | (row[x] != 0 ? 0xFF000000 : 0);
+                dest[x] = row[x] == 0 ? 0 : 0xFF000000 | ((Uint32)color.r << 16) | ((Uint32)color.g << 8) | color.b;
             }
         }
         SDL_UnlockTexture(cursor);
@@ -962,7 +969,12 @@ public:
                           width * scale_x,
                           height * scale_y};
         SDL_SetTextureScaleMode(cursor, scale_mode);
-        SDL_SetTextureBlendMode(cursor, SDL_BLENDMODE_BLEND);
+
+        /*
+        ** Scaling mixes the edge with the transparent pixels around it. Those are all zero, so this keeps the edge from
+        ** getting darker.
+        */
+        SDL_SetTextureBlendMode(cursor, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
         SDL_RenderTexture(renderer, cursor, nullptr, &dest);
     }
 

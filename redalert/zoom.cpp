@@ -154,9 +154,6 @@ float DisplayClass::Minimum_Zoom(void) const
 
 float DisplayClass::Target_Zoom(void) const
 {
-    if (Debug_Map) {
-        return (1.0f);
-    }
     return (std::max(Level_Zoom(ZoomLevel), Minimum_Zoom()));
 }
 
@@ -165,9 +162,7 @@ float DisplayClass::Target_Zoom(void) const
 */
 void DisplayClass::Get_Zoomed_View_Size(int& width, int& height)
 {
-    if (Debug_Map) {
-        ViewZoom = 1.0f;
-    } else if (ViewZoom < 1.0f) {
+    if (ViewZoom < 1.0f) {
         ViewZoom = std::max(ViewZoom, Minimum_Zoom());
     }
     if (ViewZoom == 1.0f) {
@@ -193,7 +188,7 @@ bool DisplayClass::Is_Over_Tactical(int x, int y) const
 */
 void DisplayClass::Zoom_View(int direction)
 {
-    if (Debug_Map || IsRubberBand) {
+    if (IsRubberBand) {
         return;
     }
 

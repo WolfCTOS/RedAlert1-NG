@@ -139,6 +139,14 @@ GameHeight=720
 
 `Width`, `Height`, `WindowWidth` and `WindowHeight` still set the size this is scaled to. Menus, movies and score screens keep their original size in the middle of the screen.
 
+`Scaler` in the same section sets how the picture is scaled to that size:
+
+- `pixelart` (the default) is sharp and gives every pixel the same size, also when the scale is not a whole number. It needs an SDL3 build, others use `nearest` instead.
+- `nearest` only repeats pixels, so at 2.7 times the size some are wider than others and letters look uneven.
+- `linear` is smooth but blurry.
+
+The game saves this setting, so a `redalert.ini` from an older version still has `Scaler=nearest`. Change or remove that line to get `pixelart`.
+
 The sidebar gets more rows on a higher screen if the art for it is present, for example in the `EXPAND3.MIX` of the CnCNet version. Like that version, VanillaRA loads `EXPAND3.MIX` to `EXPAND9.MIX`, `MOVIES-1.MIX` to `MOVIES-10.MIX`, `MOVIES-TLF.MIX`, `CAMPAIGN.MIX`, `AFTERMATH.MIX` and `COUNTERSTRIKE.MIX` when they exist.
 
 #### Games with 16 players in VanillaRA

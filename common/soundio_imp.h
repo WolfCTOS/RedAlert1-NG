@@ -15,6 +15,7 @@ bool SoundImp_ResumeSound();
 SampleTrackerTypeImp* SoundImp_Init_Sample(int bits_per_sample, bool stereo, int rate);
 bool SoundImp_Sample_Status(SampleTrackerTypeImp* st);
 void SoundImp_Set_Sample_Attributes(SampleTrackerTypeImp* st, int bits_per_sample, bool stereo, int rate);
+void SoundImp_Set_Sample_Pan(SampleTrackerTypeImp* st, int pan);
 void SoundImp_Set_Sample_Volume(SampleTrackerTypeImp* st, unsigned int volume);
 void SoundImp_Shutdown();
 void SoundImp_Shutdown_Sample(SampleTrackerTypeImp* st);

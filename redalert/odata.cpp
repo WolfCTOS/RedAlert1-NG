@@ -34,7 +34,6 @@
  *   OverlayTypeClass::Coord_Fixup -- Adjust the coord to be legal for assignment.             *
  *   OverlayTypeClass::Create_And_Place -- Creates and places a overlay object on the map.     *
  *   OverlayTypeClass::Create_One_Of -- Creates an object of this overlay type.                *
- *   OverlayTypeClass::Display -- Displays a generic representation of overlay.                *
  *   OverlayTypeClass::Draw_It -- Draws the overlay image at location specified.               *
  *   OverlayTypeClass::From_Name -- Determine overlay from ASCII name.                         *
  *   OverlayTypeClass::Init -- Initialize the overlay graphic data per theater.                *
@@ -42,7 +41,6 @@
  *   OverlayTypeClass::Occupy_List -- Determines occupation list.                              *
  *   OverlayTypeClass::One_Time -- Loads all the necessary general overlay shape data.         *
  *   OverlayTypeClass::OverlayTypeClass -- Constructor for overlay type objects.               *
- *   OverlayTypeClass::Prep_For_Add -- Prepares to add overlay to scenario.                    *
  *   OverlayTypeClass::Radar_Icon -- Gets a pointer to the radar icons                         *
  *   OverlayTypeClass::operator delete -- Returns an overlay type object back to the pool.     *
  *   OverlayTypeClass::operator new -- Allocate an overlay type class object from pool.        *
@@ -693,76 +691,10 @@ unsigned char* OverlayTypeClass::Radar_Icon(int data) const
     return (icon);              // Return the correct icon
 }
 
-#ifdef SCENARIO_EDITOR
-/***********************************************************************************************
- * OverlayTypeClass::Display -- Displays a generic representation of overlay.                  *
- *                                                                                             *
- *    This routine is used to display a generic view of the overlay                            *
- *    object. This is necessary for selection in the scenario editor.                          *
- *                                                                                             *
- * INPUT:   x,y   -- The coordinates to center the display about.                              *
- *                                                                                             *
- *          window-- The window to base the coordinates upon.                                  *
- *                                                                                             *
- * OUTPUT:  none                                                                               *
- *                                                                                             *
- * WARNINGS:   none                                                                            *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   05/23/1994 JLB : Created.                                                                 *
- *=============================================================================================*/
-void OverlayTypeClass::Display(int x, int y, WindowNumberType window, HousesType) const
-{
-    if (Get_Image_Data() != NULL) {
-        int frame = 0;
-
-        if (IsTiberium) {
-            frame = 7;
-        }
-        if (Type == OVERLAY_GEMS1 || Type == OVERLAY_GEMS2 || Type == OVERLAY_GEMS3 || Type == OVERLAY_GEMS4) {
-            frame = 2;
-        }
-
-        IsTheaterShape = IsTheater;
-        CC_Draw_Shape(Get_Image_Data(), frame, x, y, window, SHAPE_NORMAL | SHAPE_CENTER | SHAPE_WIN_REL);
-        IsTheaterShape = false;
-    }
-}
-
-/***********************************************************************************************
- * OverlayTypeClass::Prep_For_Add -- Prepares to add overlay to scenario.                      *
- *                                                                                             *
- *    This routine prepares a list of overlay objects so that the                              *
- *    scenario editor can use this list to display a dialog box. The                           *
- *    selection of a overlay object will allow its placement upon the                          *
- *    map.                                                                                     *
- *                                                                                             *
- * INPUT:   none                                                                               *
- *                                                                                             *
- * OUTPUT:  none                                                                               *
- *                                                                                             *
- * WARNINGS:   none                                                                            *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   08/06/1994 JLB : Created                                                                  *
- *=============================================================================================*/
-void OverlayTypeClass::Prep_For_Add(void)
-{
-    for (OverlayType index = OVERLAY_FIRST; index < OVERLAY_COUNT; index++) {
-        OverlayTypeClass const& overlay = As_Reference(index);
-        if (overlay.Get_Image_Data() != NULL && !overlay.IsWall
-            && (!overlay.IsTiberium || index == OVERLAY_GOLD1 || index == OVERLAY_GEMS1)) {
-
-            Map.Add_To_List(&overlay);
-        }
-    }
-}
-#endif
-
 /***********************************************************************************************
  * OverlayTypeClass::Create_And_Place -- Creates and places a overlay object on the map.       *
  *                                                                                             *
- *    This support routine is used by the scenario editor to add a overlay object to the map   *
+ *    This support routine is used to add a overlay object to the map                         *
  *    and to the game.                                                                         *
  *                                                                                             *
  * INPUT:   cell  -- The cell to place the overlay object.                                     *

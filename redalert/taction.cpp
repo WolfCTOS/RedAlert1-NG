@@ -39,7 +39,6 @@
  *   TActionClass::Detach -- Removes any attachment from associated action.                    *
  *   TActionClass::Read_INI -- Converts INI text into appropriate action data.                 *
  *   TActionClass::operator -- Performs the action that this object does.                      *
- *   ActionChoiceClass::Draw_It -- Display the action choice as part of a list box.            *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
@@ -90,93 +89,6 @@ static const char* ActionText[TACTION_COUNT] = {"-No Action-",
                                                 "Add repeating special weapon...",
                                                 "Preferred target...",
                                                 "Launch Nukes"};
-
-ActionChoiceClass ActionChoices[TACTION_COUNT] = {{TACTION_NONE},
-                                                  {TACTION_WIN},
-                                                  {TACTION_LOSE},
-                                                  {TACTION_BEGIN_PRODUCTION},
-                                                  {TACTION_CREATE_TEAM},
-                                                  {TACTION_DESTROY_TEAM},
-                                                  {TACTION_ALL_HUNT},
-                                                  {TACTION_REINFORCEMENTS},
-                                                  {TACTION_DZ},
-                                                  {TACTION_FIRE_SALE},
-                                                  {TACTION_PLAY_MOVIE},
-                                                  {TACTION_TEXT_TRIGGER},
-                                                  {TACTION_DESTROY_TRIGGER},
-                                                  {TACTION_AUTOCREATE},
-                                                  {TACTION_WINLOSE},
-                                                  {TACTION_ALLOWWIN},
-                                                  {TACTION_REVEAL_ALL},
-                                                  {TACTION_REVEAL_SOME},
-                                                  {TACTION_REVEAL_ZONE},
-                                                  {TACTION_PLAY_SOUND},
-                                                  {TACTION_PLAY_MUSIC},
-                                                  {TACTION_PLAY_SPEECH},
-                                                  {TACTION_FORCE_TRIGGER},
-                                                  {TACTION_START_TIMER},
-                                                  {TACTION_STOP_TIMER},
-                                                  {TACTION_ADD_TIMER},
-                                                  {TACTION_SUB_TIMER},
-                                                  {TACTION_SET_TIMER},
-                                                  {TACTION_SET_GLOBAL},
-                                                  {TACTION_CLEAR_GLOBAL},
-                                                  {TACTION_BASE_BUILDING},
-                                                  {TACTION_CREEP_SHADOW},
-                                                  {TACTION_DESTROY_OBJECT},
-                                                  {TACTION_1_SPECIAL},
-                                                  {TACTION_FULL_SPECIAL},
-                                                  {TACTION_PREFERRED_TARGET},
-                                                  {TACTION_LAUNCH_NUKES}};
-
-/***********************************************************************************************
- * ActionChoiceClass::Draw_It -- Display the action choice as part of a list box.              *
- *                                                                                             *
- *    This is a support routine only used to display this object when it is part of a list     *
- *    box.                                                                                     *
- *                                                                                             *
- * INPUT:   x,y   -- The coordinate (upper left) to display the description.                   *
- *                                                                                             *
- *          width,height   -- Dimensions of the area to display the description.               *
- *                                                                                             *
- *          selected -- Is this item highlighted?                                              *
- *                                                                                             *
- *          flags -- The text print flags to use.                                              *
- *                                                                                             *
- * OUTPUT:  none                                                                               *
- *                                                                                             *
- * WARNINGS:   none                                                                            *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   07/17/1996 JLB : Created.                                                                 *
- *=============================================================================================*/
-void ActionChoiceClass::Draw_It(int, int x, int y, int width, int height, bool selected, TextPrintType flags) const
-{
-    RemapControlType* scheme = GadgetClass::Get_Color_Scheme();
-    static int _tabs[] = {13, 40};
-    if ((flags & 0x0F) == TPF_6PT_GRAD || (flags & 0x0F) == TPF_EFNT) {
-
-        if (selected) {
-            flags = flags | TPF_BRIGHT_COLOR;
-            LogicPage->Fill_Rect(x, y, x + width - 1, y + height - 1, scheme->Shadow);
-        } else {
-            if (!(flags & TPF_USE_GRAD_PAL)) {
-                flags = flags | TPF_MEDIUM_COLOR;
-            }
-        }
-
-        Conquer_Clip_Text_Print(Description(), x, y, scheme, TBLACK, flags, width, _tabs);
-    } else {
-        Conquer_Clip_Text_Print(Description(),
-                                x,
-                                y,
-                                (selected ? &ColorRemaps[PCOLOR_DIALOG_BLUE] : &ColorRemaps[PCOLOR_GREY]),
-                                TBLACK,
-                                flags,
-                                width,
-                                _tabs);
-    }
-}
 
 /***********************************************************************************************
  * TActionClass::Detach -- Removes any attachment from associated action.                      *
@@ -824,8 +736,7 @@ char const* Name_From_Action(TActionType action)
 /***********************************************************************************************
  * Action_Needs -- Figures out what data an action object needs.                               *
  *                                                                                             *
- *    Use this routine to determine what extra data is needed for the specified action. This   *
- *    data will be prompted for in the scenario editor.                                        *
+ *    Use this routine to determine what extra data is needed for the specified action.       *
  *                                                                                             *
  * INPUT:   action   -- The action that is to be queried.                                      *
  *                                                                                             *

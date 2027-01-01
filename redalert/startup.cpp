@@ -112,7 +112,7 @@ void Set_Resfactor_Globals(int resfactor)
                             // Sidebar clipping window.
                             {0, 0, 0, 0, 0, 0, 0, 0},
 
-                            // Scenario editor window.
+                            // Options dialog window.
                             {5 * 8, 30, 30 * 8, 140, 0, 0, 0, 0},
 
                             // Partial object draw sub-window.
