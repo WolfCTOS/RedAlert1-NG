@@ -156,6 +156,19 @@ public:
     void Scale_Rotate(BitmapClass& bmp, TPoint2D const& pt, int scale, unsigned char angle);
 
     /*
+    ** Returns the three corners that determine the affine mapping used by
+    ** Scale_Rotate: p0 is the top left, p1 the top right and p2 the bottom left.
+    */
+    static void Rotation_Corners(int bitmap_width,
+                                 int bitmap_height,
+                                 int scale,
+                                 unsigned char angle,
+                                 TPoint2D const& center,
+                                 TPoint2D& p0,
+                                 TPoint2D& p1,
+                                 TPoint2D& p2);
+
+    /*
     ** CPU visible copy of the buffer contents. Only valid after the GPU
     ** contents were copied back with GpuRender_SyncToCPU.
     */

@@ -75,6 +75,8 @@ constexpr int POOL_SIZE = 64;
 constexpr int SHAPE_POOL_SIZE = 32;
 constexpr int SHAPE_TEXTURE_SIZE = 1024;
 constexpr int SCRATCH_SIZE = 2048;
+constexpr int ATLAS_PAGE_LIMIT = 16;
+constexpr int ATLAS_PADDING = 2;
 constexpr size_t ICON_CACHE_LIMIT = 2048;
 constexpr size_t COPY_STATE_LIMIT = 512;
 constexpr size_t SHAPE_STATE_LIMIT = 256;
@@ -98,6 +100,7 @@ int uploadStagingHeight = 0;
 SDL_Texture* finalColorTexture = nullptr;
 int finalColorWidth = 0;
 int finalColorHeight = 0;
+SDL_Texture* rotateTexture = nullptr;
 SDL_Texture* boundTarget = nullptr;
 SDL_Palette* identityPalette = nullptr;
 
@@ -128,6 +131,31 @@ struct IconCacheEntry
     SDL_Texture* texture;
     Uint64 lastUse;
 };
+
+struct AtlasPage
+{
+    SDL_Texture* texture;
+    int nextX;
+    int shelfY;
+    int shelfHeight;
+    Uint64 lastUse;
+};
+
+struct AtlasEntry
+{
+    int page;
+    int x;
+    int y;
+    int width;
+    int height;
+    Uint64 lastUse;
+};
+
+AtlasPage atlasPages[ATLAS_PAGE_LIMIT];
+int atlasPagesUsed = 0;
+std::unordered_map<const void*, AtlasEntry> shapeAtlas[2];
+Uint64 atlasUseCounter = 0;
+unsigned long long shapeUploadCount = 0;
 
 std::unordered_map<GraphicBufferClass*, GpuBuffer*> buffers;
 std::unordered_map<const void*, GpuBuffer*> shadowBuffers;
@@ -866,7 +894,197 @@ static SDL_Texture* ShapePoolUpload(const unsigned char* pixels,
         DBG_WARN("Can't upload a shape texture: %s", SDL_GetError());
         return nullptr;
     }
+    ++shapeUploadCount;
     return entry.texture;
+}
+
+static bool AllocateInAtlasPage(AtlasPage& page, int width, int height, int& outX, int& outY, bool commit)
+{
+    int slotWidth = width + 2 * ATLAS_PADDING;
+    int slotHeight = height + 2 * ATLAS_PADDING;
+    if (slotWidth > SHAPE_TEXTURE_SIZE || slotHeight > SHAPE_TEXTURE_SIZE) {
+        return false;
+    }
+
+    int nextX = page.nextX;
+    int shelfY = page.shelfY;
+    int shelfHeight = page.shelfHeight;
+    if (nextX + slotWidth > SHAPE_TEXTURE_SIZE) {
+        shelfY += shelfHeight;
+        nextX = 0;
+        shelfHeight = 0;
+    }
+    if (shelfY + slotHeight > SHAPE_TEXTURE_SIZE) {
+        return false;
+    }
+
+    outX = nextX + ATLAS_PADDING;
+    outY = shelfY + ATLAS_PADDING;
+    if (commit) {
+        page.nextX = nextX + slotWidth;
+        page.shelfY = shelfY;
+        page.shelfHeight = std::max(shelfHeight, slotHeight);
+    }
+    return true;
+}
+
+static bool CreateAtlasPage(int index)
+{
+    SDL_Texture* texture = SDL_CreateTexture(
+        renderer, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STREAMING, SHAPE_TEXTURE_SIZE, SHAPE_TEXTURE_SIZE);
+    if (texture == nullptr) {
+        DBG_WARN("Can't create a shape atlas page: %s", SDL_GetError());
+        return false;
+    }
+    SDL_SetTexturePalette(texture, identityPalette);
+    SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
+    AtlasPage& page = atlasPages[index];
+    page.texture = texture;
+    page.nextX = 0;
+    page.shelfY = 0;
+    page.shelfHeight = 0;
+    page.lastUse = ++atlasUseCounter;
+    return true;
+}
+
+static void EraseAtlasPageEntries(int pageIndex)
+{
+    for (int buffer = 0; buffer < 2; ++buffer) {
+        auto& entries = shapeAtlas[buffer];
+        for (auto it = entries.begin(); it != entries.end();) {
+            if (it->second.page == pageIndex) {
+                it = entries.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
+}
+
+static bool GetStableFrameTexture(const void* identity,
+                                  int shape_buffer,
+                                  const unsigned char* pixels,
+                                  int width,
+                                  int height,
+                                  SDL_Texture*& texture,
+                                  int& outX,
+                                  int& outY)
+{
+    if (identity == nullptr || renderer == nullptr) {
+        return false;
+    }
+    int buffer = shape_buffer != 0 ? 1 : 0;
+    auto& entries = shapeAtlas[buffer];
+    auto found = entries.find(identity);
+    if (found != entries.end()) {
+        if (found->second.width == width && found->second.height == height) {
+            found->second.lastUse = ++atlasUseCounter;
+            atlasPages[found->second.page].lastUse = atlasUseCounter;
+            texture = atlasPages[found->second.page].texture;
+            outX = found->second.x;
+            outY = found->second.y;
+            return true;
+        }
+        entries.erase(found);
+    }
+
+    if (width <= 0 || height <= 0 || width + 2 * ATLAS_PADDING > SHAPE_TEXTURE_SIZE
+        || height + 2 * ATLAS_PADDING > SHAPE_TEXTURE_SIZE) {
+        return false;
+    }
+
+    int pageIndex = -1;
+    int entryX = 0;
+    int entryY = 0;
+    for (int i = 0; i < atlasPagesUsed; ++i) {
+        if (AllocateInAtlasPage(atlasPages[i], width, height, entryX, entryY, false)) {
+            pageIndex = i;
+            AllocateInAtlasPage(atlasPages[i], width, height, entryX, entryY, true);
+            break;
+        }
+    }
+
+    if (pageIndex < 0) {
+        if (atlasPagesUsed < ATLAS_PAGE_LIMIT) {
+            pageIndex = atlasPagesUsed;
+            if (!CreateAtlasPage(pageIndex)) {
+                return false;
+            }
+            atlasPagesUsed++;
+            AllocateInAtlasPage(atlasPages[pageIndex], width, height, entryX, entryY, true);
+        } else if (atlasPagesUsed > 0) {
+            pageIndex = 0;
+            for (int i = 1; i < atlasPagesUsed; ++i) {
+                if (atlasPages[i].lastUse < atlasPages[pageIndex].lastUse) {
+                    pageIndex = i;
+                }
+            }
+            FlushRenderer();
+            EraseAtlasPageEntries(pageIndex);
+            AtlasPage& page = atlasPages[pageIndex];
+            page.nextX = 0;
+            page.shelfY = 0;
+            page.shelfHeight = 0;
+            if (!AllocateInAtlasPage(page, width, height, entryX, entryY, true)) {
+                return false;
+            }
+        } else {
+            return false;
+        }
+    }
+
+    SDL_Rect rect = {entryX, entryY, width, height};
+    if (!SDL_UpdateTexture(atlasPages[pageIndex].texture, &rect, pixels, width)) {
+        DBG_WARN("Can't upload a frame to the shape atlas: %s", SDL_GetError());
+        return false;
+    }
+    ++shapeUploadCount;
+    atlasPages[pageIndex].lastUse = ++atlasUseCounter;
+
+    AtlasEntry entry;
+    entry.page = pageIndex;
+    entry.x = entryX;
+    entry.y = entryY;
+    entry.width = width;
+    entry.height = height;
+    entry.lastUse = atlasUseCounter;
+    entries[identity] = entry;
+    texture = atlasPages[pageIndex].texture;
+    outX = entryX;
+    outY = entryY;
+    return true;
+}
+
+static void ResetShapes(int shape_buffer)
+{
+    if (shape_buffer == 0 || shape_buffer == 1) {
+        shapeAtlas[shape_buffer].clear();
+    } else {
+        shapeAtlas[0].clear();
+        shapeAtlas[1].clear();
+    }
+}
+
+static unsigned long long GetShapeUploads()
+{
+    return shapeUploadCount;
+}
+
+static bool EnsureRotateTexture()
+{
+    if (rotateTexture != nullptr) {
+        return true;
+    }
+    rotateTexture =
+        SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, SHAPE_TEXTURE_SIZE, SHAPE_TEXTURE_SIZE);
+    if (rotateTexture == nullptr) {
+        DBG_WARN("Can't create the rotation target texture: %s", SDL_GetError());
+        return false;
+    }
+    SDL_SetTextureBlendMode(rotateTexture, SDL_BLENDMODE_NONE);
+    SDL_SetTextureScaleMode(rotateTexture, SDL_SCALEMODE_NEAREST);
+    return true;
 }
 
 static SDL_Texture* GetIconTexture(const unsigned char* pixels, int width, int height)
@@ -1016,10 +1234,11 @@ static bool CopyToScratch(SDL_Texture* src, int sx, int sy, int width, int heigh
     return true;
 }
 
-static bool CopyToShapeScratch(SDL_Texture* src, int sx, int sy, int width, int height)
+static bool CopyToShapeScratch(SDL_Texture* src, int sx, int sy, int width, int height, int destX, int destY)
 {
     if (src == nullptr || width <= 0 || height <= 0 || width > SCRATCH_SIZE || height > SCRATCH_SIZE || sx < 0
-        || sy < 0 || sx + width > src->w || sy + height > src->h) {
+        || sy < 0 || sx + width > src->w || sy + height > src->h || destX < 0 || destY < 0
+        || destX + width > SCRATCH_SIZE || destY + height > SCRATCH_SIZE) {
         return false;
     }
 
@@ -1028,7 +1247,7 @@ static bool CopyToShapeScratch(SDL_Texture* src, int sx, int sy, int width, int 
     SDL_SetTextureScaleMode(src, SDL_SCALEMODE_NEAREST);
     SDL_SetGPURenderState(renderer, nullptr);
     SDL_FRect srcRect = {(float)sx, (float)sy, (float)width, (float)height};
-    SDL_FRect dstRect = {0.0f, 0.0f, (float)width, (float)height};
+    SDL_FRect dstRect = {(float)destX, (float)destY, (float)width, (float)height};
     if (!SDL_RenderTexture(renderer, src, &srcRect, &dstRect)) {
         DBG_WARN("SDL_RenderTexture failed while copying to the shape scratch: %s", SDL_GetError());
         return false;
@@ -1835,6 +2054,103 @@ static bool DrawPredator(GraphicViewPortClass& dstVp,
     return ok;
 }
 
+static bool DrawFrameTexture(GraphicViewPortClass& dstVp,
+                             SDL_Texture* source,
+                             int sourceX,
+                             int sourceY,
+                             int blitWidth,
+                             int blitHeight,
+                             int dstBufX,
+                             int dstBufY,
+                             unsigned int flags,
+                             const unsigned char* fading_table,
+                             int fade_count,
+                             const unsigned char* ghost_lookup,
+                             const unsigned char* ghost_table);
+
+static bool DrawRotatedFrame(GraphicViewPortClass& dstVp,
+                             const unsigned char* pixels,
+                             int width,
+                             int height,
+                             int x,
+                             int y,
+                             unsigned int flags,
+                             const unsigned char* fading_table,
+                             int fade_count,
+                             const unsigned char* ghost_lookup,
+                             const unsigned char* ghost_table,
+                             const void* stable_frame,
+                             int shape_buffer,
+                             int rotation);
+
+static bool DrawFrameTexture(GraphicViewPortClass& dstVp,
+                             SDL_Texture* source,
+                             int sourceX,
+                             int sourceY,
+                             int blitWidth,
+                             int blitHeight,
+                             int dstBufX,
+                             int dstBufY,
+                             unsigned int flags,
+                             const unsigned char* fading_table,
+                             int fade_count,
+                             const unsigned char* ghost_lookup,
+                             const unsigned char* ghost_table)
+{
+    if (source == nullptr || blitWidth <= 0 || blitHeight <= 0) {
+        return true;
+    }
+    GpuBuffer* dst = EnsureViewport(dstVp);
+    if (dst == nullptr) {
+        return false;
+    }
+
+    bool maskZero = (flags & SHAPE_TRANS) != 0;
+    bool ghost = (flags & SHAPE_GHOST) != 0 && ghost_lookup != nullptr && ghost_table != nullptr;
+    bool fade = (flags & SHAPE_FADING) != 0 && fade_count > 0 && fading_table != nullptr;
+
+    if (!ghost && !fade) {
+        DrawTexture(dst, source, sourceX, sourceY, blitWidth, blitHeight, dstBufX, dstBufY, blitWidth, blitHeight, maskZero, nullptr);
+        return true;
+    }
+
+    if (ghost) {
+        if (!CopyToShapeScratch(dst->texture, dstBufX, dstBufY, blitWidth, blitHeight, sourceX, sourceY)) {
+            return false;
+        }
+    }
+
+    Uint32 gpuFlags = 0;
+    if (maskZero) {
+        gpuFlags |= GPU_SHAPE_MASK_ZERO;
+    }
+    if (ghost) {
+        gpuFlags |= GPU_SHAPE_GHOST;
+    }
+    if (fade) {
+        gpuFlags |= GPU_SHAPE_FADE;
+    }
+
+    SDL_GPURenderState* state = GetShapeState(gpuFlags, fade ? fade_count : 0, fading_table, ghost_lookup, ghost_table);
+    if (state == nullptr) {
+        return false;
+    }
+
+    DrawTexture(dst,
+                source,
+                sourceX,
+                sourceY,
+                blitWidth,
+                blitHeight,
+                dstBufX,
+                dstBufY,
+                blitWidth,
+                blitHeight,
+                false,
+                state);
+    return true;
+}
+
 static bool DrawFrame(GraphicViewPortClass& dstVp,
                       const unsigned char* pixels,
                       int width,
@@ -1846,10 +2162,33 @@ static bool DrawFrame(GraphicViewPortClass& dstVp,
                       int fade_count,
                       const unsigned char* ghost_lookup,
                       const unsigned char* ghost_table,
-                      int pred_frame)
+                      int pred_frame,
+                      const void* stable_frame,
+                      int shape_buffer,
+                      int rotation)
 {
     if (pixels == nullptr || width <= 0 || height <= 0) {
         return true;
+    }
+
+    if (rotation != 0) {
+        if (flags & SHAPE_PREDATOR) {
+            return false;
+        }
+        return DrawRotatedFrame(dstVp,
+                                pixels,
+                                width,
+                                height,
+                                x,
+                                y,
+                                flags,
+                                fading_table,
+                                fade_count,
+                                ghost_lookup,
+                                ghost_table,
+                                stable_frame,
+                                shape_buffer,
+                                rotation);
     }
 
     if (flags & SHAPE_PREDATOR) {
@@ -1893,75 +2232,195 @@ static bool DrawFrame(GraphicViewPortClass& dstVp,
         return true;
     }
 
-    GpuBuffer* dst = EnsureViewport(dstVp);
-    if (dst == nullptr) {
-        return false;
-    }
-
-    SDL_Texture* source =
-        ShapePoolUpload(pixels, width, src_offset_x, src_offset_y, blit_width, blit_height);
-    if (source == nullptr) {
-        return false;
-    }
-
-    bool maskZero = (flags & SHAPE_TRANS) != 0;
-    bool ghost = (flags & SHAPE_GHOST) != 0 && ghost_lookup != nullptr && ghost_table != nullptr;
-    bool fade = (flags & SHAPE_FADING) != 0 && fade_count > 0 && fading_table != nullptr;
-
     int dstBufX = dstVp.Get_XPos() + xstart;
     int dstBufY = dstVp.Get_YPos() + ystart;
 
-    if (!ghost && !fade) {
-        DrawTexture(dst,
-                    source,
-                    0,
-                    0,
-                    blit_width,
-                    blit_height,
-                    dstBufX,
-                    dstBufY,
-                    blit_width,
-                    blit_height,
-                    maskZero,
-                    nullptr);
+    SDL_Texture* source = nullptr;
+    int sourceX = 0;
+    int sourceY = 0;
+    if (stable_frame == nullptr
+        || !GetStableFrameTexture(
+            stable_frame, shape_buffer, pixels, width, height, source, sourceX, sourceY)) {
+        source = ShapePoolUpload(pixels, width, src_offset_x, src_offset_y, blit_width, blit_height);
+        if (source == nullptr) {
+            return false;
+        }
+        sourceX = 0;
+        sourceY = 0;
+    } else {
+        sourceX += src_offset_x;
+        sourceY += src_offset_y;
+    }
+
+    return DrawFrameTexture(dstVp,
+                            source,
+                            sourceX,
+                            sourceY,
+                            blit_width,
+                            blit_height,
+                            dstBufX,
+                            dstBufY,
+                            flags,
+                            fading_table,
+                            fade_count,
+                            ghost_lookup,
+                            ghost_table);
+}
+
+static bool DrawRotatedFrame(GraphicViewPortClass& dstVp,
+                             const unsigned char* pixels,
+                             int width,
+                             int height,
+                             int x,
+                             int y,
+                             unsigned int flags,
+                             const unsigned char* fading_table,
+                             int fade_count,
+                             const unsigned char* ghost_lookup,
+                             const unsigned char* ghost_table,
+                             const void* stable_frame,
+                             int shape_buffer,
+                             int rotation)
+{
+    if (pixels == nullptr || width <= 0 || height <= 0) {
         return true;
     }
 
-    if (ghost) {
-        if (!CopyToShapeScratch(dst->texture, dstBufX, dstBufY, blit_width, blit_height)) {
-            return false;
-        }
+    int rotated_width = width * 2;
+    int rotated_height = height * 2;
+    if (rotated_width > SHAPE_TEXTURE_SIZE || rotated_height > SHAPE_TEXTURE_SIZE) {
+        return false;
     }
-
-    Uint32 gpuFlags = 0;
-    if (maskZero) {
-        gpuFlags |= GPU_SHAPE_MASK_ZERO;
-    }
-    if (ghost) {
-        gpuFlags |= GPU_SHAPE_GHOST;
-    }
-    if (fade) {
-        gpuFlags |= GPU_SHAPE_FADE;
-    }
-
-    SDL_GPURenderState* state = GetShapeState(gpuFlags, fade ? fade_count : 0, fading_table, ghost_lookup, ghost_table);
-    if (state == nullptr) {
+    if (!EnsureRotateTexture()) {
         return false;
     }
 
-    DrawTexture(dst,
-                source,
-                0,
-                0,
-                blit_width,
-                blit_height,
-                dstBufX,
-                dstBufY,
-                blit_width,
-                blit_height,
-                false,
-                state);
-    return true;
+    SDL_Texture* sourceTexture = nullptr;
+    int frameX = 0;
+    int frameY = 0;
+    if (stable_frame == nullptr
+        || !GetStableFrameTexture(
+            stable_frame, shape_buffer, pixels, width, height, sourceTexture, frameX, frameY)) {
+        if (width > SHAPE_TEXTURE_SIZE || height > SHAPE_TEXTURE_SIZE) {
+            return false;
+        }
+        sourceTexture = ShapePoolUpload(pixels, width, 0, 0, width, height);
+        if (sourceTexture == nullptr) {
+            return false;
+        }
+        frameX = 0;
+        frameY = 0;
+    }
+
+    TPoint2D p0;
+    TPoint2D p1;
+    TPoint2D p2;
+    TPoint2D center(width, height);
+    GraphicBufferClass::Rotation_Corners(
+        width, height, 0x0100, (unsigned char)(256 - (rotation - 64)), center, p0, p1, p2);
+
+    SetTarget(rotateTexture);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+    SDL_SetGPURenderState(renderer, nullptr);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
+    SDL_FRect clearRect = {0.0f, 0.0f, (float)rotated_width, (float)rotated_height};
+    SDL_RenderFillRect(renderer, &clearRect);
+
+    float stepUx = (float)(p1.x - p0.x) / (float)width;
+    float stepUy = (float)(p1.y - p0.y) / (float)width;
+    float stepVx = (float)(p2.x - p0.x) / (float)height;
+    float stepVy = (float)(p2.y - p0.y) / (float)height;
+    float baseX = (float)p0.x + 0.5f;
+    float baseY = (float)p0.y + 0.5f;
+    auto positionX = [&](float u, float v) { return baseX + (u - 0.5f) * stepUx + (v - 0.5f) * stepVx; };
+    auto positionY = [&](float u, float v) { return baseY + (u - 0.5f) * stepUy + (v - 0.5f) * stepVy; };
+
+    SDL_Vertex vertices[4];
+    SDL_FColor white = {1.0f, 1.0f, 1.0f, 1.0f};
+    for (int i = 0; i < 4; ++i) {
+        vertices[i].color = white;
+    }
+    int const indices[6] = {0, 1, 2, 0, 2, 3};
+
+    vertices[0].position.x = positionX(0.0f, 0.0f);
+    vertices[0].position.y = positionY(0.0f, 0.0f);
+    vertices[0].tex_coord.x = (float)frameX / (float)SHAPE_TEXTURE_SIZE;
+    vertices[0].tex_coord.y = (float)frameY / (float)SHAPE_TEXTURE_SIZE;
+
+    vertices[1].position.x = positionX((float)width, 0.0f);
+    vertices[1].position.y = positionY((float)width, 0.0f);
+    vertices[1].tex_coord.x = (float)(frameX + width) / (float)SHAPE_TEXTURE_SIZE;
+    vertices[1].tex_coord.y = (float)frameY / (float)SHAPE_TEXTURE_SIZE;
+
+    vertices[2].position.x = positionX((float)width, (float)height);
+    vertices[2].position.y = positionY((float)width, (float)height);
+    vertices[2].tex_coord.x = (float)(frameX + width) / (float)SHAPE_TEXTURE_SIZE;
+    vertices[2].tex_coord.y = (float)(frameY + height) / (float)SHAPE_TEXTURE_SIZE;
+
+    vertices[3].position.x = positionX(0.0f, (float)height);
+    vertices[3].position.y = positionY(0.0f, (float)height);
+    vertices[3].tex_coord.x = (float)frameX / (float)SHAPE_TEXTURE_SIZE;
+    vertices[3].tex_coord.y = (float)(frameY + height) / (float)SHAPE_TEXTURE_SIZE;
+
+    SDL_SetTextureBlendMode(sourceTexture, SDL_BLENDMODE_NONE);
+    SDL_SetTextureScaleMode(sourceTexture, SDL_SCALEMODE_NEAREST);
+    SDL_SetGPURenderState(renderer, nullptr);
+    if (!SDL_RenderGeometry(renderer, sourceTexture, vertices, 4, indices, 6)) {
+        DBG_WARN("SDL_RenderGeometry failed for a rotated shape: %s", SDL_GetError());
+        return false;
+    }
+
+    if (flags & SHAPE_CENTER) {
+        x -= width;
+        y -= height;
+    }
+
+    int xstart = x;
+    int ystart = y;
+    int xend = x + rotated_width - 1;
+    int yend = y + rotated_height - 1;
+    if (xstart >= dstVp.Get_Width() || ystart >= dstVp.Get_Height() || xend <= 0 || yend <= 0) {
+        return true;
+    }
+
+    int src_offset_x = 0;
+    int src_offset_y = 0;
+    if (xstart < 0) {
+        src_offset_x = -xstart;
+        xstart = 0;
+    }
+    if (ystart < 0) {
+        src_offset_y = -ystart;
+        ystart = 0;
+    }
+    if (xend >= dstVp.Get_Width() - 1) {
+        xend = dstVp.Get_Width() - 1;
+    }
+    if (yend >= dstVp.Get_Height() - 1) {
+        yend = dstVp.Get_Height() - 1;
+    }
+
+    int blit_width = xend - xstart + 1;
+    int blit_height = yend - ystart + 1;
+    if (blit_width <= 0 || blit_height <= 0) {
+        return true;
+    }
+
+    int dstBufX = dstVp.Get_XPos() + xstart;
+    int dstBufY = dstVp.Get_YPos() + ystart;
+    return DrawFrameTexture(dstVp,
+                            rotateTexture,
+                            src_offset_x,
+                            src_offset_y,
+                            blit_width,
+                            blit_height,
+                            dstBufX,
+                            dstBufY,
+                            flags,
+                            fading_table,
+                            fade_count,
+                            ghost_lookup,
+                            ghost_table);
 }
 
 static bool TextureFillRect(GraphicViewPortClass& vp,
@@ -2101,6 +2560,8 @@ bool GpuSDL3_Init(SDL_Renderer* sdlRenderer, int screenWidth, int screenHeight)
     backend.SyncFromCPU = SyncFromCPU;
     backend.SyncToCPURect = SyncToCPURect;
     backend.SyncFromCPURect = SyncFromCPURect;
+    backend.ResetShapes = ResetShapes;
+    backend.GetShapeUploads = GetShapeUploads;
     backend.SetPalette = SetPalette;
     backend.Clear = Clear;
     backend.FillRect = FillRect;
@@ -2175,6 +2636,23 @@ void GpuSDL3_Shutdown()
         }
         shapePool[i].width = 0;
         shapePool[i].height = 0;
+    }
+    for (int i = 0; i < ATLAS_PAGE_LIMIT; ++i) {
+        if (atlasPages[i].texture != nullptr) {
+            SDL_DestroyTexture(atlasPages[i].texture);
+        }
+        atlasPages[i].texture = nullptr;
+        atlasPages[i].nextX = 0;
+        atlasPages[i].shelfY = 0;
+        atlasPages[i].shelfHeight = 0;
+        atlasPages[i].lastUse = 0;
+    }
+    atlasPagesUsed = 0;
+    shapeAtlas[0].clear();
+    shapeAtlas[1].clear();
+    if (rotateTexture != nullptr) {
+        SDL_DestroyTexture(rotateTexture);
+        rotateTexture = nullptr;
     }
 
     if (uploadStagingTexture != nullptr) {

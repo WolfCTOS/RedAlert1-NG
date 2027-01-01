@@ -34,6 +34,28 @@ by GPU draw calls and the game surfaces become 32-bit RGBA render targets.
     destination unchanged; `Scale` keeps its scale factor when the source
     buffer ends before the requested source rectangle; the scratch copies and
     `DrawIndexed`/`FromPage` only pass valid source rectangles.
+  - Decoded frames from `BigShapeBufferStart` and `TheaterShapeBufferStart` are
+    cached in 1024x1024 `INDEX8` atlas pages with 2 pixels of padding. The
+    shape buffer passes an explicit stable identity for such frames; frames
+    from any other source keep using the 32-entry upload pool. A cached frame
+    is uploaded once and clipped by its source rectangle on every draw. The
+    atlas holds at most 16 pages and evicts the least recently used page; the
+    renderer is flushed before a page is reused or destroyed. The
+    `Reset_BigShapeBuffer` and `Reset_Theater_Shapes` hooks drop the entries of
+    that buffer (`GpuRender_ResetShapes`), and renderer shutdown drops all of
+    them. For ghost shapes the destination copy is placed in the scratch
+    texture at the same coordinates as the frame's source rectangle in the
+    atlas page, so the shape shader's `v_uv * 0.5` rule keeps working.
+  - Rotated shapes are rotated on the GPU into a reusable 1024x1024 target
+    texture using a textured quad with nearest sampling. The quad direction
+    and centre come from the same corners that `Scale_Rotate` computes
+    (`GraphicBufferClass::Rotation_Corners`). The used area is cleared first,
+    and the intermediate result is then drawn through the normal shape path so
+    transparency, ghost and fading keep working. Rotated, unscaled sprites keep
+    using the decoded shape cache while the GPU backend is active; the software
+    path and renderer-less builds still use `Scale_Rotate`. Rotated shapes with
+    a predator effect, or larger than the 1024 target, fall back to the software
+    rotation path.
 - Game code that still reads or writes raw pixels uses `Lock_CPU()`/`Unlock_CPU()`
   or `GpuRender_SyncToCPU`/`GpuRender_SyncFromCPU` to keep the CPU shadow copy and
   the GPU target in sync. The rectangle versions (`GpuRender_SyncToCPU` and
@@ -96,8 +118,10 @@ path, bracketed by `GpuFallback`.
   and `video_sdl3.cpp` clears the window to black if the frame could not be
   drawn because the visible page has no GPU buffer yet.
 - The CPU scaler, sprite pattern assembly for `TextureFillRect`, the icon cache
-  key hash, pixel uploads for stamps/fonts/texture fills, software fallbacks
-  and the software blitters in builds without the GPU renderer remain CPU work.
+  key hash, shape decoding (`Build_Frame`), pixel uploads for stamps/fonts/
+  texture fills and frames that are not in the shape buffers, software
+  fallbacks, software rotation fallbacks and the software blitters in builds
+  without the GPU renderer remain CPU work.
 
 ## Shaders
 
@@ -119,7 +143,10 @@ initializes the backend and compares the 8-bit results of the same operations
 with the backend active and with `GpuRender_SetBackend(nullptr)`. The cases
 cover the page operations, shapes, blits whose source rectangles extend past a
 buffer or viewport edge, raw shadow writes followed by `Interpolate_2X_Scale`
-and GPU blits, and `Buffer_Print` with a built-in test font. It is only built
+and GPU blits, `Buffer_Print` with a built-in test font, cached shapes with
+clipping and ghosting, cache invalidation at the same address, atlas page
+eviction, shape rotation against `Scale_Rotate`, and the texture upload count for
+repeated cached draws. It is only built
 when the SDL3 video backend is enabled. If no GPU device is available it prints
 a `skipped` message and exits with the CTest skip code instead of reporting a
 pass. Scaling by non-integer factors may sample source pixels differently; the

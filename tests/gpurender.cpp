@@ -14,6 +14,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <stdio.h>
+#include <math.h>
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -45,6 +46,15 @@ void Buffer_Frame_To_Page(int x,
                           GraphicViewPortClass& view,
                           int flags,
                           ...);
+void Buffer_Frame_Rotate_To_Page(int x,
+                                 int y,
+                                 int w,
+                                 int h,
+                                 void* Buffer,
+                                 GraphicViewPortClass& view,
+                                 int flags,
+                                 int rotation,
+                                 ...);
 void Fat_Put_Pixel(int x, int y, int value, int size, GraphicViewPortClass& gvp);
 
 void Mem_Copy(void const* source, void* dest, unsigned int size)
@@ -666,6 +676,461 @@ static bool Test_Interpolate_Shadow()
     return ok;
 }
 
+template <typename GpuDraw, typename CpuDraw>
+static bool Check_Stable_Draw(const char* name,
+                              int width,
+                              int height,
+                              unsigned seed,
+                              GpuDraw gpuDraw,
+                              CpuDraw cpuDraw)
+{
+    std::vector<unsigned char> gpuResult;
+    std::vector<unsigned char> cpuResult;
+    {
+        GraphicBufferClass gb(width, height);
+        Fill_Pattern(gb, seed);
+        GpuRender_SetBackend(gpuBackend);
+        gpuDraw(gb);
+        GpuRender_SyncToCPU(&gb);
+        Read_Buffer(gb, gpuResult);
+    }
+    {
+        GraphicBufferClass gb(width, height);
+        Fill_Pattern(gb, seed);
+        GpuRender_SetBackend(nullptr);
+        cpuDraw(gb);
+        Read_Buffer(gb, cpuResult);
+    }
+    GpuRender_SetBackend(gpuBackend);
+    return Compare_Bytes(name, gpuResult, cpuResult, width, height);
+}
+
+static void Draw_Frame_GPU(GraphicViewPortClass& vp,
+                           ShapeData const& data,
+                           int x,
+                           int y,
+                           int flags,
+                           const void* stable_frame,
+                           int shape_buffer = 0,
+                           int rotation = 0)
+{
+    const unsigned char* ghost_lookup = (flags & SHAPE_GHOST) ? &data.ghost[0] : nullptr;
+    const unsigned char* ghost_table = ghost_lookup != nullptr ? ghost_lookup + 256 : nullptr;
+    const unsigned char* fade_table = (flags & SHAPE_FADING) ? &data.fade[0] : nullptr;
+    int fade_count = (flags & SHAPE_FADING) ? 2 : 0;
+    GpuRender_DrawFrame(vp,
+                        &data.pixels[0],
+                        data.width,
+                        data.height,
+                        x,
+                        y,
+                        (unsigned int)flags,
+                        fade_table,
+                        fade_count,
+                        ghost_lookup,
+                        ghost_table,
+                        0,
+                        stable_frame,
+                        shape_buffer,
+                        rotation);
+}
+
+static bool Test_Cached_Shapes()
+{
+    bool ok = true;
+    ShapeData data = Make_Shape_Data(24, 18, 5);
+    ShapeData data2 = Make_Shape_Data(20, 16, 6);
+
+    ok &= Check_Stable_Draw(
+        "cached shape clipped twice",
+        160,
+        100,
+        71,
+        [&data](GraphicBufferClass& gb) {
+            Draw_Frame_GPU(gb, data, -6, 5, SHAPE_TRANS, &data.pixels[0]);
+            Draw_Frame_GPU(gb, data, 150, 95, SHAPE_TRANS, &data.pixels[0]);
+        },
+        [&data](GraphicBufferClass& gb) {
+            Draw_Shape_At_Gpu(gb, data, SHAPE_TRANS, -6, 5, false, false, false, 0);
+            Draw_Shape_At_Gpu(gb, data, SHAPE_TRANS, 150, 95, false, false, false, 0);
+        });
+
+    ok &= Check_Stable_Draw(
+        "cached ghost clipped twice",
+        160,
+        100,
+        72,
+        [&data2](GraphicBufferClass& gb) {
+            Draw_Frame_GPU(gb, data2, -5, 7, SHAPE_GHOST | SHAPE_TRANS, &data2.pixels[0]);
+            Draw_Frame_GPU(gb, data2, 145, 88, SHAPE_GHOST | SHAPE_TRANS, &data2.pixels[0]);
+        },
+        [&data2](GraphicBufferClass& gb) {
+            Draw_Shape_At_Gpu(gb, data2, SHAPE_GHOST | SHAPE_TRANS, -5, 7, true, false, false, 0);
+            Draw_Shape_At_Gpu(gb, data2, SHAPE_GHOST | SHAPE_TRANS, 145, 88, true, false, false, 0);
+        });
+
+    ok &= Check_Stable_Draw(
+        "cached ghost+fading clipped twice",
+        160,
+        100,
+        73,
+        [&data2](GraphicBufferClass& gb) {
+            Draw_Frame_GPU(gb, data2, -4, 6, SHAPE_GHOST | SHAPE_FADING | SHAPE_TRANS, &data2.pixels[0]);
+            Draw_Frame_GPU(gb, data2, 142, 86, SHAPE_GHOST | SHAPE_FADING | SHAPE_TRANS, &data2.pixels[0]);
+        },
+        [&data2](GraphicBufferClass& gb) {
+            Draw_Shape_At_Gpu(
+                gb, data2, SHAPE_GHOST | SHAPE_FADING | SHAPE_TRANS, -4, 6, true, true, false, 0);
+            Draw_Shape_At_Gpu(
+                gb, data2, SHAPE_GHOST | SHAPE_FADING | SHAPE_TRANS, 142, 86, true, true, false, 0);
+        });
+
+    GpuRender_ResetShapes(0);
+    return ok;
+}
+
+static bool Test_Reset_Same_Address()
+{
+    ShapeData shape = Make_Shape_Data(24, 18, 5);
+    const void* identity = &shape.pixels[0];
+    ShapeData replacement = Make_Shape_Data(24, 18, 9);
+
+    // Put the old sprite in the atlas first, so that a stale entry would show.
+    GpuRender_ResetShapes(0);
+    {
+        GraphicBufferClass gb(160, 100);
+        Fill_Pattern(gb, 74);
+        GpuRender_SetBackend(gpuBackend);
+        unsigned long long before = GpuRender_GetShapeUploads();
+        Draw_Frame_GPU(gb, shape, 20, 22, SHAPE_TRANS, identity);
+        Draw_Frame_GPU(gb, shape, 80, 40, SHAPE_TRANS, identity);
+        if (GpuRender_GetShapeUploads() != before + 1) {
+            printf("FAIL reset same address: the old sprite was not cached\n");
+            return false;
+        }
+    }
+    memcpy(&shape.pixels[0], &replacement.pixels[0], shape.pixels.size());
+
+    GpuRender_ResetShapes(0);
+    bool ok = Check_Stable_Draw(
+        "reset same address shows new sprite",
+        160,
+        100,
+        74,
+        [&shape, identity](GraphicBufferClass& gb) {
+            Draw_Frame_GPU(gb, shape, 20, 22, SHAPE_TRANS, identity);
+            Draw_Frame_GPU(gb, shape, 80, 40, SHAPE_GHOST | SHAPE_TRANS, identity);
+        },
+        [&shape](GraphicBufferClass& gb) {
+            Draw_Shape_At_Gpu(gb, shape, SHAPE_TRANS, 20, 22, false, false, false, 0);
+            Draw_Shape_At_Gpu(gb, shape, SHAPE_GHOST | SHAPE_TRANS, 80, 40, true, false, false, 0);
+        });
+    GpuRender_ResetShapes(0);
+    return ok;
+}
+
+static bool Test_Atlas_Overflow()
+{
+    const int frameWidth = 400;
+    const int frameHeight = 400;
+    const int frameCount = 70; // Four fit on a page, and the atlas has 16 pages.
+    std::vector<std::vector<unsigned char>> frames(frameCount);
+    for (int i = 0; i < frameCount; ++i) {
+        Fill_Pattern(frames[i], frameWidth, frameHeight, (unsigned)(100 + i));
+    }
+
+    int failures = 0;
+    size_t differing = 0;
+    for (int pass = 0; pass < frameCount + 2; ++pass) {
+        int index = pass < frameCount ? pass : (pass == frameCount ? 0 : 5);
+        std::vector<unsigned char> gpuResult;
+        std::vector<unsigned char> cpuResult;
+        {
+            GraphicBufferClass gb(512, 512);
+            Fill_Pattern(gb, 75);
+            GpuRender_SetBackend(gpuBackend);
+            GpuRender_DrawFrame(gb,
+                                &frames[index][0],
+                                frameWidth,
+                                frameHeight,
+                                10,
+                                10,
+                                SHAPE_TRANS,
+                                nullptr,
+                                0,
+                                nullptr,
+                                nullptr,
+                                0,
+                                &frames[index][0],
+                                0,
+                                0);
+            GpuRender_SyncToCPU(&gb);
+            Read_Buffer(gb, gpuResult);
+        }
+        {
+            GraphicBufferClass gb(512, 512);
+            Fill_Pattern(gb, 75);
+            GpuRender_SetBackend(nullptr);
+            Buffer_Frame_To_Page(10, 10, frameWidth, frameHeight, &frames[index][0], gb, SHAPE_TRANS);
+            Read_Buffer(gb, cpuResult);
+        }
+        GpuRender_SetBackend(gpuBackend);
+        size_t diff = 0;
+        for (size_t i = 0; i < gpuResult.size(); ++i) {
+            if (gpuResult[i] != cpuResult[i]) {
+                ++diff;
+            }
+        }
+        if (diff != 0) {
+            if (failures == 0) {
+                printf("FAIL atlas overflow frame %d: %zu pixels differ\n", index, diff);
+            }
+            ++failures;
+            differing += diff;
+        }
+    }
+    GpuRender_ResetShapes(0);
+    if (failures != 0) {
+        return false;
+    }
+    printf("ok   atlas overflow (%d frames, %zu differing)\n", frameCount + 2, differing);
+    return true;
+}
+
+struct Centroid
+{
+    double x;
+    double y;
+    int count;
+};
+
+static Centroid Get_Centroid(std::vector<unsigned char> const& data, int width, int height, int color)
+{
+    Centroid result = {0.0, 0.0, 0};
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            unsigned char value = data[(size_t)y * width + x];
+            if ((color == 0 && value != 0) || (color != 0 && value == color)) {
+                result.x += x;
+                result.y += y;
+                result.count++;
+            }
+        }
+    }
+    if (result.count > 0) {
+        result.x /= result.count;
+        result.y /= result.count;
+    }
+    return result;
+}
+
+static bool Test_Rotation()
+{
+    const int RW = 32;
+    const int RH = 24;
+    ShapeData shape = Make_Shape_Data(RW, RH, 3);
+    for (int y = 0; y < RH; ++y) {
+        for (int x = 0; x < RW; ++x) {
+            if (x < 5 && y < 5) {
+                shape.pixels[(size_t)y * RW + x] = 0;
+            } else if (x < RW / 2) {
+                shape.pixels[(size_t)y * RW + x] = y < RH / 2 ? 1 : 2;
+            } else {
+                shape.pixels[(size_t)y * RW + x] = y < RH / 2 ? 3 : 4;
+            }
+        }
+    }
+
+    int const rotations[] = {0, 16, 32, 48, 64, 80, 96, 112, 128, 144, 160, 176, 192, 208, 224, 240};
+    const int pageWidth = 160;
+    const int pageHeight = 160;
+    const int centerX = 80;
+    const int centerY = 80;
+    bool ok = true;
+
+    GpuRender_ResetShapes(0);
+    for (size_t r = 0; r < sizeof(rotations) / sizeof(rotations[0]); ++r) {
+        int rotation = rotations[r];
+        std::vector<unsigned char> gpuResult;
+        std::vector<unsigned char> cpuResult;
+        {
+            GraphicBufferClass gb(pageWidth, pageHeight);
+            Fill_Pattern(gb, 81);
+            GpuRender_SetBackend(gpuBackend);
+            if (rotation == 0) {
+                Buffer_Frame_Rotate_To_Page(centerX,
+                                            centerY,
+                                            RW,
+                                            RH,
+                                            &shape.pixels[0],
+                                            gb,
+                                            SHAPE_CENTER | SHAPE_TRANS,
+                                            0);
+            } else {
+                GpuRender_DrawFrame(gb,
+                                    &shape.pixels[0],
+                                    RW,
+                                    RH,
+                                    centerX,
+                                    centerY,
+                                    SHAPE_CENTER | SHAPE_TRANS,
+                                    nullptr,
+                                    0,
+                                    nullptr,
+                                    nullptr,
+                                    0,
+                                    &shape.pixels[0],
+                                    0,
+                                    rotation);
+            }
+            GpuRender_SyncToCPU(&gb);
+            Read_Buffer(gb, gpuResult);
+        }
+        {
+            GraphicBufferClass gb(pageWidth, pageHeight);
+            Fill_Pattern(gb, 81);
+            GpuRender_SetBackend(nullptr);
+            Buffer_Frame_Rotate_To_Page(
+                centerX, centerY, RW, RH, &shape.pixels[0], gb, SHAPE_CENTER | SHAPE_TRANS, rotation);
+            Read_Buffer(gb, cpuResult);
+        }
+        GpuRender_SetBackend(gpuBackend);
+
+        int differing = 0;
+        for (size_t i = 0; i < gpuResult.size(); ++i) {
+            if (gpuResult[i] != cpuResult[i]) {
+                ++differing;
+            }
+        }
+
+        Centroid gpuCenter = Get_Centroid(gpuResult, pageWidth, pageHeight, 0);
+        Centroid cpuCenter = Get_Centroid(cpuResult, pageWidth, pageHeight, 0);
+        double centerDx = gpuCenter.x - cpuCenter.x;
+        double centerDy = gpuCenter.y - cpuCenter.y;
+        double centerDistance = sqrt(centerDx * centerDx + centerDy * centerDy);
+
+        double maxColorDistance = 0.0;
+        for (int color = 1; color <= 4; ++color) {
+            Centroid gpuColor = Get_Centroid(gpuResult, pageWidth, pageHeight, color);
+            Centroid cpuColor = Get_Centroid(cpuResult, pageWidth, pageHeight, color);
+            if (gpuColor.count > 0 && cpuColor.count > 0) {
+                double dx = gpuColor.x - cpuColor.x;
+                double dy = gpuColor.y - cpuColor.y;
+                maxColorDistance = std::max(maxColorDistance, sqrt(dx * dx + dy * dy));
+            } else {
+                maxColorDistance = 100.0;
+            }
+        }
+
+        printf("rotation %3d: %d differing pixels, center delta %.2f, color centroid max delta %.2f\n",
+               rotation,
+               differing,
+               centerDistance,
+               maxColorDistance);
+        // The perimeter and colour boundaries are edge pixels that may differ by
+        // the software stepping. A mirror or wrong turn moves the colour
+        // centroids far more than this; a whole-image move of more than one
+        // pixel is caught by the centre delta.
+        if (centerDistance > 1.0 || maxColorDistance > 2.5) {
+            printf("FAIL rotation %d moved, mirrored or turned wrong\n", rotation);
+            ok = false;
+        }
+    }
+    GpuRender_ResetShapes(0);
+    return ok;
+}
+
+static bool Test_Shape_Upload_Count()
+{
+    const int frameCount = 10;
+    const int width = 32;
+    const int height = 32;
+    std::vector<std::vector<unsigned char>> frames(frameCount);
+    for (int i = 0; i < frameCount; ++i) {
+        Fill_Pattern(frames[i], width, height, (unsigned)(120 + i));
+    }
+
+    GpuRender_ResetShapes(0);
+    bool ok = true;
+    GraphicBufferClass page(160, 100);
+    Fill_Pattern(page, 82);
+    GpuRender_SetBackend(gpuBackend);
+
+    unsigned long long before = GpuRender_GetShapeUploads();
+    for (int i = 0; i < 200; ++i) {
+        int frame = i % frameCount;
+        GpuRender_DrawFrame(page,
+                            &frames[frame][0],
+                            width,
+                            height,
+                            10 + (i % 5) * 8,
+                            10 + (i % 4) * 6,
+                            SHAPE_TRANS,
+                            nullptr,
+                            0,
+                            nullptr,
+                            nullptr,
+                            0,
+                            &frames[frame][0],
+                            0,
+                            0);
+    }
+    GpuRender_SyncToCPU(&page);
+    unsigned long long uploads = GpuRender_GetShapeUploads() - before;
+    printf("shape uploads for 200 draws of 10 cached frames: %llu\n", uploads);
+    if (uploads > 10) {
+        printf("FAIL cache did not keep the 10 frames\n");
+        ok = false;
+    } else {
+        printf("ok   cached draw uploads at most 10\n");
+    }
+
+    GpuRender_ResetShapes(1);
+    unsigned long long invariantBefore = GpuRender_GetShapeUploads();
+    GpuRender_DrawFrame(page,
+                        &frames[0][0],
+                        width,
+                        height,
+                        20,
+                        20,
+                        SHAPE_TRANS,
+                        nullptr,
+                        0,
+                        nullptr,
+                        nullptr,
+                        0,
+                        &frames[0][0],
+                        0,
+                        0);
+    unsigned long long afterOtherReset = GpuRender_GetShapeUploads();
+    if (afterOtherReset != invariantBefore) {
+        printf("FAIL theater reset dropped big shape buffer entries\n");
+        ok = false;
+    }
+    GpuRender_ResetShapes(0);
+    GpuRender_DrawFrame(page,
+                        &frames[0][0],
+                        width,
+                        height,
+                        20,
+                        20,
+                        SHAPE_TRANS,
+                        nullptr,
+                        0,
+                        nullptr,
+                        nullptr,
+                        0,
+                        &frames[0][0],
+                        0,
+                        0);
+    if (GpuRender_GetShapeUploads() == afterOtherReset) {
+        printf("FAIL big shape buffer reset did not drop its entries\n");
+        ok = false;
+    }
+    GpuRender_ResetShapes(0);
+    return ok;
+}
+
 static std::vector<unsigned char> Make_Test_Font()
 {
     const int charCount = 128;
@@ -976,6 +1441,11 @@ int main(int argc, char** argv)
     ok &= Test_Blit_Source_Edges();
     ok &= Test_Interpolate_Shadow();
     ok &= Test_Text();
+    ok &= Test_Cached_Shapes();
+    ok &= Test_Reset_Same_Address();
+    ok &= Test_Atlas_Overflow();
+    ok &= Test_Rotation();
+    ok &= Test_Shape_Upload_Count();
 
     // Destroying a buffer after the backend shut down must be safe.
     {

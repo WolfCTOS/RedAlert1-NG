@@ -27,6 +27,8 @@ struct GpuRenderBackend
     void (*SyncFromCPU)(GraphicBufferClass* buffer);
     void (*SyncToCPURect)(GraphicBufferClass* buffer, int x, int y, int width, int height);
     void (*SyncFromCPURect)(GraphicBufferClass* buffer, int x, int y, int width, int height);
+    void (*ResetShapes)(int shape_buffer);
+    unsigned long long (*GetShapeUploads)(void);
     void (*SetPalette)(const unsigned char* palette);
 
     bool (*Clear)(GraphicViewPortClass& vp, unsigned char color);
@@ -80,7 +82,10 @@ struct GpuRenderBackend
                       int fade_count,
                       const unsigned char* ghost_lookup,
                       const unsigned char* ghost_table,
-                      int pred_frame);
+                      int pred_frame,
+                      const void* stable_frame,
+                      int shape_buffer,
+                      int rotation);
     bool (*TextureFillRect)(GraphicViewPortClass& vp,
                             int xpos,
                             int ypos,
@@ -102,6 +107,8 @@ void GpuRender_SyncToCPU(GraphicBufferClass* buffer, int x, int y, int width, in
 void GpuRender_SyncFromCPU(GraphicBufferClass* buffer, int x, int y, int width, int height);
 void GpuRender_SyncToCPU(GraphicViewPortClass& vp, int x, int y, int width, int height);
 void GpuRender_SyncFromCPU(GraphicViewPortClass& vp, int x, int y, int width, int height);
+void GpuRender_ResetShapes(int shape_buffer);
+unsigned long long GpuRender_GetShapeUploads();
 void GpuRender_SetPalette(const unsigned char* palette);
 
 /*
@@ -193,7 +200,10 @@ bool GpuRender_DrawFrame(GraphicViewPortClass& dst,
                          int fade_count,
                          const unsigned char* ghost_lookup,
                          const unsigned char* ghost_table,
-                         int pred_frame = 0);
+                         int pred_frame = 0,
+                         const void* stable_frame = nullptr,
+                         int shape_buffer = 0,
+                         int rotation = 0);
 bool GpuRender_TextureFillRect(GraphicViewPortClass& vp,
                                int xpos,
                                int ypos,

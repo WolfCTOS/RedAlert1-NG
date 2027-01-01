@@ -163,6 +163,21 @@ GpuFallback::~GpuFallback()
     }
 }
 
+void GpuRender_ResetShapes(int shape_buffer)
+{
+    if (backend && backend->ResetShapes) {
+        backend->ResetShapes(shape_buffer);
+    }
+}
+
+unsigned long long GpuRender_GetShapeUploads()
+{
+    if (backend && backend->GetShapeUploads) {
+        return backend->GetShapeUploads();
+    }
+    return 0;
+}
+
 void GpuRender_SetPalette(const unsigned char* palette)
 {
     if (backend && backend->SetPalette) {
@@ -267,7 +282,10 @@ bool GpuRender_DrawFrame(GraphicViewPortClass& dst,
                          int fade_count,
                          const unsigned char* ghost_lookup,
                          const unsigned char* ghost_table,
-                         int pred_frame)
+                         int pred_frame,
+                         const void* stable_frame,
+                         int shape_buffer,
+                         int rotation)
 {
     return backend && backend->DrawFrame
            && backend->DrawFrame(dst,
@@ -281,7 +299,10 @@ bool GpuRender_DrawFrame(GraphicViewPortClass& dst,
                                  fade_count,
                                  ghost_lookup,
                                  ghost_table,
-                                 pred_frame);
+                                 pred_frame,
+                                 stable_frame,
+                                 shape_buffer,
+                                 rotation);
 }
 
 bool GpuRender_TextureFillRect(GraphicViewPortClass& vp,
