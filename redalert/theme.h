@@ -52,14 +52,14 @@ private:
 
     typedef struct
     {
-        char const* Name; // Filename of score.
-        int Fullname;     // Text number for full score name.
-        int Scenario;     // Scenario when it first becomes available.
-        int Duration;     // Duration of theme in seconds.
-        bool Normal;      // Allowed in normal game play?
-        bool Repeat;      // Always repeat this score?
-        bool Available;   // Is the score available?
-        int Owner;        // What houses are allowed to play this theme (bit field)?
+        char const* Name;  // Filename of score.
+        int Fullname;      // Text number for full score name.
+        int Scenario;      // Scenario when it first becomes available.
+        int Duration;      // Duration of theme in seconds.
+        bool Normal;       // Allowed in normal game play?
+        bool Repeat;       // Always repeat this score?
+        bool Available;    // Is the score available?
+        int Owner;         // What houses are allowed to play this theme (bit field)?
         char const* Title; // Full score name of a song from MUSIC.INI, used instead of the text number.
     } ThemeControl;
 

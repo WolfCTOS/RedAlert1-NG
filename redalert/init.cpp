@@ -2618,12 +2618,12 @@ static void Init_Bootstrap_Mixfiles(void)
         char const* Name;
         bool IsCached;
     } const _extrafiles[] = {
-        {"CAMPAIGN.MIX", true},   {"AFTERMATH.MIX", true}, {"COUNTERSTRIKE.MIX", true}, {"MOVIES-TLF.MIX", false}, {"OOS-FIX.MIX", true},
-        {"MOVIES-10.MIX", false}, {"MOVIES-9.MIX", false}, {"MOVIES-8.MIX", false},     {"MOVIES-7.MIX", false},
-        {"MOVIES-6.MIX", false},  {"MOVIES-5.MIX", false}, {"MOVIES-4.MIX", false},     {"MOVIES-3.MIX", false},
-        {"MOVIES-2.MIX", false},  {"MOVIES-1.MIX", false}, {"EXPAND9.MIX", true},       {"EXPAND8.MIX", true},
-        {"EXPAND7.MIX", true},    {"EXPAND6.MIX", true},   {"EXPAND5.MIX", true},       {"EXPAND4.MIX", true},
-        {"EXPAND3.MIX", true},
+        {"CAMPAIGN.MIX", true},  {"AFTERMATH.MIX", true},  {"COUNTERSTRIKE.MIX", true}, {"MOVIES-TLF.MIX", false},
+        {"OOS-FIX.MIX", true},   {"MOVIES-10.MIX", false}, {"MOVIES-9.MIX", false},     {"MOVIES-8.MIX", false},
+        {"MOVIES-7.MIX", false}, {"MOVIES-6.MIX", false},  {"MOVIES-5.MIX", false},     {"MOVIES-4.MIX", false},
+        {"MOVIES-3.MIX", false}, {"MOVIES-2.MIX", false},  {"MOVIES-1.MIX", false},     {"EXPAND9.MIX", true},
+        {"EXPAND8.MIX", true},   {"EXPAND7.MIX", true},    {"EXPAND6.MIX", true},       {"EXPAND5.MIX", true},
+        {"EXPAND4.MIX", true},   {"EXPAND3.MIX", true},
     };
     for (auto const& extra : _extrafiles) {
         Load_Extra_Mixfile(extra.Name, extra.IsCached);
