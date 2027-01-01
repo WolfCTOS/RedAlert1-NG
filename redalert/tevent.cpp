@@ -31,7 +31,6 @@
  *---------------------------------------------------------------------------------------------*
  * Functions:                                                                                  *
  *   Attaches_To -- Determines what event can be attached to.                                  *
- *   EventChoiceClass::Draw_It -- Displays the event choice class as a text string.            *
  *   Event_From_Name -- retrieves EventType for given name                                     *
  *   Event_Needs -- Returns with what this event type needs for data.                          *
  *   Name_From_Event -- retrieves name for EventType                                           *
@@ -44,7 +43,7 @@
 #include "function.h"
 
 /*
-**	This is the text name for all of the trigger events. These are used by the scenario editor
+**	This is the text name for all of the trigger events.
 */
 const char* EventText[TEVENT_COUNT] = {"-No Event-",
                                        "Entered by...",
@@ -79,89 +78,6 @@ const char* EventText[TEVENT_COUNT] = {"-No Event-",
                                        "Low Power...",
                                        "All bridges destroyed",
                                        "Building exists..."};
-
-/*
-**	This is an ordinal list of trigger events. This list
-**	is used when generating the trigger dialog box.
-*/
-EventChoiceClass EventChoices[TEVENT_COUNT] = {
-    {TEVENT_NONE},
-    {TEVENT_PLAYER_ENTERED},
-    {TEVENT_SPIED},
-    {TEVENT_THIEVED},
-    {TEVENT_DISCOVERED},
-    {TEVENT_HOUSE_DISCOVERED},
-    {TEVENT_ATTACKED},
-    {TEVENT_DESTROYED},
-    {TEVENT_ANY},
-    {TEVENT_UNITS_DESTROYED},
-    {TEVENT_BUILDINGS_DESTROYED},
-    {TEVENT_ALL_DESTROYED},
-    {TEVENT_CREDITS},
-    {TEVENT_TIME},
-    {TEVENT_MISSION_TIMER_EXPIRED},
-    {TEVENT_NBUILDINGS_DESTROYED},
-    {TEVENT_NUNITS_DESTROYED},
-    {TEVENT_NOFACTORIES},
-    {TEVENT_EVAC_CIVILIAN},
-    {TEVENT_BUILD},
-    {TEVENT_BUILD_UNIT},
-    {TEVENT_BUILD_INFANTRY},
-    {TEVENT_BUILD_AIRCRAFT},
-    {TEVENT_LEAVES_MAP},
-    {TEVENT_ENTERS_ZONE},
-    {TEVENT_CROSS_HORIZONTAL},
-    {TEVENT_CROSS_VERTICAL},
-    {TEVENT_GLOBAL_SET},
-    {TEVENT_GLOBAL_CLEAR},
-    {TEVENT_FAKES_DESTROYED},
-    {TEVENT_LOW_POWER},
-    {TEVENT_ALL_BRIDGES_DESTROYED},
-    {TEVENT_BUILDING_EXISTS},
-};
-
-/***********************************************************************************************
- * EventChoiceClass::Draw_It -- Displays the event choice class as a text string.              *
- *                                                                                             *
- *    This utility routine is used by the list box display code to print the text line that    *
- *    describes the event choice action.                                                       *
- *                                                                                             *
- * INPUT:   see below...                                                                       *
- *                                                                                             *
- * OUTPUT:  none                                                                               *
- *                                                                                             *
- * WARNINGS:   none                                                                            *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   07/29/1996 JLB : Created.                                                                 *
- *=============================================================================================*/
-void EventChoiceClass::Draw_It(int, int x, int y, int width, int height, bool selected, TextPrintType flags) const
-{
-    RemapControlType* scheme = GadgetClass::Get_Color_Scheme();
-    static int _tabs[] = {13, 40};
-    if ((flags & 0x0F) == TPF_6PT_GRAD || (flags & 0x0F) == TPF_EFNT) {
-
-        if (selected) {
-            flags = flags | TPF_BRIGHT_COLOR;
-            LogicPage->Fill_Rect(x, y, x + width - 1, y + height - 1, scheme->Shadow);
-        } else {
-            if (!(flags & TPF_USE_GRAD_PAL)) {
-                flags = flags | TPF_MEDIUM_COLOR;
-            }
-        }
-
-        Conquer_Clip_Text_Print(Description(), x, y, scheme, TBLACK, flags, width, _tabs);
-    } else {
-        Conquer_Clip_Text_Print(Description(),
-                                x,
-                                y,
-                                (selected ? &ColorRemaps[PCOLOR_DIALOG_BLUE] : &ColorRemaps[PCOLOR_GREY]),
-                                TBLACK,
-                                flags,
-                                width,
-                                _tabs);
-    }
-}
 
 /***********************************************************************************************
  * TEventClass::Reset -- Reset the trigger for a subsequent "spring".                          *

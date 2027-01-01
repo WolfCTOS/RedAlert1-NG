@@ -34,12 +34,10 @@
  *   VesselTypeClass::Create_And_Place -- Creates a vessel and places it at location.          *
  *   VesselTypeClass::Create_One_Of -- Creates a vessel object that matches this vessel type.  *
  *   VesselTypeClass::Dimensions -- Fetches the pixel width and height of this vessel type.    *
- *   VesselTypeClass::Display -- Displays a generic representation of this vessel type.        *
  *   VesselTypeClass::From_Name -- Converts a name into a vessel type.                         *
  *   VesselTypeClass::Init_Heap -- Initialize the vessel heap.                                 *
  *   VesselTypeClass::One_Time -- Performs one time initialization for vessel types.           *
  *   VesselTypeClass::Overlap_List -- Figures the overlap list for the vessel type.            *
- *   VesselTypeClass::Prep_For_Add -- Adds vessel types to the scenario editor object list.    *
  *   VesselTypeClass::Turret_Adjust -- Adjust turret offset according to facing specified.     *
  *   VesselTypeClass::VesselTypeClass -- Constructor for naval vessel types.                   *
  *   VesselTypeClass::Who_Can_Build_Me -- Fetches pointer to available factory for this vessel.*
@@ -379,64 +377,6 @@ BuildingClass* VesselTypeClass::Who_Can_Build_Me(bool intheory, bool legal, Hous
     return (anybuilding);
 }
 #endif
-
-/***********************************************************************************************
- * VesselTypeClass::Display -- Displays a generic representation of this vessel type.          *
- *                                                                                             *
- *    This routine is used by the scenario editor to display a representation of this          *
- *    vessel type in the object placement dialog.                                              *
- *                                                                                             *
- * INPUT:   x,y      -- Pixel coordinate to render the center of this vessel type to.          *
- *                                                                                             *
- *          window   -- The window to clip the shape to. The pixel coordinates are relative    *
- *                      to this window.                                                        *
- *                                                                                             *
- *          house    -- The owner of the vessel. This is used to give the vessel its color.    *
- *                                                                                             *
- * OUTPUT:  none                                                                               *
- *                                                                                             *
- * WARNINGS:   none                                                                            *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   03/20/1996 JLB : Created.                                                                 *
- *=============================================================================================*/
-#ifdef SCENARIO_EDITOR
-void VesselTypeClass::Display(int x, int y, WindowNumberType window, HousesType) const
-{
-    int shape = 0;
-    void const* ptr = Get_Cameo_Data();
-    if (ptr == NULL) {
-        ptr = Get_Image_Data();
-        shape = Rotation / 6;
-    }
-    CC_Draw_Shape(ptr, shape, x, y, window, SHAPE_CENTER | SHAPE_WIN_REL);
-}
-
-/***********************************************************************************************
- * VesselTypeClass::Prep_For_Add -- Adds vessel types to the scenario editor object list.      *
- *                                                                                             *
- *    This routine is called when the scenario editor needs to obtain a list of the            *
- *    vessel object that can be placed down. It will submit all the vessel types that can      *
- *    be placed down.                                                                          *
- *                                                                                             *
- * INPUT:   none                                                                               *
- *                                                                                             *
- * OUTPUT:  none                                                                               *
- *                                                                                             *
- * WARNINGS:   none                                                                            *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   03/20/1996 JLB : Created.                                                                 *
- *=============================================================================================*/
-void VesselTypeClass::Prep_For_Add(void)
-{
-    for (VesselType index = VESSEL_FIRST; index < VESSEL_COUNT; index++) {
-        if (As_Reference(index).Get_Image_Data() != NULL) {
-            Map.Add_To_List(&As_Reference(index));
-        }
-    }
-}
-#endif // SCENARIO_EDITOR
 
 /***********************************************************************************************
  * VesselTypeClass::Create_One_Of -- Creates a vessel object that matches this vessel type.    *

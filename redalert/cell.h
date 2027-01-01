@@ -346,7 +346,6 @@ public:
     bool Spread_Tiberium(bool forced = false);
     int Tiberium_Adjust(bool pregame = false);
     void Wall_Update(void);
-    void Concrete_Calc(void);
     void Recalc_Attributes(void);
     int Reduce_Tiberium(int levels);
     int Soylent_Count(void) const;

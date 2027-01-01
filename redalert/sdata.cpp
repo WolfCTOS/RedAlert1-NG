@@ -33,13 +33,11 @@
  *   SmudgeTypeClass::As_Reference -- Fetches a reference to the smudge type specified.        *
  *   SmudgeTypeClass::Create_And_Place -- Creates and places on map, a smudge object.          *
  *   SmudgeTypeClass::Create_One_Of -- Creates a smudge object of this type.                   *
- *   SmudgeTypeClass::Display -- Draws a generic version of this smudge type.                  *
  *   SmudgeTypeClass::Draw_It -- Renders the smudge image at the coordinate specified.         *
  *   SmudgeTypeClass::From_Name -- Converts an ASCII name into a smudge type.                  *
  *   SmudgeTypeClass::Init -- Performs theater specific initializations.                       *
  *   SmudgeTypeClass::Init_Heap -- Initialize the smudge type class object heap.               *
  *   SmudgeTypeClass::One_Time -- Performs one-time initialization                             *
- *   SmudgeTypeClass::Prep_For_Add -- Prepares the scenario editor for adding a smudge object. *
  *   SmudgeTypeClass::SmudgeTypeClass -- Constructor for smudge type objects.                  *
  *   SmudgeTypeClass::operator delete -- Returns a smudge type class object to the pool.       *
  *   SmudgeTypeClass::operator new -- Allocate a smudge type object from the memory pool.      *
@@ -369,74 +367,12 @@ void SmudgeTypeClass::Init(TheaterType theater)
     }
 }
 
-#ifdef SCENARIO_EDITOR
-/***********************************************************************************************
- * SmudgeTypeClass::Display -- Draws a generic version of this smudge type.                    *
- *                                                                                             *
- *    The scenario object editor will call this routine to display a typical imagery of this   *
- *    smudge object for graphical identification purposes.                                     *
- *                                                                                             *
- * INPUT:   x,y   -- Coordinate to render the smudge at.                                       *
- *                                                                                             *
- *          window-- The window to base the coordinate rendering upon.                         *
- *                                                                                             *
- * OUTPUT:  none                                                                               *
- *                                                                                             *
- * WARNINGS:   none                                                                            *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   08/12/1994 JLB : Created.                                                                 *
- *=============================================================================================*/
-void SmudgeTypeClass::Display(int x, int y, WindowNumberType window, HousesType) const
-{
-    void const* ptr = Get_Image_Data();
-
-    x += WindowList[window][WINDOWX];
-    y += WindowList[window][WINDOWY];
-
-    IsTheaterShape = true; // Smudges are theater specific
-    if (ptr != NULL) {
-        for (int w = 0; w < Width; w++) {
-            for (int h = 0; h < Height; h++) {
-                CC_Draw_Shape(
-                    ptr, w + (h * Width), x + w * ICON_PIXEL_W, y + h * ICON_PIXEL_H, WINDOW_TACTICAL, SHAPE_WIN_REL);
-            }
-        }
-    }
-    IsTheaterShape = false;
-}
-
-/***********************************************************************************************
- * SmudgeTypeClass::Prep_For_Add -- Prepares the scenario editor for adding a smudge object.   *
- *                                                                                             *
- *    This routine adds smudge objects to the list of objects that the scenario editor can     *
- *    place upon the ground. It is only called from the scenario editor.                       *
- *                                                                                             *
- * INPUT:   none                                                                               *
- *                                                                                             *
- * OUTPUT:  none                                                                               *
- *                                                                                             *
- * WARNINGS:   none                                                                            *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   08/12/1994 JLB : Created.                                                                 *
- *=============================================================================================*/
-void SmudgeTypeClass::Prep_For_Add(void)
-{
-    for (SmudgeType index = SMUDGE_FIRST; index < SMUDGE_COUNT; index++) {
-        if (As_Reference(index).Get_Image_Data()) {
-            Map.Add_To_List(&As_Reference(index));
-        }
-    }
-}
-#endif
-
 /***********************************************************************************************
  * SmudgeTypeClass::Create_And_Place -- Creates and places on map, a smudge object.            *
  *                                                                                             *
  *    This routine will, in one motion, create a smudge object and place it upon the map.      *
  *    Since placing a smudge on the map will destroy the object, this routine will leave the   *
- *    smudge object count unchanged. Typically, this routine is used by the scenario editor    *
+ *    smudge object count unchanged. Typically, this routine is used                          *
  *    for creating smudges and placing them on the map.                                        *
  *                                                                                             *
  * INPUT:   cell  -- The cell to place the smudge object.                                      *

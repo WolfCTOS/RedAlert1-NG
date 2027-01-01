@@ -311,12 +311,10 @@ void DisplayClass::Init_IO(void)
 {
     MapClass::Init_IO();
     /*
-    ** Re-attach our buttons to the main map button list, only in non-edit mode.
+    ** Re-attach our buttons to the main map button list.
     */
-    if (!Debug_Map) {
-        TacButton.Zap();
-        Add_A_Button(TacButton);
-    }
+    TacButton.Zap();
+    Add_A_Button(TacButton);
 }
 
 /***********************************************************************************************
@@ -705,13 +703,6 @@ bool DisplayClass::Passes_Proximity_Check(ObjectTypeClass const* object,
 
     if (house == PlayerPtr->Class->House) {
         PassedProximity = false;
-    }
-
-    /*
-    ** In editor mode, the proximity check always passes.
-    */
-    if (Debug_Map) {
-        return (true);
     }
 
     if (list == NULL || trycell == 0) {
@@ -2287,7 +2278,7 @@ void DisplayClass::Draw_It(bool forced)
                     **	objects in the ground layer are handled by the Occupier and Overlapper
                     **	pointer lists.
                     */
-                    if (!Debug_Map && ptr->Is_Techno() && layer == LAYER_GROUND
+                    if (ptr->Is_Techno() && layer == LAYER_GROUND
                         && ((TechnoClass*)ptr)->Visual_Character() == VISUAL_NORMAL)
                         continue;
 #endif
@@ -2356,20 +2347,6 @@ void DisplayClass::Draw_It(bool forced)
         */
         CellRedraw.Reset();
 
-#ifdef SCENARIO_EDITOR
-        /*
-        **	If we're placing an object (PendingObject is non-NULL), and that object
-        **	is NOT an icon, smudge, or overlay, draw it here.
-        **	Terrain, Buildings & Aircraft aren't drawn at the cell's center coord;
-        **	they're drawn at the upper left coord, so I have to AND the coord value
-        **	with 0xFF00FF00 to strip off the lepton coordinates, but leave the
-        **	cell coordinates.
-        */
-        if (Debug_Map && PendingObjectPtr) {
-            PendingObjectPtr->Coord = PendingObjectPtr->Class_Of().Coord_Fixup(Cell_Coord(ZoneCell + ZoneOffset));
-            PendingObjectPtr->Render(true);
-        }
-#endif
         BEnd(BENCH_TACTICAL);
     }
 }
@@ -3491,7 +3468,7 @@ int DisplayClass::TacticalClass::Selection_At_Mouse(unsigned flags, KeyNumType& 
     /*
     **	Past the edge of a map that is smaller than the view, act on the last cell of the map.
     */
-    if (!Debug_Map && Map.MapCellWidth > 0 && Map.MapCellHeight > 0) {
+    if (Map.MapCellWidth > 0 && Map.MapCellHeight > 0) {
         int mapright = Lepton_To_Pixel(Cell_To_Lepton(Map.MapCellX + Map.MapCellWidth) - Coord_X(Map.TacticalCoord));
         int mapbottom = Lepton_To_Pixel(Cell_To_Lepton(Map.MapCellY + Map.MapCellHeight) - Coord_Y(Map.TacticalCoord));
         x = min(x, Map.TacPixelX + Map.View_To_Screen(mapright - 1));
@@ -4029,7 +4006,7 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
     */
     bool const tactical_click = !wsmall && !IsRubberBand && !IsRepairMode && !IsSellMode
         && IsTargettingMode == SPC_NONE && PendingObjectPtr == NULL && PendingObject == NULL
-        && !Debug_Map && !Beacon_Is_Placing();
+        && !Beacon_Is_Placing();
     if (tactical_click && Plan_Is_Active() && Plan_View_Handle_Click(cell, object)) {
         IsTentative = false;
         return;

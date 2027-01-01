@@ -375,8 +375,14 @@ void Sound_Effect(VocType voc, COORDINATE coord, int variation, HousesType house
         pan_value = Cell_X(cell_pos);
         pan_value -= Coord_XCell(Map.TacticalCoord) + (Lepton_To_Cell(Map.TacLeptonWidth) / 2);
         if (ABS(pan_value) > Lepton_To_Cell(Map.TacLeptonWidth / 2)) {
+            // The old divisor suits the small original view. On a wider view, spread the pan over
+            // the view's width so sounds just outside it do not all land on one speaker.
+            int pan_cells = Lepton_To_Cell(Map.TacLeptonWidth);
+            if (pan_cells < (MAP_CELL_W >> 2)) {
+                pan_cells = (MAP_CELL_W >> 2);
+            }
             pan_value *= 0x8000;
-            pan_value /= (MAP_CELL_W >> 2);
+            pan_value /= pan_cells;
             pan_value = Bound(pan_value, -0x7FFF, 0x7FFF);
         } else {
             pan_value = 0;

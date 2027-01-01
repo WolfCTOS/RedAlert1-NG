@@ -38,7 +38,7 @@ SettingsClass::SettingsClass()
     Video.InterpolationMode = 2;
     Video.HardwareCursor = false;
     Video.DOSMode = false;
-    Video.Scaler = "nearest";
+    Video.Scaler = "pixelart";
     Video.Driver = "default";
     Video.PixelFormat = "default";
 

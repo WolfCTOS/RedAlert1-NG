@@ -54,7 +54,6 @@
  *   ScenarioClass::Set_Global_To -- Set scenario global to value specified.                   *
  *   Set_Scenario_Name -- Creates the INI scenario name string.                                *
  *   Start_Scenario -- Starts the scenario.                                                    *
- *   Write_Scenario_INI -- Write the scenario INI file.                                        *
  *   ScenarioClass::Do_BW_Fade -- Cause the palette to temporarily shift to B/W.               *
  *   ScenarioClass::Do_Fade_AI -- Process the palette fading effect.                           *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
@@ -621,16 +620,14 @@ void Fill_In_Data(void)
     /*
     **	How far the map can be zoomed out depends on its size.
     */
-    if (!Debug_Map) {
-        Map.Refit_View(Map.IsSidebarActive || !Options.ToggleSidebar);
-    }
+    Map.Refit_View(Map.IsSidebarActive || !Options.ToggleSidebar);
 #endif
 
     /*
     **	Since the sidebar starts up activated, adjust the home start position so that
     **	the right edge of the map will still be visible.
     */
-    if (!Debug_Map && !Options.ToggleSidebar) {
+    if (!Options.ToggleSidebar) {
         Map.SidebarClass::Activate(1);
         //		if (Session.Type == GAME_NORMAL) {
         Scen.Views[0] = Scen.Views[1] = Scen.Views[2] = Scen.Views[3] = Scen.Waypoint[WAYPT_HOME];
@@ -2736,10 +2733,10 @@ bool Read_Scenario_INI(char* fname, bool)
         != GAME_NORMAL /*|| Scen.ScenPlayer == SCEN_PLAYER_2PLAYER || Scen.ScenPlayer == SCEN_PLAYER_MPLAYER*/) {
 
         /*
-        **	If Ghosts are disabled and we're not editing, remove computer players
+        **	If Ghosts are disabled, remove computer players
         **	(Must be done after all objects are read in from the INI)
         */
-        if ((Session.Options.AIPlayers + Session.Players.Count() < MAX_PLAYERS) && !Debug_Map) {
+        if (Session.Options.AIPlayers + Session.Players.Count() < MAX_PLAYERS) {
             Remove_AI_Players();
         }
 
@@ -2749,7 +2746,7 @@ bool Read_Scenario_INI(char* fname, bool)
         **	a whole bunch of units.  Session.Options.UnitCount is the total # of units
         **	to create. A cooperative mission places its own starting forces.
         */
-        if (!Debug_Map && !In_Coop_Mode()) {
+        if (!In_Coop_Mode()) {
             int save_init = ScenarioInit; // turn ScenarioInit off
             ScenarioInit = 0;
             Create_Units(ini);
@@ -2803,11 +2800,9 @@ bool Read_Scenario_INI(char* fname, bool)
 
 #ifndef REMASTER_BUILD
     /*
-    **	The players have their starting positions now. The editor keeps the triggers and teams as they are.
+    **	The players have their starting positions now.
     */
-    if (!Debug_Map) {
-        SpawnHouses.Resolve_Scripts();
-    }
+    SpawnHouses.Resolve_Scripts();
 #endif
 
     Call_Back();
@@ -2888,83 +2883,6 @@ bool Write_Map_Snapshot(void)
 
     CDFileClass file(MAP_SNAPSHOT_FILE_NAME);
     return (ini.Save(file, true) != 0);
-}
-
-/***********************************************************************************************
- * Write_Scenario_INI -- Write the scenario INI file.                                          *
- *                                                                                             *
- * INPUT:                                                                                      *
- *      root      root filename for the scenario                                               *
- *                                                                                             *
- * OUTPUT:                                                                                     *
- *      none.                                                                                  *
- *                                                                                             *
- * WARNINGS:                                                                                   *
- *      none.                                                                                  *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   10/07/1992 JLB : Created.                                                                 *
- *   05/11/1995 JLB : Updates movie data.                                                      *
- *=============================================================================================*/
-void Write_Scenario_INI(char* fname)
-{
-#ifndef CHEAT_KEYS
-    fname = fname;
-#else
-    //	CCFileClass file(fname);
-
-    CCINIClass ini;
-
-    /*
-    **	Preload the old scenario if it is present because there may
-    **	be some fields in the INI that are processed but not written
-    **	out. Preloading the scenario will preserve these manually
-    **	maintained entries.
-    */
-    if (CCFileClass(fname).Is_Available()) {
-        CCFileClass file(fname);
-        ini.Load(file, true);
-    }
-
-    static char const* const BASIC = "Basic";
-    ini.Clear(BASIC);
-    ini.Put_String(BASIC, "Name", Scen.Description);
-    ini.Put_VQType(BASIC, "Intro", Scen.IntroMovie);
-    ini.Put_VQType(BASIC, "Brief", Scen.BriefMovie);
-    ini.Put_VQType(BASIC, "Win", Scen.WinMovie);
-    ini.Put_VQType(BASIC, "Lose", Scen.LoseMovie);
-    ini.Put_VQType(BASIC, "Action", Scen.ActionMovie);
-    ini.Put_HousesType(BASIC, "Player", PlayerPtr->Class->House);
-    ini.Put_ThemeType(BASIC, "Theme", Scen.TransitTheme);
-    ini.Put_Fixed(BASIC, "CarryOverMoney", Scen.CarryOverPercent);
-    ini.Put_Bool(BASIC, "ToCarryOver", Scen.IsToCarryOver);
-    ini.Put_Bool(BASIC, "ToInherit", Scen.IsToInherit);
-    ini.Put_Bool(BASIC, "TimerInherit", Scen.IsInheritTimer);
-    ini.Put_Bool(BASIC, "CivEvac", Scen.IsTanyaEvac);
-    ini.Put_Int(BASIC, "NewINIFormat", 3);
-    ini.Put_Int(BASIC, "CarryOverCap", Scen.CarryOverCap / 100);
-    ini.Put_Bool(BASIC, "EndOfGame", Scen.IsEndOfGame);
-    ini.Put_Bool(BASIC, "NoSpyPlane", Scen.IsNoSpyPlane);
-    ini.Put_Bool(BASIC, "SkipScore", Scen.IsSkipScore);
-    ini.Put_Bool(BASIC, "OneTimeOnly", Scen.IsOneTimeOnly);
-    ini.Put_Bool(BASIC, "SkipMapSelect", Scen.IsNoMapSel);
-    ini.Put_Bool(BASIC, "Official", true);
-    ini.Put_Bool(BASIC, "FillSilos", Scen.IsMoneyTiberium);
-    ini.Put_Bool(BASIC, "TruckCrate", Scen.IsTruckCrate);
-    ini.Put_Int(BASIC, "Percent", Scen.Percent);
-    if (Scen.IsCoopMode) {
-        ini.Put_Bool(BASIC, "IsCoopMode", Scen.IsCoopMode);
-    }
-
-    Put_Scenario_Objects(ini);
-
-    if (strlen(Scen.BriefingText)) {
-        ini.Put_TextBlock("Briefing", Scen.BriefingText);
-    }
-    //	sprintf(fname, "%s.INI", root);
-    RawFileClass rawfile(fname);
-    ini.Save(rawfile, true);
-#endif
 }
 
 /***********************************************************************************************
@@ -4151,80 +4069,4 @@ static CELL Clip_Move(CELL cell, FacingType facing, int dist)
         y = ymin;
 
     return (XY_Cell(x, y));
-}
-
-void Disect_Scenario_Name(char const* name,
-                          int& scenario,
-                          ScenarioPlayerType& player,
-                          ScenarioDirType& dir,
-                          ScenarioVarType& var)
-{
-    if (name == NULL)
-        return;
-
-    /*
-    **	Fetch the scenario number.
-    */
-    char buf[3];
-    memcpy(buf, &name[3], 2);
-    buf[2] = '\0';
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-    char first = buf[0];
-    char second = buf[1];
-    if (first <= '9' && second <= '9') {
-        scenario = atoi(buf);
-    } else {
-        if (first <= '9') {
-            first -= '0';
-        } else {
-            if (first >= 'a' && first <= 'z') {
-                first -= 'a';
-            } else {
-                first -= 'A';
-            }
-        }
-        if (second <= '9') {
-            second -= '0';
-        } else {
-            if (second >= 'a' && second <= 'z') {
-                second = (second - 'a') + 10;
-            } else {
-                second = (second - 'A') + 10;
-            }
-        }
-        scenario = (36 * first) + second;
-    }
-#else
-    scenario = atoi(buf);
-#endif
-
-    /*
-    **	Fetch the scenario player (side).
-    */
-    player = SCEN_PLAYER_GREECE;
-    if (name[2] == HouseTypeClass::As_Reference(HOUSE_SPAIN).Prefix) {
-        player = SCEN_PLAYER_SPAIN;
-    }
-    if (name[2] == HouseTypeClass::As_Reference(HOUSE_GREECE).Prefix) {
-        player = SCEN_PLAYER_GREECE;
-    }
-    if (name[2] == HouseTypeClass::As_Reference(HOUSE_USSR).Prefix) {
-        player = SCEN_PLAYER_USSR;
-    }
-
-    /*
-    **	Fetch the direction.
-    */
-    dir = SCEN_DIR_EAST;
-    if (name[5] == 'E') {
-        dir = SCEN_DIR_EAST;
-    } else {
-        dir = SCEN_DIR_WEST;
-    }
-
-    /*
-    **	Fetch the variation.
-    */
-    var = SCEN_VAR_A;
-    var = ScenarioVarType((name[6] - 'A') + SCEN_VAR_A);
 }
