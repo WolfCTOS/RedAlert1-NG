@@ -25,6 +25,8 @@ struct GpuRenderBackend
     void (*ReleaseBuffer)(GraphicBufferClass* buffer);
     void (*SyncToCPU)(GraphicBufferClass* buffer);
     void (*SyncFromCPU)(GraphicBufferClass* buffer);
+    void (*SyncToCPURect)(GraphicBufferClass* buffer, int x, int y, int width, int height);
+    void (*SyncFromCPURect)(GraphicBufferClass* buffer, int x, int y, int width, int height);
     void (*SetPalette)(const unsigned char* palette);
 
     bool (*Clear)(GraphicViewPortClass& vp, unsigned char color);
@@ -77,7 +79,8 @@ struct GpuRenderBackend
                       const unsigned char* fading_table,
                       int fade_count,
                       const unsigned char* ghost_lookup,
-                      const unsigned char* ghost_table);
+                      const unsigned char* ghost_table,
+                      int pred_frame);
     bool (*TextureFillRect)(GraphicViewPortClass& vp,
                             int xpos,
                             int ypos,
@@ -95,7 +98,49 @@ bool GpuRender_Active();
 void GpuRender_ReleaseBuffer(GraphicBufferClass* buffer);
 void GpuRender_SyncToCPU(GraphicBufferClass* buffer);
 void GpuRender_SyncFromCPU(GraphicBufferClass* buffer);
+void GpuRender_SyncToCPU(GraphicBufferClass* buffer, int x, int y, int width, int height);
+void GpuRender_SyncFromCPU(GraphicBufferClass* buffer, int x, int y, int width, int height);
+void GpuRender_SyncToCPU(GraphicViewPortClass& vp, int x, int y, int width, int height);
+void GpuRender_SyncFromCPU(GraphicViewPortClass& vp, int x, int y, int width, int height);
 void GpuRender_SetPalette(const unsigned char* palette);
+
+/*
+** Keeps the CPU shadow of the GPU pages current while a software blitter
+** runs as a fallback for a failed GPU draw. The constructor copies the
+** source and destination rectangles to the CPU, the destructor uploads the
+** destination rectangle back to the GPU. The rectangles are in viewport
+** coordinates and are clipped to the viewport. Nothing happens when the GPU
+** backend is not active.
+*/
+class GpuFallback
+{
+public:
+    GpuFallback(GraphicViewPortClass& dst, int x, int y, int width, int height);
+    GpuFallback(GraphicViewPortClass& src,
+                int sx,
+                int sy,
+                int sw,
+                int sh,
+                GraphicViewPortClass& dst,
+                int x,
+                int y,
+                int width,
+                int height);
+    ~GpuFallback();
+
+private:
+    GpuFallback(GpuFallback const&);
+    GpuFallback& operator=(GpuFallback const&);
+
+    void Sync(GraphicViewPortClass& vp, int x, int y, int width, int height);
+    void SetDestination(GraphicViewPortClass& dst, int x, int y, int width, int height);
+
+    GraphicBufferClass* dstBuffer;
+    int dstX;
+    int dstY;
+    int dstWidth;
+    int dstHeight;
+};
 
 bool GpuRender_Clear(GraphicViewPortClass& vp, unsigned char color);
 bool GpuRender_FillRect(GraphicViewPortClass& vp, int sx, int sy, int dx, int dy, unsigned char color);
@@ -147,7 +192,8 @@ bool GpuRender_DrawFrame(GraphicViewPortClass& dst,
                          const unsigned char* fading_table,
                          int fade_count,
                          const unsigned char* ghost_lookup,
-                         const unsigned char* ghost_table);
+                         const unsigned char* ghost_table,
+                         int pred_frame = 0);
 bool GpuRender_TextureFillRect(GraphicViewPortClass& vp,
                                int xpos,
                                int ypos,

@@ -18,6 +18,7 @@
 
 #include <SDL3/SDL.h>
 #include <algorithm>
+#include <limits>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -74,6 +75,9 @@ constexpr int POOL_SIZE = 64;
 constexpr int SHAPE_POOL_SIZE = 32;
 constexpr int SHAPE_TEXTURE_SIZE = 1024;
 constexpr int SCRATCH_SIZE = 2048;
+constexpr size_t ICON_CACHE_LIMIT = 2048;
+constexpr size_t COPY_STATE_LIMIT = 512;
+constexpr size_t SHAPE_STATE_LIMIT = 256;
 
 SDL_Renderer* renderer = nullptr;
 SDL_GPUDevice* device = nullptr;
@@ -84,6 +88,10 @@ SDL_GPURenderState* paletteState = nullptr;
 SDL_GPUSampler* nearestSampler = nullptr;
 SDL_GPUTexture* scratchRawTexture = nullptr;
 SDL_Texture* scratchTexture = nullptr;
+SDL_Texture* blitScratchTexture = nullptr;
+int blitScratchWidth = 0;
+int blitScratchHeight = 0;
+int maxTextureSize = 16384;
 SDL_Texture* uploadStagingTexture = nullptr;
 int uploadStagingWidth = 0;
 int uploadStagingHeight = 0;
@@ -109,17 +117,46 @@ PoolEntry shapePool[SHAPE_POOL_SIZE];
 int shapePoolNext = 0;
 std::vector<unsigned char> shapeUpload;
 
+struct CachedState
+{
+    SDL_GPURenderState* state;
+    Uint64 lastUse;
+};
+
+struct IconCacheEntry
+{
+    SDL_Texture* texture;
+    Uint64 lastUse;
+};
+
 std::unordered_map<GraphicBufferClass*, GpuBuffer*> buffers;
 std::unordered_map<const void*, GpuBuffer*> shadowBuffers;
-std::unordered_map<std::string, SDL_GPURenderState*> copyStates;
-std::unordered_map<std::string, SDL_GPURenderState*> shapeStates;
-std::unordered_map<std::string, SDL_Texture*> iconCache;
+std::unordered_map<std::string, CachedState> copyStates;
+std::unordered_map<std::string, CachedState> shapeStates;
+std::unordered_map<std::string, IconCacheEntry> iconCache;
+Uint64 cacheUseCounter = 0;
 std::vector<unsigned char> uploadBuffer;
 
 GpuRenderBackend backend;
 
 static bool InitShaders();
 static void ReleaseStates();
+
+static void FlushRenderer()
+{
+    if (renderer != nullptr) {
+        SDL_FlushRenderer(renderer);
+    }
+}
+
+static void DestroyTexture(SDL_Texture*& texture)
+{
+    if (texture != nullptr) {
+        FlushRenderer();
+        SDL_DestroyTexture(texture);
+        texture = nullptr;
+    }
+}
 
 static void SetTarget(SDL_Texture* texture)
 {
@@ -157,52 +194,100 @@ static void ExpandIndexRows(const unsigned char* source,
     }
 }
 
-static void UploadShadow(GpuBuffer* buffer, GraphicBufferClass* bufferClass)
+static bool EnsureUploadStaging(int width, int height)
+{
+    if (width <= 0 || height <= 0) {
+        return true;
+    }
+    if (width > maxTextureSize || height > maxTextureSize) {
+        DBG_WARN("Upload rectangle %dx%d exceeds the maximum texture size %d", width, height, maxTextureSize);
+        return false;
+    }
+    if (uploadStagingTexture != nullptr && uploadStagingWidth >= width && uploadStagingHeight >= height) {
+        return true;
+    }
+    if (uploadStagingTexture != nullptr) {
+        DestroyTexture(uploadStagingTexture);
+        uploadStagingWidth = 0;
+        uploadStagingHeight = 0;
+    }
+    uploadStagingWidth = std::max(width, uploadStagingWidth);
+    uploadStagingHeight = std::max(height, uploadStagingHeight);
+    uploadStagingTexture =
+        SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, uploadStagingWidth, uploadStagingHeight);
+    if (uploadStagingTexture == nullptr) {
+        DBG_WARN("Can't create the upload staging texture: %s", SDL_GetError());
+        uploadStagingWidth = 0;
+        uploadStagingHeight = 0;
+        return false;
+    }
+    SDL_SetTextureBlendMode(uploadStagingTexture, SDL_BLENDMODE_NONE);
+    SDL_SetTextureScaleMode(uploadStagingTexture, SDL_SCALEMODE_NEAREST);
+    return true;
+}
+
+static bool UploadShadowRect(GpuBuffer* buffer, GraphicBufferClass* bufferClass, int x, int y, int width, int height)
 {
     if (buffer == nullptr || bufferClass == nullptr || buffer->texture == nullptr) {
-        return;
+        DBG_WARN("Can't upload to a GPU buffer that has no texture");
+        return false;
+    }
+
+    int x0 = std::max(x, 0);
+    int y0 = std::max(y, 0);
+    int x1 = std::min(x + width, buffer->width);
+    int y1 = std::min(y + height, buffer->height);
+    width = x1 - x0;
+    height = y1 - y0;
+    if (width <= 0 || height <= 0) {
+        return true;
     }
 
     const unsigned char* shadow = static_cast<const unsigned char*>(bufferClass->Get_Shadow_Data());
     int shadowPitch = bufferClass->Get_Shadow_Pitch();
     if (shadow == nullptr || shadowPitch <= 0) {
-        return;
+        DBG_WARN("Can't upload a GPU buffer that has no CPU shadow");
+        return false;
     }
 
-    size_t rowBytes = (size_t)buffer->width * 4;
-    uploadBuffer.resize(rowBytes * buffer->height);
-    ExpandIndexRows(shadow, shadowPitch, buffer->width, buffer->height, &uploadBuffer[0]);
+    size_t rowBytes = (size_t)width * 4;
+    uploadBuffer.resize(rowBytes * height);
+    ExpandIndexRows(shadow + (size_t)y0 * shadowPitch + x0, shadowPitch, width, height, &uploadBuffer[0]);
 
-    if (uploadStagingTexture == nullptr || uploadStagingWidth < buffer->width || uploadStagingHeight < buffer->height) {
-        if (uploadStagingTexture != nullptr) {
-            SDL_DestroyTexture(uploadStagingTexture);
-            uploadStagingTexture = nullptr;
-        }
-        uploadStagingWidth = std::max(buffer->width, uploadStagingWidth);
-        uploadStagingHeight = std::max(buffer->height, uploadStagingHeight);
-        uploadStagingTexture =
-            SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, uploadStagingWidth, uploadStagingHeight);
-        if (uploadStagingTexture == nullptr) {
-            return;
-        }
-        SDL_SetTextureBlendMode(uploadStagingTexture, SDL_BLENDMODE_NONE);
-        SDL_SetTextureScaleMode(uploadStagingTexture, SDL_SCALEMODE_NEAREST);
+    if (!EnsureUploadStaging(width, height)) {
+        return false;
     }
 
-    SDL_Rect uploadRect = {0, 0, buffer->width, buffer->height};
+    SDL_Rect uploadRect = {0, 0, width, height};
     if (!SDL_UpdateTexture(uploadStagingTexture, &uploadRect, &uploadBuffer[0], (int)rowBytes)) {
         DBG_WARN("SDL_UpdateTexture failed: %s", SDL_GetError());
-        return;
+        return false;
     }
 
     SetTarget(buffer->texture);
     SDL_SetTextureBlendMode(uploadStagingTexture, SDL_BLENDMODE_NONE);
     SDL_SetTextureScaleMode(uploadStagingTexture, SDL_SCALEMODE_NEAREST);
     SDL_SetGPURenderState(renderer, nullptr);
-    SDL_FRect srcRect = {0.0f, 0.0f, (float)buffer->width, (float)buffer->height};
-    SDL_FRect dstRect = {0.0f, 0.0f, (float)buffer->width, (float)buffer->height};
-    SDL_RenderTexture(renderer, uploadStagingTexture, &srcRect, &dstRect);
+    SDL_FRect srcRect = {0.0f, 0.0f, (float)width, (float)height};
+    SDL_FRect dstRect = {(float)x0, (float)y0, (float)width, (float)height};
+    if (!SDL_RenderTexture(renderer, uploadStagingTexture, &srcRect, &dstRect)) {
+        DBG_WARN("SDL_RenderTexture failed while uploading the shadow: %s", SDL_GetError());
+        return false;
+    }
+    return true;
+}
+
+static bool UploadShadow(GpuBuffer* buffer, GraphicBufferClass* bufferClass)
+{
+    if (buffer == nullptr || bufferClass == nullptr || buffer->texture == nullptr) {
+        DBG_WARN("Can't upload the shadow of a GPU buffer that has no texture");
+        return false;
+    }
+    if (!UploadShadowRect(buffer, bufferClass, 0, 0, buffer->width, buffer->height)) {
+        return false;
+    }
     buffer->shadowSynced = true;
+    return true;
 }
 
 static GpuBuffer* EnsureBuffer(GraphicBufferClass* bufferClass)
@@ -216,7 +301,10 @@ static GpuBuffer* EnsureBuffer(GraphicBufferClass* bufferClass)
     int height = bufferClass->Get_Height();
 
     if (buffer != nullptr && (buffer->width != width || buffer->height != height || buffer->texture == nullptr)) {
-        SDL_DestroyTexture(buffer->texture);
+        if (boundTarget == buffer->texture) {
+            SetTarget(nullptr);
+        }
+        DestroyTexture(buffer->texture);
         shadowBuffers.erase(bufferClass->Get_Shadow_Data());
         buffers.erase(bufferClass);
         bufferClass->Set_Gpu_State(nullptr);
@@ -275,12 +363,69 @@ static void ReleaseBuffer(GraphicBufferClass* bufferClass)
     }
 
     if (renderer != nullptr && buffer->texture != nullptr) {
-        SDL_DestroyTexture(buffer->texture);
+        if (boundTarget == buffer->texture) {
+            SetTarget(nullptr);
+        }
+        DestroyTexture(buffer->texture);
     }
     shadowBuffers.erase(bufferClass->Get_Shadow_Data());
     buffers.erase(bufferClass);
     bufferClass->Set_Gpu_State(nullptr);
     delete buffer;
+}
+
+static void SyncToCPURect(GraphicBufferClass* bufferClass, int x, int y, int width, int height)
+{
+    if (bufferClass == nullptr || renderer == nullptr) {
+        return;
+    }
+
+    GpuBuffer* buffer = static_cast<GpuBuffer*>(bufferClass->Get_Gpu_State());
+    if (buffer == nullptr || buffer->texture == nullptr || buffer->shadowSynced) {
+        return;
+    }
+
+    int x0 = std::max(x, 0);
+    int y0 = std::max(y, 0);
+    int x1 = std::min(x + width, buffer->width);
+    int y1 = std::min(y + height, buffer->height);
+    width = x1 - x0;
+    height = y1 - y0;
+    if (width <= 0 || height <= 0) {
+        return;
+    }
+
+    SDL_SetRenderTarget(renderer, buffer->texture);
+    boundTarget = buffer->texture;
+    SDL_Rect rect = {x0, y0, width, height};
+    SDL_Surface* surface = SDL_RenderReadPixels(renderer, &rect);
+    bool copied = false;
+    if (surface != nullptr) {
+        unsigned char* dest = static_cast<unsigned char*>(bufferClass->Get_Shadow_Data());
+        int destPitch = bufferClass->Get_Shadow_Pitch();
+        if (dest != nullptr && destPitch > 0 && surface->pixels != nullptr && surface->w == width
+            && surface->h == height) {
+            const unsigned char* src = static_cast<const unsigned char*>(surface->pixels);
+            for (int yy = 0; yy < height; ++yy) {
+                const unsigned char* srcRow = src + (size_t)yy * surface->pitch;
+                unsigned char* dstRow = dest + (size_t)(y0 + yy) * destPitch + x0;
+                for (int xx = 0; xx < width; ++xx) {
+                    dstRow[xx] = srcRow[xx * 4];
+                }
+            }
+            copied = true;
+        } else {
+            DBG_WARN("Can't copy the read pixels into the CPU shadow");
+        }
+        SDL_DestroySurface(surface);
+    } else {
+        DBG_WARN("SDL_RenderReadPixels failed: %s", SDL_GetError());
+    }
+
+    SetTarget(nullptr);
+    if (copied && x0 == 0 && y0 == 0 && width == buffer->width && height == buffer->height) {
+        buffer->shadowSynced = true;
+    }
 }
 
 static void SyncToCPU(GraphicBufferClass* bufferClass)
@@ -294,30 +439,35 @@ static void SyncToCPU(GraphicBufferClass* bufferClass)
         return;
     }
 
-    SDL_SetRenderTarget(renderer, buffer->texture);
-    boundTarget = buffer->texture;
-    SDL_Rect rect = {0, 0, buffer->width, buffer->height};
-    SDL_Surface* surface = SDL_RenderReadPixels(renderer, &rect);
-    if (surface != nullptr) {
-        unsigned char* dest = static_cast<unsigned char*>(bufferClass->Get_Shadow_Data());
-        int destPitch = bufferClass->Get_Shadow_Pitch();
-        if (dest != nullptr && destPitch > 0) {
-            const unsigned char* src = static_cast<const unsigned char*>(surface->pixels);
-            for (int y = 0; y < buffer->height; ++y) {
-                const unsigned char* srcRow = src + (size_t)y * surface->pitch;
-                unsigned char* dstRow = dest + (size_t)y * destPitch;
-                for (int x = 0; x < buffer->width; ++x) {
-                    dstRow[x] = srcRow[x * 4];
-                }
-            }
-        }
-        SDL_DestroySurface(surface);
-    } else {
-        DBG_WARN("SDL_RenderReadPixels failed: %s", SDL_GetError());
+    SyncToCPURect(bufferClass, 0, 0, buffer->width, buffer->height);
+}
+
+static void SyncFromCPURect(GraphicBufferClass* bufferClass, int x, int y, int width, int height)
+{
+    if (bufferClass == nullptr || renderer == nullptr) {
+        return;
     }
 
-    SetTarget(nullptr);
-    buffer->shadowSynced = true;
+    GpuBuffer* buffer = static_cast<GpuBuffer*>(bufferClass->Get_Gpu_State());
+    if (buffer == nullptr || buffer->texture == nullptr) {
+        return;
+    }
+
+    int x0 = std::max(x, 0);
+    int y0 = std::max(y, 0);
+    int x1 = std::min(x + width, buffer->width);
+    int y1 = std::min(y + height, buffer->height);
+    width = x1 - x0;
+    height = y1 - y0;
+    if (width <= 0 || height <= 0) {
+        return;
+    }
+
+    if (UploadShadowRect(buffer, bufferClass, x0, y0, width, height)) {
+        if (x0 == 0 && y0 == 0 && width == buffer->width && height == buffer->height) {
+            buffer->shadowSynced = true;
+        }
+    }
 }
 
 static void SyncFromCPU(GraphicBufferClass* bufferClass)
@@ -425,6 +575,12 @@ static bool InitShaders()
         return false;
     }
 
+    maxTextureSize = (int)SDL_GetNumberProperty(
+        SDL_GetRendererProperties(renderer), SDL_PROP_RENDERER_MAX_TEXTURE_SIZE_NUMBER, 16384);
+    if (maxTextureSize <= 0) {
+        maxTextureSize = 16384;
+    }
+
     identityPalette = SDL_CreatePalette(256);
     if (identityPalette == nullptr) {
         return false;
@@ -480,6 +636,25 @@ static void PackBytes(Uint32* dest, const unsigned char* source, int count)
     }
 }
 
+static void EvictState(std::unordered_map<std::string, CachedState>& states)
+{
+    if (states.empty()) {
+        return;
+    }
+    auto oldest = states.begin();
+    for (auto it = states.begin(); it != states.end(); ++it) {
+        if (it->second.lastUse < oldest->second.lastUse) {
+            oldest = it;
+        }
+    }
+    FlushRenderer();
+    SDL_SetGPURenderState(renderer, nullptr);
+    if (oldest->second.state != nullptr) {
+        SDL_DestroyGPURenderState(oldest->second.state);
+    }
+    states.erase(oldest);
+}
+
 static SDL_GPURenderState* GetCopyState(Uint32 flags, const unsigned char* remap)
 {
     memset(&copyUniformScratch, 0, sizeof(copyUniformScratch));
@@ -494,7 +669,12 @@ static SDL_GPURenderState* GetCopyState(Uint32 flags, const unsigned char* remap
 
     auto it = copyStates.find(key);
     if (it != copyStates.end()) {
-        return it->second;
+        it->second.lastUse = ++cacheUseCounter;
+        return it->second.state;
+    }
+
+    while (copyStates.size() >= COPY_STATE_LIMIT) {
+        EvictState(copyStates);
     }
 
     SDL_GPURenderStateCreateInfo stateInfo;
@@ -509,7 +689,10 @@ static SDL_GPURenderState* GetCopyState(Uint32 flags, const unsigned char* remap
         return nullptr;
     }
     SDL_SetGPURenderStateFragmentUniforms(state, 0, &copyUniformScratch, sizeof(copyUniformScratch));
-    copyStates[key] = state;
+    CachedState entry;
+    entry.state = state;
+    entry.lastUse = ++cacheUseCounter;
+    copyStates[key] = entry;
     return state;
 }
 
@@ -536,7 +719,12 @@ static SDL_GPURenderState* GetShapeState(Uint32 flags,
 
     auto it = shapeStates.find(key);
     if (it != shapeStates.end()) {
-        return it->second;
+        it->second.lastUse = ++cacheUseCounter;
+        return it->second.state;
+    }
+
+    while (shapeStates.size() >= SHAPE_STATE_LIMIT) {
+        EvictState(shapeStates);
     }
 
     SDL_GPUTextureSamplerBinding binding;
@@ -557,18 +745,22 @@ static SDL_GPURenderState* GetShapeState(Uint32 flags,
         return nullptr;
     }
     SDL_SetGPURenderStateFragmentUniforms(state, 0, &shapeUniformScratch, sizeof(shapeUniformScratch));
-    shapeStates[key] = state;
+    CachedState entry;
+    entry.state = state;
+    entry.lastUse = ++cacheUseCounter;
+    shapeStates[key] = entry;
     return state;
 }
 
 static void ReleaseStates()
 {
+    FlushRenderer();
     for (auto& item : copyStates) {
-        SDL_DestroyGPURenderState(item.second);
+        SDL_DestroyGPURenderState(item.second.state);
     }
     copyStates.clear();
     for (auto& item : shapeStates) {
-        SDL_DestroyGPURenderState(item.second);
+        SDL_DestroyGPURenderState(item.second.state);
     }
     shapeStates.clear();
     if (paletteState != nullptr) {
@@ -604,6 +796,7 @@ static SDL_Texture* PoolUpload(const unsigned char* pixels, int pitch, int width
 
     if (entry.texture == nullptr || entry.width < width || entry.height < height) {
         if (entry.texture != nullptr) {
+            FlushRenderer();
             SDL_DestroyTexture(entry.texture);
             entry.texture = nullptr;
         }
@@ -612,6 +805,8 @@ static SDL_Texture* PoolUpload(const unsigned char* pixels, int pitch, int width
         entry.texture = SDL_CreateTexture(
             renderer, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STREAMING, newWidth, newHeight);
         if (entry.texture == nullptr) {
+            entry.width = 0;
+            entry.height = 0;
             return nullptr;
         }
         entry.width = newWidth;
@@ -696,11 +891,22 @@ static SDL_Texture* GetIconTexture(const unsigned char* pixels, int width, int h
 
     auto it = iconCache.find(key);
     if (it != iconCache.end()) {
-        return it->second;
+        it->second.lastUse = ++cacheUseCounter;
+        return it->second.texture;
     }
 
-    if (iconCache.size() >= 4096) {
-        return PoolUpload(pixels, width, width, height);
+    while (iconCache.size() >= ICON_CACHE_LIMIT) {
+        auto oldest = iconCache.begin();
+        for (auto entry = iconCache.begin(); entry != iconCache.end(); ++entry) {
+            if (entry->second.lastUse < oldest->second.lastUse) {
+                oldest = entry;
+            }
+        }
+        FlushRenderer();
+        if (oldest->second.texture != nullptr) {
+            SDL_DestroyTexture(oldest->second.texture);
+        }
+        iconCache.erase(oldest);
     }
 
     SDL_Texture* texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STREAMING, width, height);
@@ -711,10 +917,14 @@ static SDL_Texture* GetIconTexture(const unsigned char* pixels, int width, int h
     SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
     SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
     if (!SDL_UpdateTexture(texture, nullptr, pixels, width)) {
+        FlushRenderer();
         SDL_DestroyTexture(texture);
         return nullptr;
     }
-    iconCache[key] = texture;
+    IconCacheEntry entry;
+    entry.texture = texture;
+    entry.lastUse = ++cacheUseCounter;
+    iconCache[key] = entry;
     return texture;
 }
 
@@ -751,9 +961,65 @@ static void DrawTexture(GpuBuffer* dst,
     MarkDirty(dst);
 }
 
+static bool EnsureBlitScratch(int width, int height)
+{
+    if (width <= 0 || height <= 0) {
+        return false;
+    }
+    if (width > maxTextureSize || height > maxTextureSize) {
+        DBG_WARN("Copy of %dx%d exceeds the maximum texture size %d", width, height, maxTextureSize);
+        return false;
+    }
+    if (blitScratchTexture != nullptr && blitScratchWidth >= width && blitScratchHeight >= height) {
+        return true;
+    }
+    int newWidth = std::min(std::max(width, blitScratchWidth), maxTextureSize);
+    int newHeight = std::min(std::max(height, blitScratchHeight), maxTextureSize);
+    if (blitScratchTexture != nullptr) {
+        if (boundTarget == blitScratchTexture) {
+            SetTarget(nullptr);
+        }
+        DestroyTexture(blitScratchTexture);
+        blitScratchWidth = 0;
+        blitScratchHeight = 0;
+    }
+    blitScratchTexture =
+        SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, newWidth, newHeight);
+    if (blitScratchTexture == nullptr) {
+        DBG_WARN("Can't create the GPU copy scratch texture: %s", SDL_GetError());
+        return false;
+    }
+    SDL_SetTextureBlendMode(blitScratchTexture, SDL_BLENDMODE_NONE);
+    SDL_SetTextureScaleMode(blitScratchTexture, SDL_SCALEMODE_NEAREST);
+    blitScratchWidth = newWidth;
+    blitScratchHeight = newHeight;
+    return true;
+}
+
 static bool CopyToScratch(SDL_Texture* src, int sx, int sy, int width, int height)
 {
-    if (src == nullptr || width <= 0 || height <= 0 || width > SCRATCH_SIZE || height > SCRATCH_SIZE) {
+    if (src == nullptr || width <= 0 || height <= 0 || sx < 0 || sy < 0 || sx + width > src->w
+        || sy + height > src->h || !EnsureBlitScratch(width, height)) {
+        return false;
+    }
+
+    SetTarget(blitScratchTexture);
+    SDL_SetTextureBlendMode(src, SDL_BLENDMODE_NONE);
+    SDL_SetTextureScaleMode(src, SDL_SCALEMODE_NEAREST);
+    SDL_SetGPURenderState(renderer, nullptr);
+    SDL_FRect srcRect = {(float)sx, (float)sy, (float)width, (float)height};
+    SDL_FRect dstRect = {0.0f, 0.0f, (float)width, (float)height};
+    if (!SDL_RenderTexture(renderer, src, &srcRect, &dstRect)) {
+        DBG_WARN("SDL_RenderTexture failed while copying to scratch: %s", SDL_GetError());
+        return false;
+    }
+    return true;
+}
+
+static bool CopyToShapeScratch(SDL_Texture* src, int sx, int sy, int width, int height)
+{
+    if (src == nullptr || width <= 0 || height <= 0 || width > SCRATCH_SIZE || height > SCRATCH_SIZE || sx < 0
+        || sy < 0 || sx + width > src->w || sy + height > src->h) {
         return false;
     }
 
@@ -763,7 +1029,10 @@ static bool CopyToScratch(SDL_Texture* src, int sx, int sy, int width, int heigh
     SDL_SetGPURenderState(renderer, nullptr);
     SDL_FRect srcRect = {(float)sx, (float)sy, (float)width, (float)height};
     SDL_FRect dstRect = {0.0f, 0.0f, (float)width, (float)height};
-    SDL_RenderTexture(renderer, src, &srcRect, &dstRect);
+    if (!SDL_RenderTexture(renderer, src, &srcRect, &dstRect)) {
+        DBG_WARN("SDL_RenderTexture failed while copying to the shape scratch: %s", SDL_GetError());
+        return false;
+    }
     return true;
 }
 
@@ -1128,11 +1397,20 @@ static bool Blit(GraphicViewPortClass& srcVp,
     int dstBufX = dstVp.Get_XPos() + dst_x;
     int dstBufY = dstVp.Get_YPos() + dst_y;
 
+    // SDL_RenderTexture clips a source rectangle to the texture without
+    // changing the destination rectangle, which would stretch the picture.
+    // Keep the source rectangle inside the source buffer instead.
+    w = std::min(w, srcBuf->width - srcBufX);
+    h = std::min(h, srcBuf->height - srcBufY);
+    if (w <= 0 || h <= 0) {
+        return true;
+    }
+
     if (srcBuf == dstBuf) {
         if (!CopyToScratch(srcBuf->texture, srcBufX, srcBufY, w, h)) {
             return false;
         }
-        DrawTexture(dstBuf, scratchTexture, 0, 0, w, h, dstBufX, dstBufY, w, h, trans, nullptr);
+        DrawTexture(dstBuf, blitScratchTexture, 0, 0, w, h, dstBufX, dstBufY, w, h, trans, nullptr);
     } else {
         DrawTexture(dstBuf, srcBuf->texture, srcBufX, srcBufY, w, h, dstBufX, dstBufY, w, h, trans, nullptr);
     }
@@ -1215,6 +1493,21 @@ static bool Scale(GraphicViewPortClass& srcVp,
         return true;
     }
 
+    // Keep the scale factor when the source buffer ends before the requested
+    // source rectangle does, so the valid part is not stretched.
+    if (srcW < src_width) {
+        outW = (int)((long long)outW * srcW / src_width);
+        if (outW <= 0) {
+            return true;
+        }
+    }
+    if (srcH < src_height) {
+        outH = (int)((long long)outH * srcH / src_height);
+        if (outH <= 0) {
+            return true;
+        }
+    }
+
     int dstBufX = dstVp.Get_XPos() + dst_x0;
     int dstBufY = dstVp.Get_YPos() + dst_y0;
 
@@ -1235,7 +1528,7 @@ static bool Scale(GraphicViewPortClass& srcVp,
         if (!CopyToScratch(srcBuf->texture, srcBufX, srcBufY, srcW, srcH)) {
             return false;
         }
-        sourceTexture = scratchTexture;
+        sourceTexture = blitScratchTexture;
         sourceX = 0;
         sourceY = 0;
     }
@@ -1283,7 +1576,7 @@ static bool Remap(GraphicViewPortClass& vp, int x, int y, int width, int height,
     if (state == nullptr) {
         return false;
     }
-    DrawTexture(dst, scratchTexture, 0, 0, w, h, bufX, bufY, w, h, false, state);
+    DrawTexture(dst, blitScratchTexture, 0, 0, w, h, bufX, bufY, w, h, false, state);
     return true;
 }
 
@@ -1361,6 +1654,187 @@ static bool DrawIndexed(GraphicViewPortClass& dstVp,
     return true;
 }
 
+static bool DrawPredator(GraphicViewPortClass& dstVp,
+                         const unsigned char* pixels,
+                         int width,
+                         int height,
+                         int x,
+                         int y,
+                         unsigned int flags,
+                         int pred_frame)
+{
+    if (pixels == nullptr || width <= 0 || height <= 0) {
+        return true;
+    }
+
+    // Buffer_Frame_To_Page has already applied SHAPE_CENTER to x and y.
+    int xstart = x;
+    int ystart = y;
+    int xend = x + width - 1;
+    int yend = y + height - 1;
+
+    if (xstart >= dstVp.Get_Width() || ystart >= dstVp.Get_Height() || xend <= 0 || yend <= 0) {
+        return true;
+    }
+
+    int src_offset_x = 0;
+    int src_offset_y = 0;
+    if (xstart < 0) {
+        src_offset_x = -xstart;
+        xstart = 0;
+    }
+    if (ystart < 0) {
+        src_offset_y = -ystart;
+        ystart = 0;
+    }
+    if (xend >= dstVp.Get_Width() - 1) {
+        xend = dstVp.Get_Width() - 1;
+    }
+    if (yend >= dstVp.Get_Height() - 1) {
+        yend = dstVp.Get_Height() - 1;
+    }
+
+    int blit_width = xend - xstart + 1;
+    int blit_height = yend - ystart + 1;
+    if (blit_width <= 0 || blit_height <= 0 || src_offset_x >= width || src_offset_y >= height) {
+        return true;
+    }
+
+    GpuBuffer* dst = EnsureViewport(dstVp);
+    if (dst == nullptr) {
+        return false;
+    }
+
+    int stride = dstVp.Get_XAdd() + dstVp.Get_Width() + dstVp.Get_Pitch();
+    if (stride <= 0) {
+        return false;
+    }
+
+    int shapeX0 = dstVp.Get_XPos() + xstart;
+    int shapeY0 = dstVp.Get_YPos() + ystart;
+    int shapeX1 = shapeX0 + blit_width - 1;
+    int shapeY1 = shapeY0 + blit_height - 1;
+
+    // The offsets can wrap around at the end of a buffer row, so copy whole
+    // buffer rows when the shape comes close to a row boundary.
+    bool wraps = shapeX0 < 5 || shapeX1 + 5 >= stride;
+    int copyX = wraps ? 0 : std::max(0, shapeX0 - 5);
+    int copyXEnd = wraps ? dst->width - 1 : std::min(dst->width - 1, shapeX1 + 5);
+    int copyY = std::max(0, shapeY0);
+    int copyYEnd = std::min(dst->height - 1, shapeY1 + 1);
+    if (copyXEnd < copyX || copyYEnd < copyY) {
+        return false;
+    }
+    int copyWidth = copyXEnd - copyX + 1;
+    int copyHeight = copyYEnd - copyY + 1;
+    if (!EnsureBlitScratch(copyWidth, copyHeight)) {
+        return false;
+    }
+
+    static const int PredNegTable[8] = {-1, -3, -2, -5, -2, -3, -4, -1};
+    static const int PredPosTable[8] = {1, 3, 2, 5, 2, 3, 4, 1};
+    bool negative = pred_frame < 0;
+    unsigned frame = ((unsigned)pred_frame) % 8;
+    bool maskZero = (flags & SHAPE_TRANS) != 0;
+    long long limit = (long long)dstVp.Get_Height() * stride;
+
+    std::vector<SDL_Vertex> vertices;
+    std::vector<int> indices;
+    SDL_FColor white = {1.0f, 1.0f, 1.0f, 1.0f};
+    float texWidth = (float)blitScratchWidth;
+    float texHeight = (float)blitScratchHeight;
+
+    for (int i = 0; i < blit_height; ++i) {
+        for (int j = 0; j < blit_width; ++j) {
+            unsigned char srcByte = pixels[(size_t)(src_offset_y + i) * width + src_offset_x + j];
+            if (maskZero && srcByte == 0) {
+                continue;
+            }
+
+            int offset = negative ? (PredNegTable[frame] + stride) : PredPosTable[frame];
+            frame = (frame + 1) % 8;
+
+            long long relative = (long long)ystart * stride + xstart + (long long)i * stride + j + offset;
+            if (relative >= limit) {
+                continue;
+            }
+
+            int bx = shapeX0 + j;
+            int by = shapeY0 + i;
+            long long target = (long long)by * stride + bx + offset;
+            if (target < 0) {
+                return false;
+            }
+            int targetRow = (int)(target / stride);
+            int targetCol = (int)(target % stride);
+            if (targetRow < copyY || targetRow > copyYEnd || targetCol < copyX || targetCol > copyXEnd
+                || targetRow >= dst->height || targetCol >= dst->width) {
+                return false;
+            }
+
+            if (vertices.size() + 4 > (size_t)std::numeric_limits<int>::max()
+                || indices.size() + 6 > (size_t)std::numeric_limits<int>::max()) {
+                return false;
+            }
+
+            float u = ((float)(targetCol - copyX) + 0.5f) / texWidth;
+            float v = ((float)(targetRow - copyY) + 0.5f) / texHeight;
+            int base = (int)vertices.size();
+
+            SDL_Vertex corner;
+            corner.position.x = (float)bx;
+            corner.position.y = (float)by;
+            corner.color = white;
+            corner.tex_coord.x = u;
+            corner.tex_coord.y = v;
+            vertices.push_back(corner);
+
+            corner.position.x = (float)(bx + 1);
+            vertices.push_back(corner);
+
+            corner.position.x = (float)(bx + 1);
+            corner.position.y = (float)(by + 1);
+            vertices.push_back(corner);
+
+            corner.position.x = (float)bx;
+            corner.position.y = (float)(by + 1);
+            vertices.push_back(corner);
+
+            indices.push_back(base + 0);
+            indices.push_back(base + 1);
+            indices.push_back(base + 2);
+            indices.push_back(base + 0);
+            indices.push_back(base + 2);
+            indices.push_back(base + 3);
+        }
+    }
+
+    if (vertices.empty()) {
+        return true;
+    }
+
+    if (!CopyToScratch(dst->texture, copyX, copyY, copyWidth, copyHeight)) {
+        return false;
+    }
+
+    SetTarget(dst->texture);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+    SDL_SetTextureBlendMode(blitScratchTexture, SDL_BLENDMODE_NONE);
+    SDL_SetTextureScaleMode(blitScratchTexture, SDL_SCALEMODE_NEAREST);
+    SDL_SetGPURenderState(renderer, nullptr);
+    bool ok = SDL_RenderGeometry(renderer,
+                                 blitScratchTexture,
+                                 &vertices[0],
+                                 (int)vertices.size(),
+                                 &indices[0],
+                                 (int)indices.size());
+    if (!ok) {
+        DBG_WARN("SDL_RenderGeometry failed for the predator shape: %s", SDL_GetError());
+    }
+    MarkDirty(dst);
+    return ok;
+}
+
 static bool DrawFrame(GraphicViewPortClass& dstVp,
                       const unsigned char* pixels,
                       int width,
@@ -1371,10 +1845,18 @@ static bool DrawFrame(GraphicViewPortClass& dstVp,
                       const unsigned char* fading_table,
                       int fade_count,
                       const unsigned char* ghost_lookup,
-                      const unsigned char* ghost_table)
+                      const unsigned char* ghost_table,
+                      int pred_frame)
 {
     if (pixels == nullptr || width <= 0 || height <= 0) {
         return true;
+    }
+
+    if (flags & SHAPE_PREDATOR) {
+        if (flags & (SHAPE_GHOST | SHAPE_FADING | SHAPE_PARTIAL)) {
+            return false;
+        }
+        return DrawPredator(dstVp, pixels, width, height, x, y, flags, pred_frame);
     }
 
     // Buffer_Frame_To_Page has already applied SHAPE_CENTER to x and y.
@@ -1446,7 +1928,7 @@ static bool DrawFrame(GraphicViewPortClass& dstVp,
     }
 
     if (ghost) {
-        if (!CopyToScratch(dst->texture, dstBufX, dstBufY, blit_width, blit_height)) {
+        if (!CopyToShapeScratch(dst->texture, dstBufX, dstBufY, blit_width, blit_height)) {
             return false;
         }
     }
@@ -1617,6 +2099,8 @@ bool GpuSDL3_Init(SDL_Renderer* sdlRenderer, int screenWidth, int screenHeight)
     backend.ReleaseBuffer = ReleaseBuffer;
     backend.SyncToCPU = SyncToCPU;
     backend.SyncFromCPU = SyncFromCPU;
+    backend.SyncToCPURect = SyncToCPURect;
+    backend.SyncFromCPURect = SyncFromCPURect;
     backend.SetPalette = SetPalette;
     backend.Clear = Clear;
     backend.FillRect = FillRect;
@@ -1635,6 +2119,11 @@ bool GpuSDL3_Init(SDL_Renderer* sdlRenderer, int screenWidth, int screenHeight)
     boundTarget = nullptr;
     GpuRender_SetBackend(&backend);
     return true;
+}
+
+const GpuRenderBackend* GpuSDL3_Backend()
+{
+    return renderer != nullptr ? &backend : nullptr;
 }
 
 void GpuSDL3_Shutdown()
@@ -1665,8 +2154,8 @@ void GpuSDL3_Shutdown()
     shadowBuffers.clear();
 
     for (auto& item : iconCache) {
-        if (item.second != nullptr) {
-            SDL_DestroyTexture(item.second);
+        if (item.second.texture != nullptr) {
+            SDL_DestroyTexture(item.second.texture);
         }
     }
     iconCache.clear();
@@ -1697,6 +2186,12 @@ void GpuSDL3_Shutdown()
     if (scratchTexture != nullptr) {
         SDL_DestroyTexture(scratchTexture);
         scratchTexture = nullptr;
+    }
+    if (blitScratchTexture != nullptr) {
+        SDL_DestroyTexture(blitScratchTexture);
+        blitScratchTexture = nullptr;
+        blitScratchWidth = 0;
+        blitScratchHeight = 0;
     }
     if (finalColorTexture != nullptr) {
         SDL_DestroyTexture(finalColorTexture);

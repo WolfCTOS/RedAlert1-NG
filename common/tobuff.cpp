@@ -19,10 +19,6 @@ int Buffer_To_Buffer(void* thisptr, int x, int y, int w, int h, void* buff, int 
 {
     GraphicViewPortClass& vp = *static_cast<GraphicViewPortClass*>(thisptr);
 
-    if (GpuRender_Active() && vp.Get_Graphic_Buffer() != nullptr) {
-        GpuRender_SyncToCPU(vp.Get_Graphic_Buffer());
-    }
-
     int xstart = x;
     int ystart = y;
     int xend = x + w - 1;
@@ -56,6 +52,8 @@ int Buffer_To_Buffer(void* thisptr, int x, int y, int w, int h, void* buff, int 
     uint8_t* dst = xoffset + w * yoffset + static_cast<uint8_t*>(buff);
     int lines = yend - ystart + 1;
     int blit_width = xend - xstart + 1;
+
+    GpuRender_SyncToCPU(vp, xstart, ystart, blit_width, lines);
 
     // Is our buffer large enough?
     if (lines * w <= size) {

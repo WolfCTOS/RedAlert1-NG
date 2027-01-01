@@ -40,6 +40,7 @@
 #include "memflag.h"
 #include "endianness.h"
 
+#include <algorithm>
 #include <errno.h>
 #include <string.h>
 #include <vector>
@@ -315,6 +316,43 @@ struct FontHeader
  *   01/17/1995 PWG : Created.                                             *
  *   18/08/2020 OmniBlade : Translation to C++ added.                      *
  *=========================================================================*/
+static void Draw_Color_Rects(GraphicViewPortClass& vp, std::vector<GpuColorRect> const& rects)
+{
+    if (rects.empty()) {
+        return;
+    }
+    if (GpuRender_DrawColorRects(vp, &rects[0], (int)rects.size())) {
+        return;
+    }
+
+    int x0 = rects[0].x;
+    int y0 = rects[0].y;
+    int x1 = rects[0].x + rects[0].w;
+    int y1 = rects[0].y + rects[0].h;
+    for (size_t i = 1; i < rects.size(); ++i) {
+        x0 = std::min(x0, rects[i].x);
+        y0 = std::min(y0, rects[i].y);
+        x1 = std::max(x1, rects[i].x + rects[i].w);
+        y1 = std::max(y1, rects[i].y + rects[i].h);
+    }
+    GpuFallback fallback(vp, x0, y0, x1 - x0, y1 - y0);
+
+    int stride = vp.Get_XAdd() + vp.Get_Width() + vp.Get_Pitch();
+    unsigned char* base = reinterpret_cast<unsigned char*>(vp.Get_Offset());
+    for (size_t i = 0; i < rects.size(); ++i) {
+        int rx0 = std::max(rects[i].x, 0);
+        int ry0 = std::max(rects[i].y, 0);
+        int rx1 = std::min(rects[i].x + rects[i].w, vp.Get_Width());
+        int ry1 = std::min(rects[i].y + rects[i].h, vp.Get_Height());
+        if (rx0 >= rx1 || ry0 >= ry1) {
+            continue;
+        }
+        for (int row = ry0; row < ry1; ++row) {
+            memset(base + row * stride + rx0, rects[i].color, rx1 - rx0);
+        }
+    }
+}
+
 static int Gpu_Buffer_Print(GraphicViewPortClass& vp, const char* string, int x, int y, int fground, int bground)
 {
     const FontHeader* fntheader = reinterpret_cast<const FontHeader*>(FontPtr);
@@ -368,7 +406,7 @@ static int Gpu_Buffer_Print(GraphicViewPortClass& vp, const char* string, int x,
 
                 if (char_num == '\0') {
                     if (!rects.empty()) {
-                        GpuRender_DrawColorRects(vp, &rects[0], (int)rects.size());
+                        Draw_Color_Rects(vp, rects);
                     }
                     return 0;
                 }
@@ -383,7 +421,7 @@ static int Gpu_Buffer_Print(GraphicViewPortClass& vp, const char* string, int x,
 
                 if (ydisplace + fntbottom > vp.Get_Height()) {
                     if (!rects.empty()) {
-                        GpuRender_DrawColorRects(vp, &rects[0], (int)rects.size());
+                        Draw_Color_Rects(vp, rects);
                     }
                     return 0;
                 }
@@ -402,7 +440,7 @@ static int Gpu_Buffer_Print(GraphicViewPortClass& vp, const char* string, int x,
 
                 if (ydisplace + fntbottom > vp.Get_Height()) {
                     if (!rects.empty()) {
-                        GpuRender_DrawColorRects(vp, &rects[0], (int)rects.size());
+                        Draw_Color_Rects(vp, rects);
                     }
                     return 0;
                 }
@@ -502,7 +540,7 @@ static int Gpu_Buffer_Print(GraphicViewPortClass& vp, const char* string, int x,
     }
 
     if (!rects.empty()) {
-        GpuRender_DrawColorRects(vp, &rects[0], (int)rects.size());
+        Draw_Color_Rects(vp, rects);
     }
     return 0;
 }

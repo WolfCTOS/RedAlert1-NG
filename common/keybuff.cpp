@@ -1258,6 +1258,7 @@ void Buffer_Frame_To_Page(int x,
     unsigned char* fade_table = nullptr;
     unsigned char* ghost_table = nullptr;
     unsigned char* ghost_lookup = nullptr;
+    int pred_frame = 0;
 
     if (!shape) {
         return;
@@ -1333,6 +1334,7 @@ void Buffer_Frame_To_Page(int x,
     // Sets for BF_Predator functions
     if (flags & SHAPE_PREDATOR) {
         int current_frame = va_arg(ap, unsigned);
+        pred_frame = current_frame;
         blit_style |= 8;
 
         if (current_frame < 0) {
@@ -1362,7 +1364,14 @@ void Buffer_Frame_To_Page(int x,
 
     va_end(ap);
 
-    if (GpuRender_Active() && !(flags & SHAPE_PREDATOR)) {
+    bool gpu_shape = GpuRender_Active();
+    if (flags & SHAPE_PREDATOR) {
+        if (flags & (SHAPE_GHOST | SHAPE_FADING | SHAPE_PARTIAL)) {
+            gpu_shape = false;
+        }
+    }
+
+    if (gpu_shape) {
         if (GpuRender_DrawFrame(viewport,
                                 frame_data,
                                 width,
@@ -1373,10 +1382,34 @@ void Buffer_Frame_To_Page(int x,
                                 fade_table,
                                 fade_count,
                                 ghost_lookup,
-                                ghost_table)) {
+                                ghost_table,
+                                pred_frame)) {
             return;
         }
     }
+
+    GraphicViewPortClass* fallback_view = &viewport;
+    int fallback_x = x;
+    int fallback_y = y;
+    int fallback_width = width;
+    int fallback_height = height;
+    if (flags & SHAPE_PREDATOR) {
+        // The predator blitter reads the linear destination around the shape,
+        // including wrapped rows, so keep the whole page current.
+        GraphicBufferClass* buffer = viewport.Get_Graphic_Buffer();
+        if (buffer != nullptr) {
+            fallback_view = buffer;
+            fallback_x = 0;
+            fallback_y = 0;
+            fallback_width = buffer->Get_Width();
+            fallback_height = buffer->Get_Height();
+        } else {
+            fallback_x -= 5;
+            fallback_width += 10;
+            fallback_height += 1;
+        }
+    }
+    GpuFallback fallback(*fallback_view, fallback_x, fallback_y, fallback_width, fallback_height);
 
     int xstart = x;
     int ystart = y;

@@ -126,21 +126,23 @@ void Buffer_Draw_Stamp(void* thisptr, void* icondata, int icon, int x, int y, co
         int32_t blitpitch = fullpitch - IconWidth;
         const uint8_t* src = &StampPtr[IconSize * icon_index];
 
-        if (GpuRender_Active()) {
-            GpuRender_DrawIndexed(viewport,
-                                  src,
-                                  IconWidth,
-                                  IconHeight,
-                                  0,
-                                  0,
-                                  x,
-                                  y,
-                                  IconWidth,
-                                  IconHeight,
-                                  remapper ? static_cast<const uint8_t*>(remapper) : nullptr,
-                                  TransFlagPtr[icon_index] != 0);
+        if (GpuRender_Active()
+            && GpuRender_DrawIndexed(viewport,
+                                     src,
+                                     IconWidth,
+                                     IconHeight,
+                                     0,
+                                     0,
+                                     x,
+                                     y,
+                                     IconWidth,
+                                     IconHeight,
+                                     remapper ? static_cast<const uint8_t*>(remapper) : nullptr,
+                                     TransFlagPtr[icon_index] != 0)) {
             return;
         }
+
+        GpuFallback fallback(viewport, x, y, IconWidth, IconHeight);
 
         if (remapper) {
             const uint8_t* remap = static_cast<const uint8_t*>(remapper);
@@ -242,20 +244,27 @@ void Buffer_Draw_Stamp_Clip(void const* thisptr,
 
             if (GpuRender_Active()) {
                 int offset = static_cast<int>(src - base);
-                GpuRender_DrawIndexed(const_cast<GraphicViewPortClass&>(viewport),
-                                      base,
-                                      IconWidth,
-                                      IconHeight,
-                                      offset % IconWidth,
-                                      offset / IconWidth,
-                                      xstart,
-                                      ystart,
-                                      blit_width,
-                                      blit_height,
-                                      remapper ? static_cast<const uint8_t*>(remapper) : nullptr,
-                                      TransFlagPtr[icon_index] != 0);
-                return;
+                if (GpuRender_DrawIndexed(const_cast<GraphicViewPortClass&>(viewport),
+                                          base,
+                                          IconWidth,
+                                          IconHeight,
+                                          offset % IconWidth,
+                                          offset / IconWidth,
+                                          xstart,
+                                          ystart,
+                                          blit_width,
+                                          blit_height,
+                                          remapper ? static_cast<const uint8_t*>(remapper) : nullptr,
+                                          TransFlagPtr[icon_index] != 0)) {
+                    return;
+                }
             }
+
+            GpuFallback fallback(const_cast<GraphicViewPortClass&>(viewport),
+                                 xstart,
+                                 ystart,
+                                 blit_width,
+                                 blit_height);
 
             int full_pitch = viewport.Get_Pitch() + viewport.Get_XAdd() + viewport.Get_Width();
             uint8_t* dst = xstart + ystart * full_pitch + reinterpret_cast<uint8_t*>(viewport.Get_Offset());

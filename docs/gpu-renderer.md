@@ -22,13 +22,82 @@ by GPU draw calls and the game surfaces become 32-bit RGBA render targets.
     contains the compiled SPIR-V and DXIL bytecode used by `SDL_CreateGPUShader`.
   - The final visible page is resolved from palette indices to real 32-bit RGBA
     colour by the palette shader and then scaled to the window.
+  - Operations that read and write the same page (`Blit` and `Scale` with a
+    source and destination in one buffer, and `Remap`) copy the source to a
+    growable scratch texture first, up to the renderer's maximum texture size.
+    The ghost shape shader still reads the fixed 2048x2048 scratch texture it
+    was built for; shape textures are copied to that one.
+  - Source rectangles are limited to the source buffer before drawing;
+    `SDL_RenderTexture` would otherwise clip the source to its texture while
+    keeping the destination rectangle and stretch the picture. `Blit` shortens
+    its copy to the valid source rectangle and leaves the rest of the
+    destination unchanged; `Scale` keeps its scale factor when the source
+    buffer ends before the requested source rectangle; the scratch copies and
+    `DrawIndexed`/`FromPage` only pass valid source rectangles.
 - Game code that still reads or writes raw pixels uses `Lock_CPU()`/`Unlock_CPU()`
   or `GpuRender_SyncToCPU`/`GpuRender_SyncFromCPU` to keep the CPU shadow copy and
-  the GPU target in sync.
+  the GPU target in sync. The rectangle versions (`GpuRender_SyncToCPU` and
+  `GpuRender_SyncFromCPU` with a rectangle) copy only that part of a page.
+  - A partial readback leaves `shadowSynced` false because the rest of the shadow
+    may still be stale; only a successful full readback marks the page synced.
+  - A partial upload writes only the rectangle into the GPU texture and does not
+    mark a stale shadow as synced. A failed readback or upload leaves the state
+    unchanged and logs a warning.
+- When a `GpuRender_*` draw returns false, the caller runs the original software
+  blitter as a fallback. `GpuFallback` brings the source and destination
+  rectangles to the CPU before the software code runs and uploads the
+  destination rectangle afterwards, on every return path.
 
-The renderer is enabled automatically when SDL3 uses its `gpu` driver. If the
-`gpu` driver is unavailable, or a specific SDL driver is configured in the video
-settings, the video code falls back to the previous software path.
+## Predator shapes
+
+`SHAPE_PREDATOR` without ghost, fading or partial effects is drawn on the GPU
+without a new shader. The backend snapshots the destination area around the
+shape (whole buffer rows when linear offsets wrap at a row end) into the
+growable scratch texture, then emits one 1x1 textured quad per source pixel in a
+single batched `SDL_RenderGeometry` call. The quad samples the destination pixel
+at the linear `PredTable` offset, and the `PredatorLimit` rule is checked in
+buffer coordinates. The scratch texture is sampled with the ordinary RGBA
+texture pipeline, so the palette-index encoding is preserved.
+
+Predator combined with ghost, fading or partial (`SHAPE_PARTIAL`), shapes wider
+or taller than the 1024 shape texture, and any failed GPU draw stay on the CPU
+path, bracketed by `GpuFallback`.
+
+## Caches
+
+- The icon texture cache, copy render states and shape render states are bounded
+  with least-recently-used eviction. The renderer is flushed before an evicted
+  texture or render state is destroyed, because SDL may still have queued draws
+  that reference it.
+- `GetIconTexture` still hashes all pixels of a tile on every draw to build its
+  cache key. The texture data is owned by callers and can be changed in place
+  when a theater is reloaded or memory is reused, so the hash cannot be removed
+  without a way for the backend to observe those changes.
+
+## What still runs on the CPU
+
+- The palette interpolation scaler in `Interpolate_2X_Scale` (`common/interpal.cpp`)
+  scales pixel indices on the CPU. It no longer uploads its unmodified source.
+  It reads back only the destination rectangle when the chosen mode leaves some
+  destination pixels untouched, skips that readback when it can verify that the
+  mode writes every pixel of the rectangle, and uploads only the destination
+  rectangle. `VQ_Call_Back` uploads `SysMemPage` before scaling as before,
+  because the movie decoder writes into the CPU shadow. Direct-to-page WSA
+  animations in `Animate_Frame` (`common/wsa.cpp`) keep the shadow and texture
+  equal themselves: they read back the animation rectangle before applying
+  deltas and upload it afterwards. Indirect animations go through
+  `Buffer_To_Page` and need no extra synchronization.
+- The zoom scaling and the GPU zoom layer overlay (`redalert/zoom.cpp`,
+  `VideoLayerSDL3`) are unchanged in this stage.
+- `Buffer_Get_Pixel` and `Lock_CPU`/`Unlock_CPU` still synchronize whole pages.
+  `Buffer_To_Buffer`, `Coordinate_Remap`, `CC_Draw_DIB` and the tooltip
+  save/restore use rectangle synchronization; saving a tooltip rectangle does
+  not upload. `Write_PCX_File` synchronizes its page before reading the buffer,
+  and `video_sdl3.cpp` clears the window to black if the frame could not be
+  drawn because the visible page has no GPU buffer yet.
+- The CPU scaler, sprite pattern assembly for `TextureFillRect`, the icon cache
+  key hash, pixel uploads for stamps/fonts/texture fills, software fallbacks
+  and the software blitters in builds without the GPU renderer remain CPU work.
 
 ## Shaders
 
@@ -42,3 +111,16 @@ shadercross shape.frag.hlsl -s hlsl -d dxil -t fragment -e main -o shape.frag.dx
 
 The palette, copy/remap and shape shader blobs are stored in
 `common/gpurender_shaders.h`.
+
+## Tests
+
+`tests/gpurender.cpp` creates a hidden SDL window and the SDL3 `gpu` renderer,
+initializes the backend and compares the 8-bit results of the same operations
+with the backend active and with `GpuRender_SetBackend(nullptr)`. The cases
+cover the page operations, shapes, blits whose source rectangles extend past a
+buffer or viewport edge, raw shadow writes followed by `Interpolate_2X_Scale`
+and GPU blits, and `Buffer_Print` with a built-in test font. It is only built
+when the SDL3 video backend is enabled. If no GPU device is available it prints
+a `skipped` message and exits with the CTest skip code instead of reporting a
+pass. Scaling by non-integer factors may sample source pixels differently; the
+test reports the difference count without treating it as an error.

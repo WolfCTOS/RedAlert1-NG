@@ -1,4 +1,6 @@
 #include "gpurender.h"
+#include "graphicsviewport.h"
+#include <algorithm>
 #include <cstring>
 
 static const GpuRenderBackend* backend = nullptr;
@@ -31,6 +33,133 @@ void GpuRender_SyncFromCPU(GraphicBufferClass* buffer)
 {
     if (backend && backend->SyncFromCPU) {
         backend->SyncFromCPU(buffer);
+    }
+}
+
+void GpuRender_SyncToCPU(GraphicBufferClass* buffer, int x, int y, int width, int height)
+{
+    if (backend && buffer != nullptr) {
+        if (backend->SyncToCPURect) {
+            backend->SyncToCPURect(buffer, x, y, width, height);
+        } else if (backend->SyncToCPU) {
+            backend->SyncToCPU(buffer);
+        }
+    }
+}
+
+void GpuRender_SyncFromCPU(GraphicBufferClass* buffer, int x, int y, int width, int height)
+{
+    if (backend && buffer != nullptr) {
+        if (backend->SyncFromCPURect) {
+            backend->SyncFromCPURect(buffer, x, y, width, height);
+        } else if (backend->SyncFromCPU) {
+            backend->SyncFromCPU(buffer);
+        }
+    }
+}
+
+static bool Clip_Viewport_Rect(GraphicViewPortClass& vp,
+                               int& x,
+                               int& y,
+                               int& width,
+                               int& height,
+                               int& bufX,
+                               int& bufY)
+{
+    int x0 = std::max(x, 0);
+    int y0 = std::max(y, 0);
+    int x1 = std::min(x + width, vp.Get_Width());
+    int y1 = std::min(y + height, vp.Get_Height());
+    if (x1 <= x0 || y1 <= y0) {
+        return false;
+    }
+    width = x1 - x0;
+    height = y1 - y0;
+    x = x0;
+    y = y0;
+    bufX = vp.Get_XPos() + x;
+    bufY = vp.Get_YPos() + y;
+    return true;
+}
+
+void GpuRender_SyncToCPU(GraphicViewPortClass& vp, int x, int y, int width, int height)
+{
+    GraphicBufferClass* buffer = vp.Get_Graphic_Buffer();
+    int bufX = 0;
+    int bufY = 0;
+    if (buffer != nullptr && Clip_Viewport_Rect(vp, x, y, width, height, bufX, bufY)) {
+        GpuRender_SyncToCPU(buffer, bufX, bufY, width, height);
+    }
+}
+
+void GpuRender_SyncFromCPU(GraphicViewPortClass& vp, int x, int y, int width, int height)
+{
+    GraphicBufferClass* buffer = vp.Get_Graphic_Buffer();
+    int bufX = 0;
+    int bufY = 0;
+    if (buffer != nullptr && Clip_Viewport_Rect(vp, x, y, width, height, bufX, bufY)) {
+        GpuRender_SyncFromCPU(buffer, bufX, bufY, width, height);
+    }
+}
+
+void GpuFallback::Sync(GraphicViewPortClass& vp, int x, int y, int width, int height)
+{
+    GpuRender_SyncToCPU(vp, x, y, width, height);
+}
+
+void GpuFallback::SetDestination(GraphicViewPortClass& dst, int x, int y, int width, int height)
+{
+    dstBuffer = dst.Get_Graphic_Buffer();
+    dstX = 0;
+    dstY = 0;
+    dstWidth = 0;
+    dstHeight = 0;
+    if (dstBuffer != nullptr && Clip_Viewport_Rect(dst, x, y, width, height, dstX, dstY)) {
+        dstWidth = width;
+        dstHeight = height;
+    }
+}
+
+GpuFallback::GpuFallback(GraphicViewPortClass& dst, int x, int y, int width, int height)
+    : dstBuffer(nullptr)
+    , dstX(0)
+    , dstY(0)
+    , dstWidth(0)
+    , dstHeight(0)
+{
+    SetDestination(dst, x, y, width, height);
+    if (dstWidth > 0 && dstHeight > 0) {
+        GpuRender_SyncToCPU(dstBuffer, dstX, dstY, dstWidth, dstHeight);
+    }
+}
+
+GpuFallback::GpuFallback(GraphicViewPortClass& src,
+                         int sx,
+                         int sy,
+                         int sw,
+                         int sh,
+                         GraphicViewPortClass& dst,
+                         int x,
+                         int y,
+                         int width,
+                         int height)
+    : dstBuffer(nullptr)
+    , dstX(0)
+    , dstY(0)
+    , dstWidth(0)
+    , dstHeight(0)
+{
+    Sync(src, sx, sy, sw, sh);
+    SetDestination(dst, x, y, width, height);
+    if (dstWidth > 0 && dstHeight > 0) {
+        GpuRender_SyncToCPU(dstBuffer, dstX, dstY, dstWidth, dstHeight);
+    }
+}
+
+GpuFallback::~GpuFallback()
+{
+    if (dstBuffer != nullptr && dstWidth > 0 && dstHeight > 0) {
+        GpuRender_SyncFromCPU(dstBuffer, dstX, dstY, dstWidth, dstHeight);
     }
 }
 
@@ -137,11 +266,22 @@ bool GpuRender_DrawFrame(GraphicViewPortClass& dst,
                          const unsigned char* fading_table,
                          int fade_count,
                          const unsigned char* ghost_lookup,
-                         const unsigned char* ghost_table)
+                         const unsigned char* ghost_table,
+                         int pred_frame)
 {
     return backend && backend->DrawFrame
-           && backend->DrawFrame(
-               dst, pixels, width, height, x, y, flags, fading_table, fade_count, ghost_lookup, ghost_table);
+           && backend->DrawFrame(dst,
+                                 pixels,
+                                 width,
+                                 height,
+                                 x,
+                                 y,
+                                 flags,
+                                 fading_table,
+                                 fade_count,
+                                 ghost_lookup,
+                                 ghost_table,
+                                 pred_frame);
 }
 
 bool GpuRender_TextureFillRect(GraphicViewPortClass& vp,

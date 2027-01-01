@@ -59,6 +59,7 @@
 
 #include "function.h"
 #include "vortex.h"
+#include "common/gpurender.h"
 
 /*
 ** Instance of chronal vortex class. This must be the only instance.
@@ -764,7 +765,8 @@ void ChronalVortexClass::Coordinate_Remap(GraphicViewPortClass* inbuffer,
     int dest_width = width;
     int dest_height = height;
 
-    if (inbuffer->Lock_CPU()) {
+    if (inbuffer->Lock()) {
+        GpuRender_SyncToCPU(*inbuffer, destx, desty, 256, 256);
 
         /*
         ** Get a pointer to the section of buffer we are going to work on.
@@ -791,7 +793,7 @@ void ChronalVortexClass::Coordinate_Remap(GraphicViewPortClass* inbuffer,
             destptr += width - dest_width;
         }
 
-        inbuffer->Unlock_CPU();
+        inbuffer->Unlock();
         destbuf.To_Page(destx, desty, dest_width, dest_height, *inbuffer);
     }
 }

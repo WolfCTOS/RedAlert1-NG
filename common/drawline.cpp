@@ -70,6 +70,8 @@ void Buffer_Draw_Line(void* this_object, int sx, int sy, int dx, int dy, unsigne
         return;
     }
 
+    GpuFallback fallback(vp, 0, 0, vp.Get_Width(), vp.Get_Height());
+
     uint8_t* screen = reinterpret_cast<uint8_t*>(vp.Get_Offset());
     int increment = 1;
 

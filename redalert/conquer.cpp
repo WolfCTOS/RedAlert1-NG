@@ -2390,6 +2390,7 @@ bool Main_Loop()
 
             if (_array[_sequence] != NULL) {
                 SeenBuff.Blit(temp_page);
+                GpuRender_SyncToCPU(&temp_page);
                 memmove(_array[_sequence], temp_page.Get_Buffer(), size);
             }
             _sequence++;
@@ -2403,6 +2404,7 @@ bool Main_Loop()
 
             for (int index = 0; index < _sequence; index++) {
                 memmove(temp_page.Get_Buffer(), _array[index], size);
+                GpuRender_SyncFromCPU(&temp_page);
                 sprintf(filename, "cap%04d.pcx", index);
                 file.Set_Name(filename);
 
@@ -3409,67 +3411,32 @@ void CC_Draw_Shape(void const* shapefile,
             }
 
             if (draw_window.Lock()) {
-                bool cpu_shape = GpuRender_Active() && (flags & SHAPE_PREDATOR) != 0;
-                if (cpu_shape) {
-                    draw_window.Unlock();
-                    if (draw_window.Lock_CPU()) {
-                        if ((flags & (SHAPE_GHOST | SHAPE_FADING)) == (SHAPE_GHOST | SHAPE_FADING)) {
-                            Buffer_Frame_To_Page(x,
-                                                 y,
-                                                 width,
-                                                 height,
-                                                 buffer,
-                                                 draw_window,
-                                                 flags | SHAPE_TRANS,
-                                                 ghostdata,
-                                                 fadingdata,
-                                                 1,
-                                                 predoffset);
-                        } else {
-                            if (flags & SHAPE_FADING) {
-                                Buffer_Frame_To_Page(
-                                    x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, fadingdata, 1, predoffset);
-                            } else {
-                                if (flags & SHAPE_PREDATOR) {
-                                    Buffer_Frame_To_Page(
-                                        x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, predoffset);
-                                } else {
-                                    Buffer_Frame_To_Page(
-                                        x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, ghostdata, predoffset);
-                                }
-                            }
-                        }
-                        draw_window.Unlock_CPU();
-                    }
+                if ((flags & (SHAPE_GHOST | SHAPE_FADING)) == (SHAPE_GHOST | SHAPE_FADING)) {
+                    Buffer_Frame_To_Page(x,
+                                         y,
+                                         width,
+                                         height,
+                                         buffer,
+                                         draw_window,
+                                         flags | SHAPE_TRANS,
+                                         ghostdata,
+                                         fadingdata,
+                                         1,
+                                         predoffset);
                 } else {
-                    if ((flags & (SHAPE_GHOST | SHAPE_FADING)) == (SHAPE_GHOST | SHAPE_FADING)) {
-                        Buffer_Frame_To_Page(x,
-                                             y,
-                                             width,
-                                             height,
-                                             buffer,
-                                             draw_window,
-                                             flags | SHAPE_TRANS,
-                                             ghostdata,
-                                             fadingdata,
-                                             1,
-                                             predoffset);
+                    if (flags & SHAPE_FADING) {
+                        Buffer_Frame_To_Page(
+                            x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, fadingdata, 1, predoffset);
                     } else {
-                        if (flags & SHAPE_FADING) {
-                            Buffer_Frame_To_Page(
-                                x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, fadingdata, 1, predoffset);
+                        if (flags & SHAPE_PREDATOR) {
+                            Buffer_Frame_To_Page(x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, predoffset);
                         } else {
-                            if (flags & SHAPE_PREDATOR) {
-                                Buffer_Frame_To_Page(
-                                    x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, predoffset);
-                            } else {
-                                Buffer_Frame_To_Page(
-                                    x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, ghostdata, predoffset);
-                            }
+                            Buffer_Frame_To_Page(
+                                x, y, width, height, buffer, draw_window, flags | SHAPE_TRANS, ghostdata, predoffset);
                         }
                     }
-                    draw_window.Unlock();
                 }
+                draw_window.Unlock();
             }
         }
     }

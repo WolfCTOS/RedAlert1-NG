@@ -1016,12 +1016,25 @@ void GraphicViewPortClass::Texture_Fill_Rect(int xpos,
         return;
     }
 
+    GpuFallback fallback(page, xpos, ypos, width, height);
+
     if (Lock()) {
-        for (int y = ypos; y < ypos + height; y++) {
-            for (int x = xpos; x < xpos + width; x++) {
-                LogicPage->Put_Pixel(
-                    x, y, *(shape_pointer + ((y % source_height) * source_width) + (x % source_width)));
+        if (page.Lock()) {
+            int stride = page.Get_XAdd() + page.Get_Width() + page.Get_Pitch();
+            unsigned char* base = reinterpret_cast<unsigned char*>(page.Get_Offset());
+            for (int y = ypos; y < ypos + height; y++) {
+                if ((unsigned)y >= (unsigned)page.Get_Height()) {
+                    continue;
+                }
+                for (int x = xpos; x < xpos + width; x++) {
+                    if ((unsigned)x >= (unsigned)page.Get_Width()) {
+                        continue;
+                    }
+                    base[y * stride + x] =
+                        *(shape_pointer + ((y % source_height) * source_width) + (x % source_width));
+                }
             }
+            page.Unlock();
         }
         Unlock();
     }

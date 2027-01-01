@@ -50,6 +50,21 @@ void Hide_Mouse();
 extern int Get_Resolution_Factor(void);
 extern GraphicViewPortClass SeenBuff;
 
+static bool Writes_All_Dest_Pixels(int mode,
+                                   int scale_factor,
+                                   int src_width,
+                                   int src_height,
+                                   GraphicViewPortClass* dest)
+{
+    if (mode == -1) {
+        return scale_factor == 0 && src_width == dest->Get_Width() && src_height == dest->Get_Height();
+    }
+    if (mode == 1) {
+        return scale_factor == 1 && 2 * src_width == dest->Get_Width() && 2 * src_height == dest->Get_Height();
+    }
+    return false;
+}
+
 bool InterpolationPaletteChanged = false;
 
 unsigned char* InterpolationPalette = nullptr;
@@ -333,13 +348,16 @@ void Interpolate_2X_Scale(GraphicBufferClass* source,
             return;
         }
         source_locked = true;
-        if (!dest->Lock_CPU()) {
-            source->Unlock_CPU();
+        if (!dest->Lock()) {
+            source->Unlock();
             if (dest == &SeenBuff)
                 Show_Mouse();
             return;
         }
         dest_locked = true;
+        if (!Writes_All_Dest_Pixels(mode, scale_factor, source->Get_Width(), source->Get_Height(), dest)) {
+            GpuRender_SyncToCPU(*dest, 0, 0, dest->Get_Width(), dest->Get_Height());
+        }
     } else {
         /*
         ** Lock video surfaces if requred
@@ -405,15 +423,12 @@ void Interpolate_2X_Scale(GraphicBufferClass* source,
     }
 
     if (source_locked) {
-        if (GpuRender_Active()) {
-            source->Unlock_CPU();
-        } else {
-            source->Unlock();
-        }
+        source->Unlock();
     }
     if (dest_locked) {
         if (GpuRender_Active()) {
-            dest->Unlock_CPU();
+            GpuRender_SyncFromCPU(*dest, 0, 0, dest->Get_Width(), dest->Get_Height());
+            dest->Unlock();
         } else {
             dest->Unlock();
         }

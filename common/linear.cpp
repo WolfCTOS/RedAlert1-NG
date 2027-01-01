@@ -34,6 +34,17 @@ int Linear_Blit_To_Linear(void* thisptr,
         return 0;
     }
 
+    GpuFallback fallback(src_vp,
+                         0,
+                         0,
+                         src_vp.Get_Width(),
+                         src_vp.Get_Height(),
+                         dst_vp,
+                         0,
+                         0,
+                         dst_vp.Get_Width(),
+                         dst_vp.Get_Height());
+
     unsigned char* src = reinterpret_cast<unsigned char*>(src_vp.Get_Offset());
     unsigned char* dst = reinterpret_cast<unsigned char*>(dst_vp.Get_Offset());
     int src_pitch = (src_vp.Get_Pitch() + src_vp.Get_XAdd() + src_vp.Get_Width());
@@ -141,6 +152,17 @@ bool Linear_Scale_To_Linear(void* thisptr,
                            reinterpret_cast<const unsigned char*>(remap))) {
         return true;
     }
+
+    GpuFallback fallback(src_vp,
+                         0,
+                         0,
+                         src_vp.Get_Width(),
+                         src_vp.Get_Height(),
+                         dst_vp,
+                         0,
+                         0,
+                         dst_vp.Get_Width(),
+                         dst_vp.Get_Height());
 
     // If there is nothing to scale, just return.
     if (src_width <= 0 || src_height <= 0 || dst_width <= 0 || dst_height <= 0) {

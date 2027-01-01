@@ -82,3 +82,13 @@ add_test(NAME zipfile COMMAND ${TARGET_SYSTEM_EMULATOR} $<TARGET_FILE:test_zipfi
 add_executable(test_lobby lobby.cpp ../redalert/lobby.cpp)
 target_compile_definitions(test_lobby PUBLIC $<$<CONFIG:DEBUG>:_DEBUG> _CRT_SECURE_NO_DEPRECATE _CRT_NONSTDC_NO_DEPRECATE)
 add_test(NAME lobby COMMAND ${TARGET_SYSTEM_EMULATOR} $<TARGET_FILE:test_lobby>)
+
+if(SDL3)
+    add_executable(test_gpurender gpurender.cpp)
+    target_include_directories(test_gpurender PUBLIC .. ../common)
+    target_compile_definitions(test_gpurender PUBLIC TRUE_FALSE_DEFINED ENGLISH $<$<CONFIG:DEBUG>:_DEBUG> _WINDOWS _CRT_SECURE_NO_DEPRECATE _CRT_NONSTDC_NO_DEPRECATE WINSOCK_IPX)
+    target_link_libraries(test_gpurender PUBLIC commonv ${STATIC_LIBS})
+    add_test(NAME gpurender COMMAND ${TARGET_SYSTEM_EMULATOR} $<TARGET_FILE:test_gpurender>)
+    set_tests_properties(gpurender PROPERTIES SKIP_RETURN_CODE 77)
+    add_dependencies(tests test_gpurender)
+endif()

@@ -1313,9 +1313,16 @@ public:
                 */
                 GpuSDL3_SyncSurfaceToCPU(surface->pixels);
             }
-            GpuSDL3_RenderFrame(surface->pixels, surface->w, surface->h, render_dst, scale_mode);
-            if (layer_visible) {
-                videoLayer.Render(surface);
+            bool rendered = GpuSDL3_RenderFrame(surface->pixels, surface->w, surface->h, render_dst, scale_mode);
+            if (rendered) {
+                if (layer_visible) {
+                    videoLayer.Render(surface);
+                }
+            } else {
+                SDL_SetRenderTarget(renderer, nullptr);
+                SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+                SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+                SDL_RenderClear(renderer);
             }
             videoLayer.Render_Cursor(render_dst.w / surface->w, render_dst.h / surface->h);
             SDL_RenderPresent(renderer);

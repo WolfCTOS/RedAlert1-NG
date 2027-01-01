@@ -42,6 +42,8 @@ void Buffer_Put_Pixel(void* thisptr, int x, int y, unsigned char color)
         return;
     }
 
+    GpuFallback fallback(vp, x, y, 1, 1);
+
     if ((unsigned)x < (unsigned)vp.Get_Width() && (unsigned)y < (unsigned)vp.Get_Height()) {
         *(reinterpret_cast<unsigned char*>(vp.Get_Offset()) + x
           + y * (vp.Get_Pitch() + vp.Get_XAdd() + vp.Get_Width())) = color;
@@ -55,6 +57,8 @@ void Buffer_Fill_Rect(void* thisptr, int sx, int sy, int dx, int dy, unsigned ch
     if (GpuRender_Active() && GpuRender_FillRect(vp, sx, sy, dx, dy, color)) {
         return;
     }
+
+    GpuFallback fallback(vp, sx, sy, dx - sx + 1, dy - sy + 1);
 
     // If we aren't drawing within the viewport, return
     if (sx >= vp.Get_Width() || sy >= vp.Get_Height() || dx < 0 || dy < 0) {
@@ -92,6 +96,8 @@ void Buffer_Clear(void* thisptr, unsigned char color)
         return;
     }
 
+    GpuFallback fallback(vp, 0, 0, vp.Get_Width(), vp.Get_Height());
+
     unsigned char* offset = reinterpret_cast<unsigned char*>(vp.Get_Offset());
 
     for (int h = 0; h < vp.Get_Height(); ++h) {
@@ -112,6 +118,8 @@ void Buffer_Remap(void* thisptr, int sx, int sy, int width, int height, void* re
         && GpuRender_Remap(vp, sx, sy, width, height, static_cast<const unsigned char*>(remap))) {
         return;
     }
+
+    GpuFallback fallback(vp, sx, sy, width, height);
 
     int xstart = sx;
     int ystart = sy;
@@ -164,6 +172,8 @@ int Buffer_To_Page(int x, int y, int w, int h, void* buffer, void* view)
         && GpuRender_FromPage(vp, x, y, w, h, static_cast<const unsigned char*>(buffer))) {
         return 0;
     }
+
+    GpuFallback fallback(vp, x, y, w, h);
 
     int xstart = x;
     int ystart = y;
