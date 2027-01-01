@@ -170,10 +170,25 @@ void GpuRender_ResetShapes(int shape_buffer)
     }
 }
 
+void GpuRender_ResetTileMemory(const void* start, size_t size)
+{
+    if (backend && backend->ResetTileMemory) {
+        backend->ResetTileMemory(start, size);
+    }
+}
+
 unsigned long long GpuRender_GetShapeUploads()
 {
     if (backend && backend->GetShapeUploads) {
         return backend->GetShapeUploads();
+    }
+    return 0;
+}
+
+unsigned long long GpuRender_GetTileUploads()
+{
+    if (backend && backend->GetTileUploads) {
+        return backend->GetTileUploads();
     }
     return 0;
 }
@@ -268,6 +283,19 @@ bool GpuRender_Scale(GraphicViewPortClass& src,
 bool GpuRender_Remap(GraphicViewPortClass& vp, int x, int y, int w, int h, const unsigned char* remap)
 {
     return backend && backend->Remap && backend->Remap(vp, x, y, w, h, remap);
+}
+
+bool GpuRender_CoordinateRemap(GraphicViewPortClass& vp,
+                               int x,
+                               int y,
+                               int width,
+                               int height,
+                               const unsigned char* lut,
+                               const unsigned char* tables,
+                               int shades)
+{
+    return backend && backend->CoordinateRemap
+           && backend->CoordinateRemap(vp, x, y, width, height, lut, tables, shades);
 }
 
 bool GpuRender_DrawIndexed(GraphicViewPortClass& dst,

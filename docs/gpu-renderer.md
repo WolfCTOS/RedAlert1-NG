@@ -91,10 +91,41 @@ path, bracketed by `GpuFallback`.
   with least-recently-used eviction. The renderer is flushed before an evicted
   texture or render state is destroyed, because SDL may still have queued draws
   that reference it.
-- `GetIconTexture` still hashes all pixels of a tile on every draw to build its
-  cache key. The texture data is owned by callers and can be changed in place
-  when a theater is reloaded or memory is reused, so the hash cannot be removed
-  without a way for the backend to observe those changes.
+- Tile textures are looked up by their pixel address, width and height only, so
+  no tile pixels are read on a cache hit. Whoever reloads or frees the memory
+  that holds tile pixels or a tile set header must report the memory range to
+  `GpuRender_ResetTileMemory`. The backend drops every cached tile that overlaps
+  the range, flushing the renderer first when it drops any, and `stamp.cpp`
+  forgets `LastIconset` when its header lies in the range so the next draw reads
+  the header again. `MixFileClass` reports its data range whenever `Cache` fills
+  it, including into a caller's buffer such as the theater buffer, and when the
+  destructor or `Free` releases it. It does so through `Mix_Data_Callback`, which
+  `stamp.cpp` sets, so that tools can use mixfiles without the drawing code. The
+  theater reload in
+  `DisplayClass::Init_Theater` is covered by that reload of the shared theater
+  buffer.
+
+## Chronal vortex
+
+`GpuRender_CoordinateRemap` draws the chronal vortex without reading back its
+render buffer or uploading page pixels:
+
+1. The input page is copied to the copy scratch texture first, because the page
+   texture is also the destination.
+2. The LUT entries are grouped by shade (`remap_color`). For each shade, one
+   `SDL_RenderGeometry` call emits a 1x1 pixel quad per output pixel, with all
+   four texture coordinates at the centre of its source texel, through the copy
+   shader with `COPY_USE_REMAP` and that shade's remap table, nearest sampling
+   and blend mode NONE. The vertex colour is 1,1,1,1, and index 0 is written
+   like any other result.
+3. The vertex and index buffers are kept between calls so frames do not allocate.
+   Entries whose source or destination falls outside the buffer are skipped
+   instead of reading out of bounds. The page is marked dirty so the CPU shadow
+   only claims to match when a full readback has refreshed it, and the render
+   state is cleared afterwards.
+
+The software `Coordinate_Remap` remains as the fallback when the GPU call returns
+false because of a real failure such as a missing texture or render state.
 
 ## Zoomed map
 
@@ -130,16 +161,16 @@ with another picture must therefore call `Map.Hide_Zoom_Layer` first.
 - The zoomed map is scaled by `ZoomScalerClass` or `VideoLayerSDL3` only when
   another renderer is in use or the `gpu` renderer lacks the custom blend modes.
 - `Buffer_Get_Pixel` and `Lock_CPU`/`Unlock_CPU` still synchronize whole pages.
-  `Buffer_To_Buffer`, `Coordinate_Remap`, `CC_Draw_DIB` and the tooltip
+  `Buffer_To_Buffer`, `CC_Draw_DIB` and the tooltip
   save/restore use rectangle synchronization; saving a tooltip rectangle does
   not upload. `Write_PCX_File` synchronizes its page before reading the buffer,
   and `video_sdl3.cpp` clears the window to black if the frame could not be
   drawn because the visible page has no GPU buffer yet.
-- The CPU scaler, sprite pattern assembly for `TextureFillRect`, the icon cache
-  key hash, shape decoding (`Build_Frame`), pixel uploads for stamps/fonts/
-  texture fills and frames that are not in the shape buffers, software
-  fallbacks, software rotation fallbacks and the software blitters in builds
-  without the GPU renderer remain CPU work.
+- The CPU scaler, sprite pattern assembly for `TextureFillRect`, shape decoding
+  (`Build_Frame`), pixel uploads for new tiles, stamps and fonts, texture fills
+  and frames that are not in the shape buffers, software fallbacks, software
+  rotation fallbacks and the software blitters in builds without the GPU
+  renderer remain CPU work.
 
 ## Shaders
 

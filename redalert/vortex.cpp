@@ -753,6 +753,17 @@ void ChronalVortexClass::Coordinate_Remap(GraphicViewPortClass* inbuffer,
                                           int height,
                                           unsigned char* remap_table)
 {
+    if (GpuRender_CoordinateRemap(*inbuffer,
+                                  x,
+                                  y,
+                                  width,
+                                  height,
+                                  remap_table,
+                                  &VortexRemapTables[0][0],
+                                  MAX_REMAP_SHADES)) {
+        return;
+    }
+
     unsigned char getx, gety, remap_color, pixel_color;
 
     BufferClass destbuf(width * height);

@@ -2,6 +2,7 @@
 #define GPURENDER_H
 
 #include <cstdint>
+#include <stddef.h>
 
 class GraphicViewPortClass;
 class GraphicBufferClass;
@@ -28,7 +29,9 @@ struct GpuRenderBackend
     void (*SyncToCPURect)(GraphicBufferClass* buffer, int x, int y, int width, int height);
     void (*SyncFromCPURect)(GraphicBufferClass* buffer, int x, int y, int width, int height);
     void (*ResetShapes)(int shape_buffer);
+    void (*ResetTileMemory)(const void* start, size_t size);
     unsigned long long (*GetShapeUploads)(void);
+    unsigned long long (*GetTileUploads)(void);
     unsigned long long (*GetReadbacks)(void);
     unsigned long long (*GetPageUploads)(void);
     void (*SetPalette)(const unsigned char* palette);
@@ -61,6 +64,14 @@ struct GpuRenderBackend
                   bool trans,
                   const unsigned char* remap);
     bool (*Remap)(GraphicViewPortClass& vp, int x, int y, int w, int h, const unsigned char* remap);
+    bool (*CoordinateRemap)(GraphicViewPortClass& vp,
+                            int x,
+                            int y,
+                            int width,
+                            int height,
+                            const unsigned char* lut,
+                            const unsigned char* tables,
+                            int shades);
     bool (*DrawIndexed)(GraphicViewPortClass& dst,
                         const unsigned char* pixels,
                         int src_w,
@@ -110,7 +121,9 @@ void GpuRender_SyncFromCPU(GraphicBufferClass* buffer, int x, int y, int width, 
 void GpuRender_SyncToCPU(GraphicViewPortClass& vp, int x, int y, int width, int height);
 void GpuRender_SyncFromCPU(GraphicViewPortClass& vp, int x, int y, int width, int height);
 void GpuRender_ResetShapes(int shape_buffer);
+void GpuRender_ResetTileMemory(const void* start, size_t size);
 unsigned long long GpuRender_GetShapeUploads();
+unsigned long long GpuRender_GetTileUploads();
 unsigned long long GpuRender_GetReadbacks();
 unsigned long long GpuRender_GetPageUploads();
 void GpuRender_SetPalette(const unsigned char* palette);
@@ -181,6 +194,14 @@ bool GpuRender_Scale(GraphicViewPortClass& src,
                      bool trans,
                      const unsigned char* remap);
 bool GpuRender_Remap(GraphicViewPortClass& vp, int x, int y, int w, int h, const unsigned char* remap);
+bool GpuRender_CoordinateRemap(GraphicViewPortClass& vp,
+                               int x,
+                               int y,
+                               int width,
+                               int height,
+                               const unsigned char* lut,
+                               const unsigned char* tables,
+                               int shades);
 bool GpuRender_DrawIndexed(GraphicViewPortClass& dst,
                            const unsigned char* pixels,
                            int src_w,

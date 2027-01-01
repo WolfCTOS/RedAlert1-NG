@@ -12,6 +12,7 @@
 #include "endianness.h"
 #include "graphicsviewport.h"
 #include "gpurender.h"
+#include "mixfile.h"
 #include <string.h>
 #include <stdint.h>
 
@@ -82,8 +83,32 @@ int IconHeight;
 int IconSize;
 int IconCount;
 
+void Reset_Stamp_Tileset(void const* start, size_t size)
+{
+    if (start == nullptr || size == 0 || LastIconset == nullptr) {
+        return;
+    }
+    uintptr_t rangeStart = reinterpret_cast<uintptr_t>(start);
+    uintptr_t rangeEnd = rangeStart + size;
+    uintptr_t tileset = reinterpret_cast<uintptr_t>(LastIconset);
+    if (tileset >= rangeStart && tileset < rangeEnd) {
+        LastIconset = nullptr;
+    }
+}
+
+static void Tile_Memory_Changed(void const* start, size_t size)
+{
+    GpuRender_ResetTileMemory(start, size);
+    Reset_Stamp_Tileset(start, size);
+}
+
 void Init_Stamps(const IconControlType* iconset)
 {
+    /*
+    ** No tile is cached before the first one is drawn, so this is early enough.
+    */
+    Mix_Data_Callback() = Tile_Memory_Changed;
+
     if (iconset && LastIconset != iconset) {
         IconCount = le16toh(iconset->Count);
         IconWidth = le16toh(iconset->Width);

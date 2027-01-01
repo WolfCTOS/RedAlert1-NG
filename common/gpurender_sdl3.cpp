@@ -20,6 +20,8 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <cstdint>
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -133,6 +135,29 @@ struct IconCacheEntry
     Uint64 lastUse;
 };
 
+struct IconCacheKey
+{
+    const unsigned char* pixels;
+    int width;
+    int height;
+
+    bool operator==(IconCacheKey const& other) const
+    {
+        return pixels == other.pixels && width == other.width && height == other.height;
+    }
+};
+
+struct IconCacheKeyHash
+{
+    size_t operator()(IconCacheKey const& key) const
+    {
+        size_t hash = std::hash<const void*>()(key.pixels);
+        hash ^= std::hash<int>()(key.width) + 0x9e3779b9 + (hash << 6) + (hash >> 2);
+        hash ^= std::hash<int>()(key.height) + 0x9e3779b9 + (hash << 6) + (hash >> 2);
+        return hash;
+    }
+};
+
 struct AtlasPage
 {
     SDL_Texture* texture;
@@ -157,6 +182,7 @@ int atlasPagesUsed = 0;
 std::unordered_map<const void*, AtlasEntry> shapeAtlas[2];
 Uint64 atlasUseCounter = 0;
 unsigned long long shapeUploadCount = 0;
+unsigned long long tileUploadCount = 0;
 unsigned long long readbackCount = 0;
 unsigned long long pageUploadCount = 0;
 
@@ -214,11 +240,26 @@ std::unordered_map<GraphicBufferClass*, GpuBuffer*> buffers;
 std::unordered_map<const void*, GpuBuffer*> shadowBuffers;
 std::unordered_map<std::string, CachedState> copyStates;
 std::unordered_map<std::string, CachedState> shapeStates;
-std::unordered_map<std::string, IconCacheEntry> iconCache;
+std::unordered_map<IconCacheKey, IconCacheEntry, IconCacheKeyHash> iconCache;
 Uint64 cacheUseCounter = 0;
 std::vector<unsigned char> uploadBuffer;
+std::vector<SDL_Vertex> vortexVertices;
+std::vector<int> vortexIndices;
 
 GpuRenderBackend backend;
+
+/*
+** Graphic buffers with static storage can be destroyed after the maps above when the game exits without shutting
+** down the video. This is destroyed before the maps, so those buffers no longer reach them.
+*/
+struct BackendExitGuard
+{
+    ~BackendExitGuard()
+    {
+        GpuRender_SetBackend(nullptr);
+    }
+};
+BackendExitGuard backendExitGuard;
 
 static bool InitShaders();
 static void ReleaseStates();
@@ -1158,6 +1199,49 @@ static void ResetShapes(int shape_buffer)
     }
 }
 
+static void ResetTileMemory(const void* start, size_t size)
+{
+    if (start == nullptr || size == 0) {
+        return;
+    }
+
+    uintptr_t rangeStart = reinterpret_cast<uintptr_t>(start);
+    uintptr_t rangeEnd = rangeStart + size;
+    bool dropped = false;
+    for (auto it = iconCache.begin(); it != iconCache.end(); ++it) {
+        uintptr_t tileStart = reinterpret_cast<uintptr_t>(it->first.pixels);
+        size_t tileSize = (size_t)it->first.width * (size_t)it->first.height;
+        uintptr_t tileEnd = tileStart + tileSize;
+        if (tileEnd > rangeStart && tileStart < rangeEnd) {
+            dropped = true;
+            break;
+        }
+    }
+    if (!dropped) {
+        return;
+    }
+
+    FlushRenderer();
+    for (auto it = iconCache.begin(); it != iconCache.end();) {
+        uintptr_t tileStart = reinterpret_cast<uintptr_t>(it->first.pixels);
+        size_t tileSize = (size_t)it->first.width * (size_t)it->first.height;
+        uintptr_t tileEnd = tileStart + tileSize;
+        if (tileEnd > rangeStart && tileStart < rangeEnd) {
+            if (it->second.texture != nullptr) {
+                SDL_DestroyTexture(it->second.texture);
+            }
+            it = iconCache.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+static unsigned long long GetTileUploads()
+{
+    return tileUploadCount;
+}
+
 static unsigned long long GetShapeUploads()
 {
     return shapeUploadCount;
@@ -1195,19 +1279,10 @@ static SDL_Texture* GetIconTexture(const unsigned char* pixels, int width, int h
         return nullptr;
     }
 
-    Uint32 hash = 2166136261u;
-    int total = width * height;
-    for (int i = 0; i < total; ++i) {
-        hash ^= pixels[i];
-        hash *= 16777619u;
-    }
-
-    std::string key;
-    key.resize(sizeof(const void*) + sizeof(int) * 3);
-    const void* ptr = pixels;
-    memcpy(&key[0], &ptr, sizeof(ptr));
-    int values[3] = {width, height, (int)hash};
-    memcpy(&key[sizeof(const void*)], values, sizeof(values));
+    IconCacheKey key;
+    key.pixels = pixels;
+    key.width = width;
+    key.height = height;
 
     auto it = iconCache.find(key);
     if (it != iconCache.end()) {
@@ -1241,6 +1316,7 @@ static SDL_Texture* GetIconTexture(const unsigned char* pixels, int width, int h
         SDL_DestroyTexture(texture);
         return nullptr;
     }
+    ++tileUploadCount;
     IconCacheEntry entry;
     entry.texture = texture;
     entry.lastUse = ++cacheUseCounter;
@@ -1899,6 +1975,187 @@ static bool Remap(GraphicViewPortClass& vp, int x, int y, int width, int height,
     }
     DrawTexture(dst, blitScratchTexture, 0, 0, w, h, bufX, bufY, w, h, false, state);
     return true;
+}
+
+static bool CoordinateRemap(GraphicViewPortClass& vp,
+                            int x,
+                            int y,
+                            int width,
+                            int height,
+                            const unsigned char* lut,
+                            const unsigned char* tables,
+                            int shades)
+{
+    if (lut == nullptr || tables == nullptr || shades <= 0) {
+        return false;
+    }
+    if (width <= 0 || height <= 0) {
+        return true;
+    }
+    shades = std::min(shades, 256);
+
+    GpuBuffer* dst = EnsureViewport(vp);
+    if (dst == nullptr) {
+        return false;
+    }
+
+    int vpX = vp.Get_XPos();
+    int vpY = vp.Get_YPos();
+    int vpWidth = vp.Get_Width();
+    int vpHeight = vp.Get_Height();
+
+    int counts[256];
+    memset(counts, 0, sizeof(counts));
+    int total = 0;
+    for (int yi = 0; yi < height; ++yi) {
+        int dstBufY = vpY + y + yi;
+        if (y + yi < 0 || y + yi >= vpHeight || dstBufY < 0 || dstBufY >= dst->height) {
+            continue;
+        }
+        for (int xi = 0; xi < width; ++xi) {
+            int dstBufX = vpX + x + xi;
+            if (x + xi < 0 || x + xi >= vpWidth || dstBufX < 0 || dstBufX >= dst->width) {
+                continue;
+            }
+            const unsigned char* entry = lut + ((size_t)yi * width + xi) * 3;
+            int shade = entry[2];
+            if (shade >= shades) {
+                continue;
+            }
+            int srcX = vpX + x + entry[0];
+            int srcY = vpY + y + entry[1];
+            if (srcX < 0 || srcX >= dst->width || srcY < 0 || srcY >= dst->height) {
+                continue;
+            }
+            counts[shade]++;
+            ++total;
+        }
+    }
+    if (total == 0) {
+        return true;
+    }
+
+    if ((size_t)total > (size_t)std::numeric_limits<int>::max() / 6) {
+        return false;
+    }
+
+    SDL_GPURenderState* states[256];
+    memset(states, 0, sizeof(states));
+    for (int s = 0; s < shades; ++s) {
+        if (counts[s] == 0) {
+            continue;
+        }
+        states[s] = GetCopyState(COPY_USE_REMAP, tables + (size_t)s * 256);
+        if (states[s] == nullptr) {
+            return false;
+        }
+    }
+
+    vortexVertices.resize((size_t)total * 4);
+    vortexIndices.resize((size_t)total * 6);
+
+    int vertexCursor[256];
+    int indexCursor[256];
+    int vertexOffset[256];
+    int indexOffset[256];
+    int vertexTotal = 0;
+    int indexTotal = 0;
+    for (int s = 0; s < 256; ++s) {
+        vertexOffset[s] = vertexTotal;
+        indexOffset[s] = indexTotal;
+        vertexCursor[s] = vertexTotal;
+        indexCursor[s] = indexTotal;
+        vertexTotal += counts[s] * 4;
+        indexTotal += counts[s] * 6;
+    }
+
+    if (!CopyToScratch(dst->texture, 0, 0, dst->width, dst->height)) {
+        return false;
+    }
+    float texWidth = (float)blitScratchWidth;
+    float texHeight = (float)blitScratchHeight;
+    SDL_FColor white = {1.0f, 1.0f, 1.0f, 1.0f};
+
+    for (int yi = 0; yi < height; ++yi) {
+        int dstBufY = vpY + y + yi;
+        if (y + yi < 0 || y + yi >= vpHeight || dstBufY < 0 || dstBufY >= dst->height) {
+            continue;
+        }
+        for (int xi = 0; xi < width; ++xi) {
+            int dstBufX = vpX + x + xi;
+            if (x + xi < 0 || x + xi >= vpWidth || dstBufX < 0 || dstBufX >= dst->width) {
+                continue;
+            }
+            const unsigned char* entry = lut + ((size_t)yi * width + xi) * 3;
+            int shade = entry[2];
+            if (shade >= shades) {
+                continue;
+            }
+            int srcX = vpX + x + entry[0];
+            int srcY = vpY + y + entry[1];
+            if (srcX < 0 || srcX >= dst->width || srcY < 0 || srcY >= dst->height) {
+                continue;
+            }
+
+            float u = ((float)srcX + 0.5f) / texWidth;
+            float v = ((float)srcY + 0.5f) / texHeight;
+            float px = (float)dstBufX;
+            float py = (float)dstBufY;
+            int vertexBase = vertexCursor[shade];
+            int indexBase = indexCursor[shade];
+            int localVertex = vertexBase - vertexOffset[shade];
+
+            SDL_Vertex corner;
+            corner.color = white;
+            corner.tex_coord.x = u;
+            corner.tex_coord.y = v;
+            corner.position.x = px;
+            corner.position.y = py;
+            vortexVertices[vertexBase + 0] = corner;
+            corner.position.x = px + 1.0f;
+            vortexVertices[vertexBase + 1] = corner;
+            corner.position.y = py + 1.0f;
+            vortexVertices[vertexBase + 2] = corner;
+            corner.position.x = px;
+            vortexVertices[vertexBase + 3] = corner;
+
+            vortexIndices[indexBase + 0] = localVertex + 0;
+            vortexIndices[indexBase + 1] = localVertex + 1;
+            vortexIndices[indexBase + 2] = localVertex + 2;
+            vortexIndices[indexBase + 3] = localVertex + 0;
+            vortexIndices[indexBase + 4] = localVertex + 2;
+            vortexIndices[indexBase + 5] = localVertex + 3;
+
+            vertexCursor[shade] += 4;
+            indexCursor[shade] += 6;
+        }
+    }
+
+    SetTarget(dst->texture);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+    SDL_SetTextureBlendMode(blitScratchTexture, SDL_BLENDMODE_NONE);
+    SDL_SetTextureScaleMode(blitScratchTexture, SDL_SCALEMODE_NEAREST);
+
+    bool ok = true;
+    for (int s = 0; s < shades; ++s) {
+        if (counts[s] == 0) {
+            continue;
+        }
+        SDL_SetGPURenderState(renderer, states[s]);
+        if (!SDL_RenderGeometry(renderer,
+                                blitScratchTexture,
+                                &vortexVertices[(size_t)vertexOffset[s]],
+                                counts[s] * 4,
+                                &vortexIndices[(size_t)indexOffset[s]],
+                                counts[s] * 6)) {
+            DBG_WARN("SDL_RenderGeometry failed for the chronal vortex: %s", SDL_GetError());
+            ok = false;
+            break;
+        }
+    }
+    SDL_SetGPURenderState(renderer, nullptr);
+    MarkDirty(dst);
+    return ok;
 }
 
 static bool DrawIndexed(GraphicViewPortClass& dstVp,
@@ -3296,7 +3553,9 @@ bool GpuSDL3_Init(SDL_Renderer* sdlRenderer, int screenWidth, int screenHeight)
     backend.SyncToCPURect = SyncToCPURect;
     backend.SyncFromCPURect = SyncFromCPURect;
     backend.ResetShapes = ResetShapes;
+    backend.ResetTileMemory = ResetTileMemory;
     backend.GetShapeUploads = GetShapeUploads;
+    backend.GetTileUploads = GetTileUploads;
     backend.GetReadbacks = GetReadbacks;
     backend.GetPageUploads = GetPageUploads;
     backend.SetPalette = SetPalette;
@@ -3309,6 +3568,7 @@ bool GpuSDL3_Init(SDL_Renderer* sdlRenderer, int screenWidth, int screenHeight)
     backend.Blit = Blit;
     backend.Scale = Scale;
     backend.Remap = Remap;
+    backend.CoordinateRemap = CoordinateRemap;
     backend.DrawIndexed = DrawIndexed;
     backend.DrawFrame = DrawFrame;
     backend.TextureFillRect = TextureFillRect;

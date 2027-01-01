@@ -5,6 +5,8 @@
 #include "common/gpurender_sdl3.h"
 #include "common/interpal.h"
 #include "common/linear.h"
+#include "common/mixfile.h"
+#include "common/rawfile.h"
 #include "common/shape.h"
 #include "common/wwkeyboard.h"
 #include "common/winasm.h"
@@ -79,11 +81,13 @@ void Prog_End(char const*, bool)
 
 bool Force_CD_Available(int)
 {
-    return false;
+    return true;
 }
 
 int RequiredCD = 0;
 bool RunningAsDLL = false;
+template <>
+VanillaList<MixFileClass<RawFileClass>> MixFileClass<RawFileClass>::MixList{};
 
 #ifndef SHAPE_TRANS
 #define SHAPE_TRANS 0x40
@@ -1132,6 +1136,470 @@ static bool Test_Shape_Upload_Count()
     return ok;
 }
 
+static void Write_LE16(std::vector<unsigned char>& data, size_t offset, unsigned value)
+{
+    data[offset] = (unsigned char)(value & 0xFF);
+    data[offset + 1] = (unsigned char)((value >> 8) & 0xFF);
+}
+
+static void Write_LE32(std::vector<unsigned char>& data, size_t offset, unsigned value)
+{
+    data[offset] = (unsigned char)(value & 0xFF);
+    data[offset + 1] = (unsigned char)((value >> 8) & 0xFF);
+    data[offset + 2] = (unsigned char)((value >> 16) & 0xFF);
+    data[offset + 3] = (unsigned char)((value >> 24) & 0xFF);
+}
+
+static void Fill_Tile_Data(std::vector<unsigned char>& data, size_t offset, int width, int height, unsigned seed)
+{
+    std::vector<unsigned char> tile;
+    Fill_Pattern(tile, width, height, seed);
+    memcpy(&data[offset], &tile[0], tile.size());
+}
+
+// Writes an icon set header and its flags, map and pixels into the given storage.
+static void Write_Tileset_At(std::vector<unsigned char>& data,
+                             int width,
+                             int height,
+                             int count,
+                             int iconsOffset,
+                             int transOffset,
+                             int mapOffset,
+                             unsigned char const* flags,
+                             unsigned char const* map,
+                             unsigned seed)
+{
+    Write_LE16(data, 0, (unsigned)width);
+    Write_LE16(data, 2, (unsigned)height);
+    Write_LE16(data, 4, (unsigned)count);
+    Write_LE16(data, 6, 0);
+    Write_LE16(data, 8, 1);
+    Write_LE16(data, 10, 1);
+    Write_LE32(data, 12, 0x1000);
+    Write_LE32(data, 16, (unsigned)iconsOffset);
+    Write_LE32(data, 20, 0);
+    Write_LE32(data, 24, 0);
+    Write_LE32(data, 28, (unsigned)transOffset);
+    Write_LE32(data, 32, 0);
+    Write_LE32(data, 36, (unsigned)mapOffset);
+    for (int i = 0; i < count; ++i) {
+        data[(size_t)transOffset + i] = flags[i];
+        data[(size_t)mapOffset + i] = map[i];
+        Fill_Tile_Data(data, (size_t)iconsOffset + (size_t)i * width * height, width, height, seed + (unsigned)i);
+    }
+}
+
+static std::vector<unsigned char> Make_Tileset(int width, int height, int count, unsigned seed)
+{
+    int transOffset = 40;
+    int mapOffset = transOffset + count;
+    int iconsOffset = mapOffset + count;
+    std::vector<unsigned char> data((size_t)iconsOffset + (size_t)count * width * height, 0);
+    std::vector<unsigned char> flags(count);
+    std::vector<unsigned char> map(count);
+    for (int i = 0; i < count; ++i) {
+        flags[i] = (unsigned char)(i % 2);
+        map[i] = (unsigned char)i;
+    }
+    Write_Tileset_At(data, width, height, count, iconsOffset, transOffset, mapOffset, &flags[0], &map[0], seed);
+    return data;
+}
+
+static void Reset_Tile_Test_Range(std::vector<unsigned char> const& data)
+{
+    GpuRender_ResetTileMemory(&data[0], data.size());
+    Reset_Stamp_Tileset(&data[0], data.size());
+}
+
+static bool Test_Tile_Upload_Count()
+{
+    const int tileCount = 10;
+    const int tileWidth = 24;
+    const int tileHeight = 24;
+    std::vector<unsigned char> tileset = Make_Tileset(tileWidth, tileHeight, tileCount, 130);
+    bool ok = true;
+
+    Reset_Tile_Test_Range(tileset);
+    std::vector<unsigned char> gpuResult;
+    {
+        GraphicBufferClass page(160, 100);
+        Fill_Pattern(page, 83);
+        GpuRender_SetBackend(gpuBackend);
+        unsigned long long before = GpuRender_GetTileUploads();
+        for (int pass = 0; pass < 100; ++pass) {
+            for (int icon = 0; icon < tileCount; ++icon) {
+                int x = 5 + (icon % 5) * 30;
+                int y = 6 + (icon / 5) * 40;
+                Buffer_Draw_Stamp_Clip(&page, &tileset[0], icon, x, y, nullptr, 0, 0, 160, 100);
+            }
+        }
+        unsigned long long uploads = GpuRender_GetTileUploads() - before;
+        printf("tile uploads for 100 draws of 10 tiles: %llu\n", uploads);
+        if (uploads != (unsigned long long)tileCount) {
+            printf("FAIL tile uploads: expected %d, got %llu\n", tileCount, uploads);
+            ok = false;
+        } else {
+            printf("ok   cached tiles upload once\n");
+        }
+        GpuRender_SyncToCPU(&page);
+        Read_Buffer(page, gpuResult);
+    }
+    std::vector<unsigned char> cpuResult;
+    {
+        GraphicBufferClass page(160, 100);
+        Fill_Pattern(page, 83);
+        GpuRender_SetBackend(nullptr);
+        for (int pass = 0; pass < 100; ++pass) {
+            for (int icon = 0; icon < tileCount; ++icon) {
+                int x = 5 + (icon % 5) * 30;
+                int y = 6 + (icon / 5) * 40;
+                Buffer_Draw_Stamp_Clip(&page, &tileset[0], icon, x, y, nullptr, 0, 0, 160, 100);
+            }
+        }
+        Read_Buffer(page, cpuResult);
+    }
+    GpuRender_SetBackend(gpuBackend);
+    ok &= Compare_Bytes("tile cache pixels", gpuResult, cpuResult, 160, 100);
+    Reset_Tile_Test_Range(tileset);
+    return ok;
+}
+
+static bool Test_Tile_Reload_Same_Address()
+{
+    const int tileWidth = 24;
+    const int tileHeight = 24;
+    std::vector<unsigned char> setA = Make_Tileset(tileWidth, tileHeight, 2, 201);
+    std::vector<unsigned char> setB = Make_Tileset(tileWidth, tileHeight, 2, 211);
+    bool ok = true;
+
+    Reset_Tile_Test_Range(setA);
+    Reset_Tile_Test_Range(setB);
+    {
+        GraphicBufferClass page(160, 100);
+        Fill_Pattern(page, 84);
+        GpuRender_SetBackend(gpuBackend);
+        unsigned long long before = GpuRender_GetTileUploads();
+        Buffer_Draw_Stamp_Clip(&page, &setA[0], 0, 10, 10, nullptr, 0, 0, 160, 100);
+        Buffer_Draw_Stamp_Clip(&page, &setA[0], 1, 40, 10, nullptr, 0, 0, 160, 100);
+        Buffer_Draw_Stamp_Clip(&page, &setB[0], 0, 80, 10, nullptr, 0, 0, 160, 100);
+        Buffer_Draw_Stamp_Clip(&page, &setB[0], 1, 110, 10, nullptr, 0, 0, 160, 100);
+        unsigned long long uploads = GpuRender_GetTileUploads() - before;
+        if (uploads != 4) {
+            printf("FAIL tile reload setup: expected 4 uploads, got %llu\n", uploads);
+            ok = false;
+        }
+        GpuRender_SyncToCPU(&page);
+    }
+
+    // Replace the pixels at setA's address in place.
+    unsigned char setAFlags[2] = {0, 1};
+    unsigned char setAMap[2] = {0, 1};
+    Write_Tileset_At(setA, tileWidth, tileHeight, 2, 44, 40, 42, setAFlags, setAMap, 241);
+    Reset_Tile_Test_Range(setA);
+
+    std::vector<unsigned char> gpuResult;
+    unsigned long long uploadsOther = 0;
+    unsigned long long uploadsReloaded = 0;
+    {
+        GraphicBufferClass page(160, 100);
+        Fill_Pattern(page, 85);
+        GpuRender_SetBackend(gpuBackend);
+        unsigned long long beforeOther = GpuRender_GetTileUploads();
+        Buffer_Draw_Stamp_Clip(&page, &setB[0], 0, 80, 10, nullptr, 0, 0, 160, 100);
+        Buffer_Draw_Stamp_Clip(&page, &setB[0], 1, 110, 10, nullptr, 0, 0, 160, 100);
+        uploadsOther = GpuRender_GetTileUploads() - beforeOther;
+        unsigned long long beforeReloaded = GpuRender_GetTileUploads();
+        Buffer_Draw_Stamp_Clip(&page, &setA[0], 0, 10, 10, nullptr, 0, 0, 160, 100);
+        Buffer_Draw_Stamp_Clip(&page, &setA[0], 1, 40, 10, nullptr, 0, 0, 160, 100);
+        uploadsReloaded = GpuRender_GetTileUploads() - beforeReloaded;
+        GpuRender_SyncToCPU(&page);
+        Read_Buffer(page, gpuResult);
+    }
+    if (uploadsOther != 0) {
+        printf("FAIL tile reload: tiles outside the range were uploaded again (%llu)\n", uploadsOther);
+        ok = false;
+    } else {
+        printf("ok   tiles outside the reset range stay cached\n");
+    }
+    if (uploadsReloaded != 2) {
+        printf("FAIL tile reload: reloaded tiles uploaded %llu times, expected 2\n", uploadsReloaded);
+        ok = false;
+    } else {
+        printf("ok   tiles in the reset range are uploaded again\n");
+    }
+
+    std::vector<unsigned char> cpuResult;
+    {
+        GraphicBufferClass page(160, 100);
+        Fill_Pattern(page, 85);
+        GpuRender_SetBackend(nullptr);
+        Buffer_Draw_Stamp_Clip(&page, &setB[0], 0, 80, 10, nullptr, 0, 0, 160, 100);
+        Buffer_Draw_Stamp_Clip(&page, &setB[0], 1, 110, 10, nullptr, 0, 0, 160, 100);
+        Buffer_Draw_Stamp_Clip(&page, &setA[0], 0, 10, 10, nullptr, 0, 0, 160, 100);
+        Buffer_Draw_Stamp_Clip(&page, &setA[0], 1, 40, 10, nullptr, 0, 0, 160, 100);
+        Read_Buffer(page, cpuResult);
+    }
+    GpuRender_SetBackend(gpuBackend);
+    ok &= Compare_Bytes("tile reload same address pixels", gpuResult, cpuResult, 160, 100);
+    Reset_Tile_Test_Range(setA);
+    Reset_Tile_Test_Range(setB);
+    return ok;
+}
+
+static bool Write_Test_Mix(char const* name, std::vector<unsigned char> const& data)
+{
+    std::vector<unsigned char> header(18);
+    Write_LE16(header, 0, 1);
+    Write_LE32(header, 2, (unsigned)data.size());
+    Write_LE32(header, 6, 1);
+    Write_LE32(header, 10, 0);
+    Write_LE32(header, 14, (unsigned)data.size());
+    FILE* file = fopen(name, "wb");
+    if (file == nullptr) {
+        return false;
+    }
+    bool ok = fwrite(&header[0], 1, header.size(), file) == header.size()
+              && fwrite(&data[0], 1, data.size(), file) == data.size();
+    return fclose(file) == 0 && ok;
+}
+
+// Loads two mixfiles into the same buffer, as a change of theater does.
+static bool Test_Tile_Reload_Mixfile()
+{
+    char const* name = "gputest.mix";
+    std::vector<unsigned char> sets[2] = {Make_Tileset(24, 24, 2, 301), Make_Tileset(24, 24, 2, 331)};
+    std::vector<unsigned char> memory(sets[0].size());
+    Buffer buffer(&memory[0], (int)memory.size());
+    bool ok = true;
+
+    for (int i = 0; i < 2; ++i) {
+        std::vector<unsigned char> result[2];
+        for (int pass = 0; pass < 2; ++pass) {
+            GpuRender_SetBackend(gpuBackend);
+            GraphicBufferClass page(160, 100);
+            Fill_Pattern(page, 90);
+            unsigned char const* tiles = &sets[i][0];
+            if (pass == 0) {
+                if (!Write_Test_Mix(name, sets[i])) {
+                    printf("FAIL mixfile reload: can't write the test file\n");
+                    return false;
+                }
+                MixFileClass<RawFileClass> mix(name);
+                if (!mix.Cache(&buffer)) {
+                    printf("FAIL mixfile reload: can't cache the test file\n");
+                    remove(name);
+                    return false;
+                }
+                tiles = &memory[0];
+                Buffer_Draw_Stamp_Clip(&page, tiles, 0, 10, 10, nullptr, 0, 0, 160, 100);
+                Buffer_Draw_Stamp_Clip(&page, tiles, 1, 40, 10, nullptr, 0, 0, 160, 100);
+                GpuRender_SyncToCPU(&page);
+            } else {
+                GpuRender_SetBackend(nullptr);
+                Buffer_Draw_Stamp_Clip(&page, tiles, 0, 10, 10, nullptr, 0, 0, 160, 100);
+                Buffer_Draw_Stamp_Clip(&page, tiles, 1, 40, 10, nullptr, 0, 0, 160, 100);
+            }
+            Read_Buffer(page, result[pass]);
+        }
+        GpuRender_SetBackend(gpuBackend);
+        ok &= Compare_Bytes(i == 0 ? "first mixfile tiles" : "second mixfile tiles at the same address",
+                            result[0],
+                            result[1],
+                            160,
+                            100);
+    }
+    remove(name);
+    Reset_Tile_Test_Range(sets[0]);
+    Reset_Tile_Test_Range(sets[1]);
+    return ok;
+}
+
+static bool Test_Tile_Reload_Header()
+{
+    std::vector<unsigned char> storage(4096, 0);
+    bool ok = true;
+
+    Reset_Tile_Test_Range(storage);
+    {
+        // First tile set: 16x16 tiles, flags at 40, map at 48, pixels at 64.
+        unsigned char flags[4] = {0, 1, 0, 1};
+        unsigned char map[4] = {0, 1, 2, 3};
+        Write_Tileset_At(storage, 16, 16, 4, 64, 40, 48, flags, map, 151);
+        GraphicBufferClass page(160, 100);
+        Fill_Pattern(page, 86);
+        GpuRender_SetBackend(gpuBackend);
+        Buffer_Draw_Stamp_Clip(&page, &storage[0], 0, 12, 12, nullptr, 0, 0, 160, 100);
+        Buffer_Draw_Stamp_Clip(&page, &storage[0], 1, 40, 12, nullptr, 0, 0, 160, 100);
+        GpuRender_SyncToCPU(&page);
+    }
+
+    // Replace the whole tile set at the same address: 24x24 tiles, flags at 80,
+    // map at 100, pixels at 200, with different transparency flags and a permuted map.
+    memset(&storage[0], 0, storage.size());
+    unsigned char flags[4] = {1, 0, 1, 0};
+    unsigned char map[4] = {2, 3, 0, 1};
+    Write_Tileset_At(storage, 24, 24, 4, 200, 80, 100, flags, map, 181);
+    Reset_Tile_Test_Range(storage);
+
+    std::vector<unsigned char> gpuResult;
+    {
+        GraphicBufferClass page(160, 100);
+        Fill_Pattern(page, 87);
+        GpuRender_SetBackend(gpuBackend);
+        Buffer_Draw_Stamp_Clip(&page, &storage[0], 0, 12, 12, nullptr, 0, 0, 160, 100);
+        Buffer_Draw_Stamp_Clip(&page, &storage[0], 1, 40, 12, nullptr, 0, 0, 160, 100);
+        Buffer_Draw_Stamp_Clip(&page, &storage[0], 2, 70, 12, nullptr, 0, 0, 160, 100);
+        GpuRender_SyncToCPU(&page);
+        Read_Buffer(page, gpuResult);
+    }
+    std::vector<unsigned char> cpuResult;
+    {
+        GraphicBufferClass page(160, 100);
+        Fill_Pattern(page, 87);
+        GpuRender_SetBackend(nullptr);
+        Reset_Stamp_Tileset(&storage[0], storage.size());
+        Buffer_Draw_Stamp_Clip(&page, &storage[0], 0, 12, 12, nullptr, 0, 0, 160, 100);
+        Buffer_Draw_Stamp_Clip(&page, &storage[0], 1, 40, 12, nullptr, 0, 0, 160, 100);
+        Buffer_Draw_Stamp_Clip(&page, &storage[0], 2, 70, 12, nullptr, 0, 0, 160, 100);
+        Read_Buffer(page, cpuResult);
+    }
+    GpuRender_SetBackend(gpuBackend);
+    ok &= Compare_Bytes("tile set header reload at same address", gpuResult, cpuResult, 160, 100);
+    Reset_Tile_Test_Range(storage);
+    return ok;
+}
+
+static bool Test_Coordinate_Remap()
+{
+    const int pageWidth = 128;
+    const int pageHeight = 100;
+    const int destX = 20;
+    const int destY = 10;
+    const int destWidth = 64;
+    const int destHeight = 64;
+    const int shadeCount = 16;
+    bool ok = true;
+
+    GraphicBufferClass page(pageWidth, pageHeight);
+    Fill_Pattern(page, 88);
+    unsigned char* pagePixels = static_cast<unsigned char*>(page.Get_Shadow_Data());
+    pagePixels[destY * pageWidth + destX] = 0;
+    pagePixels[(destY + 30) * pageWidth + (destX + 40)] = 200;
+    std::vector<unsigned char> inputData;
+    Read_Buffer(page, inputData);
+
+    std::vector<unsigned char> lut((size_t)destWidth * destHeight * 3);
+    std::vector<unsigned char> tables((size_t)shadeCount * 256);
+    for (int s = 0; s < shadeCount; ++s) {
+        for (int i = 0; i < 256; ++i) {
+            tables[(size_t)s * 256 + i] = (unsigned char)(((i * 37) + (s * 53) + 11) & 0xFF);
+        }
+    }
+    tables[5 * 256 + 0] = 77;
+    tables[9 * 256 + 200] = 0;
+    tables[3 * 256 + 0] = 0;
+
+    for (int yi = 0; yi < destHeight; ++yi) {
+        for (int xi = 0; xi < destWidth; ++xi) {
+            size_t index = ((size_t)yi * destWidth + xi) * 3;
+            lut[index + 0] = (unsigned char)((xi * 13 + yi * 5 + 3) % 100);
+            lut[index + 1] = (unsigned char)((xi * 7 + yi * 11 + 2) % 85);
+            lut[index + 2] = (unsigned char)((xi + yi * 3) % shadeCount);
+        }
+    }
+    // Index 0 as input, mapped to a nonzero result.
+    lut[0 * 3 + 0] = 0;
+    lut[0 * 3 + 1] = 0;
+    lut[0 * 3 + 2] = 5;
+    // A nonzero input mapped to result index 0.
+    lut[1 * 3 + 0] = 40;
+    lut[1 * 3 + 1] = 30;
+    lut[1 * 3 + 2] = 9;
+    // Index 0 as input and as result.
+    lut[2 * 3 + 0] = 0;
+    lut[2 * 3 + 1] = 0;
+    lut[2 * 3 + 2] = 3;
+
+    std::vector<unsigned char> expected = inputData;
+    for (int yi = 0; yi < destHeight; ++yi) {
+        for (int xi = 0; xi < destWidth; ++xi) {
+            const unsigned char* entry = &lut[((size_t)yi * destWidth + xi) * 3];
+            int srcX = destX + entry[0];
+            int srcY = destY + entry[1];
+            unsigned char pixel = inputData[(size_t)srcY * pageWidth + srcX];
+            expected[(size_t)(destY + yi) * pageWidth + (destX + xi)] = tables[(size_t)entry[2] * 256 + pixel];
+        }
+    }
+
+    GpuRender_SetBackend(gpuBackend);
+    Buffer_Put_Pixel(&page, 0, 0, inputData[0]);
+    unsigned long long readbacksBefore = GpuRender_GetReadbacks();
+    unsigned long long uploadsBefore = GpuRender_GetPageUploads();
+    bool drawn = GpuRender_CoordinateRemap(
+        page, destX, destY, destWidth, destHeight, &lut[0], &tables[0], shadeCount);
+    unsigned long long readbacks = GpuRender_GetReadbacks() - readbacksBefore;
+    unsigned long long uploads = GpuRender_GetPageUploads() - uploadsBefore;
+    if (!drawn) {
+        printf("FAIL vortex remap: GPU path returned false\n");
+        ok = false;
+    }
+    if (readbacks != 0 || uploads != 0) {
+        printf("FAIL vortex remap: readbacks=%llu page uploads=%llu\n", readbacks, uploads);
+        ok = false;
+    } else if (drawn) {
+        printf("ok   vortex remap uses no readbacks or page uploads\n");
+    }
+    GpuRender_SyncToCPU(&page);
+    std::vector<unsigned char> gpuResult;
+    Read_Buffer(page, gpuResult);
+    ok &= Compare_Bytes("vortex remap pixels", gpuResult, expected, pageWidth, pageHeight);
+    return ok;
+}
+
+static bool Test_Coordinate_Remap_Out_Of_Bounds()
+{
+    const int width = 64;
+    const int height = 64;
+    const int shades = 16;
+    bool ok = true;
+
+    GpuRender_SetBackend(gpuBackend);
+    GraphicBufferClass page(80, 80);
+    Fill_Pattern(page, 89);
+    Buffer_Put_Pixel(&page, 0, 0, 9);
+
+    std::vector<unsigned char> lut((size_t)width * height * 3);
+    std::vector<unsigned char> tables((size_t)shades * 256);
+    memset(&tables[0], 0x5A, tables.size());
+
+    // Every source lies outside the buffer, and the destination hangs over its edge.
+    for (size_t i = 0; i < (size_t)width * height; ++i) {
+        lut[i * 3 + 0] = 255;
+        lut[i * 3 + 1] = 255;
+        lut[i * 3 + 2] = (unsigned char)(i % shades);
+    }
+    if (!GpuRender_CoordinateRemap(page, 60, 60, width, height, &lut[0], &tables[0], shades)) {
+        printf("FAIL vortex remap out of bounds: outside sources were not handled\n");
+        ok = false;
+    }
+
+    // Valid sources, with the destination still extending past the buffer.
+    for (size_t i = 0; i < (size_t)width * height; ++i) {
+        lut[i * 3 + 0] = (unsigned char)(i % 16);
+        lut[i * 3 + 1] = (unsigned char)((i / 16) % 16);
+        lut[i * 3 + 2] = (unsigned char)(i % shades);
+    }
+    if (!GpuRender_CoordinateRemap(page, 60, 60, width, height, &lut[0], &tables[0], shades)) {
+        printf("FAIL vortex remap out of bounds: clipped destination was not handled\n");
+        ok = false;
+    }
+    GpuRender_SyncToCPU(&page);
+    if (ok) {
+        printf("ok   vortex remap handles entries outside the buffer\n");
+    }
+    return ok;
+}
+
 static std::vector<unsigned char> Make_Test_Font()
 {
     const int charCount = 128;
@@ -1995,6 +2463,12 @@ int main(int argc, char** argv)
     ok &= Test_Atlas_Overflow();
     ok &= Test_Rotation();
     ok &= Test_Shape_Upload_Count();
+    ok &= Test_Tile_Upload_Count();
+    ok &= Test_Tile_Reload_Same_Address();
+    ok &= Test_Tile_Reload_Mixfile();
+    ok &= Test_Tile_Reload_Header();
+    ok &= Test_Coordinate_Remap();
+    ok &= Test_Coordinate_Remap_Out_Of_Bounds();
 
     unsigned char zoomPaletteA[768];
     unsigned char zoomPaletteB[768];
