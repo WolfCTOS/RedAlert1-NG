@@ -3119,9 +3119,7 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
             ...............................................................*/
             strcpy(Session.Options.ScenarioDescription, settings.Description);
             strcpy(Session.ScenarioFileName, settings.Filename);
-            strncpy(Session.ScenarioDigest,
-                    settings.Digest,
-                    sizeof(Session.ScenarioDigest) - 1);
+            strncpy(Session.ScenarioDigest, settings.Digest, sizeof(Session.ScenarioDigest) - 1);
             Session.ScenarioDigest[sizeof(Session.ScenarioDigest) - 1] = '\0';
             Session.ScenarioIsOfficial = settings.IsOfficial;
             Session.ScenarioFileLength = settings.FileLength;
