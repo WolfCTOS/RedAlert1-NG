@@ -1241,8 +1241,7 @@ void HouseClass::AI(void)
 #ifdef FIXIT_VERSION_3 //	For endgame auto-sonar pulse.
     if ((Session.Type != GAME_NORMAL || !IsHuman) && Scen.AutoSonarTimer == 0) {
         //	If house has nothing but subs left, do an automatic sonar pulse to reveal them.
-        if (Tracking().VQuantity[VESSEL_SS] + Tracking().VQuantity[VESSEL_MISSILESUB] > 0)
-        {
+        if (Tracking().VQuantity[VESSEL_SS] + Tracking().VQuantity[VESSEL_MISSILESUB] > 0) {
             int iCount = 0;
             int i;
             iCount += Tracking().BQuantity.Total();
@@ -5863,8 +5862,8 @@ int HouseClass::AI_Building(void)
         StructType stype = STRUCT_NONE;
         int money = Available_Money();
         int level = Control.TechLevel;
-        bool hasincome = (Tracking().BQuantity[STRUCT_REFINERY] > 0 && !IsTiberiumShort
-                          && Tracking().UQuantity[UNIT_HARVESTER] > 0);
+        bool hasincome =
+            (Tracking().BQuantity[STRUCT_REFINERY] > 0 && !IsTiberiumShort && Tracking().UQuantity[UNIT_HARVESTER] > 0);
         BuildingTypeClass const* b = NULL;
         HouseClass const* enemy = NULL;
         if (Enemy != HOUSE_NONE) {
@@ -5881,17 +5880,16 @@ int HouseClass::AI_Building(void)
         if (Can_Build(b, ActLike) && Power <= Drain + Rule.PowerSurplus && b->Cost_Of() < money) {
             choiceptr = BuildChoice.Alloc();
             if (choiceptr != NULL) {
-                *choiceptr =
-                    BuildChoiceClass(Tracking().BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_LOW : URGENCY_MEDIUM, b->Type);
+                *choiceptr = BuildChoiceClass(Tracking().BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_LOW : URGENCY_MEDIUM,
+                                              b->Type);
             }
         } else {
             b = &BuildingTypeClass::As_Reference(STRUCT_POWER);
             if (Can_Build(b, ActLike) && Power <= Drain + Rule.PowerSurplus && b->Cost_Of() < money) {
                 choiceptr = BuildChoice.Alloc();
                 if (choiceptr != NULL) {
-                    *choiceptr =
-                        BuildChoiceClass(Tracking().BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_LOW
-                                                                                    : URGENCY_MEDIUM, b->Type);
+                    *choiceptr = BuildChoiceClass(
+                        Tracking().BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_LOW : URGENCY_MEDIUM, b->Type);
                 }
             }
         }
@@ -5906,9 +5904,8 @@ int HouseClass::AI_Building(void)
             if (Can_Build(b, ActLike) && (money > b->Cost_Of() || hasincome)) {
                 choiceptr = BuildChoice.Alloc();
                 if (choiceptr != NULL) {
-                    *choiceptr =
-                        BuildChoiceClass(Tracking().BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_HIGH
-                                                                                    : URGENCY_MEDIUM, b->Type);
+                    *choiceptr = BuildChoiceClass(
+                        Tracking().BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_HIGH : URGENCY_MEDIUM, b->Type);
                 }
             }
         }
@@ -6212,8 +6209,7 @@ int HouseClass::AI_Unit(void)
     **	harvester if possible.
     */
     if (IQ >= Rule.IQHarvester && !IsTiberiumShort && !IsHuman
-        && Tracking().BQuantity[STRUCT_REFINERY] > Tracking().UQuantity[UNIT_HARVESTER]
-        && Difficulty != DIFF_HARD) {
+        && Tracking().BQuantity[STRUCT_REFINERY] > Tracking().UQuantity[UNIT_HARVESTER] && Difficulty != DIFF_HARD) {
         if (UnitTypeClass::As_Reference(UNIT_HARVESTER).Level <= (unsigned)Control.TechLevel) {
             BuildUnit = UNIT_HARVESTER;
             return (TICKS_PER_SECOND);

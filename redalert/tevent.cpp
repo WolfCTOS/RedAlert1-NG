@@ -395,8 +395,7 @@ bool TEventClass::operator()(TDEventClass& td,
         */
         case TEVENT_ALL_DESTROYED:
             if (HouseClass::Has_Base(hptr->Tracking().ActiveBScan) || !hptr->Tracking().ActiveUScan.Is_Empty()
-                || !hptr->Tracking().ActiveIScan.Is_Empty()
-                || !hptr->Tracking().ActiveVScan.Is_Empty())
+                || !hptr->Tracking().ActiveIScan.Is_Empty() || !hptr->Tracking().ActiveVScan.Is_Empty())
                 return (false);
             break;
 
