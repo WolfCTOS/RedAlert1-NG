@@ -583,7 +583,7 @@ void Keyboard_Process(KeyNumType& input)
             Plan_Refuse();
         } else
 #endif
-        if (CurrentObject.Count()) {
+            if (CurrentObject.Count()) {
             for (index = 0; index < CurrentObject.Count(); index++) {
                 ObjectClass const* tech = CurrentObject[index];
 
@@ -605,7 +605,7 @@ void Keyboard_Process(KeyNumType& input)
             Plan_Refuse();
         } else
 #endif
-        if (CurrentObject.Count()) {
+            if (CurrentObject.Count()) {
             for (index = 0; index < CurrentObject.Count(); index++) {
                 ObjectClass const* tech = CurrentObject[index];
 
@@ -626,7 +626,7 @@ void Keyboard_Process(KeyNumType& input)
             Plan_Refuse();
         } else
 #endif
-        if (CurrentObject.Count()) {
+            if (CurrentObject.Count()) {
             for (index = 0; index < CurrentObject.Count(); index++) {
                 ObjectClass const* tech = CurrentObject[index];
 
@@ -1212,9 +1212,8 @@ static void Message_To_Text(int recipient, char* text)
     } else if (recipient == MESSAGE_TO_ALLIES) {
         sprintf(text, Text_String(TXT_TO), Text_String(TXT_ALLIES));
     } else {
-        sprintf(text,
-                Text_String(TXT_TO),
-                HouseClass::As_Pointer(MessageHouses[recipient - MESSAGE_TO_PLAYER])->IniName);
+        sprintf(
+            text, Text_String(TXT_TO), HouseClass::As_Pointer(MessageHouses[recipient - MESSAGE_TO_PLAYER])->IniName);
     }
 }
 
