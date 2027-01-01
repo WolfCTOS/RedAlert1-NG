@@ -268,7 +268,14 @@ bool Receive_Remote_File(char* file_name, unsigned int file_length, int gametype
     bool return_code;
     int update_time = 0;
 
-    RemoteFileTransferType receive_packet;
+    /*
+    ** Other messages can still arrive, and some of them are larger.
+    */
+    union
+    {
+        RemoteFileTransferType receive_packet;
+        GlobalPacketType other_packet;
+    };
 
     int last_received_block = -1; // No blocks received yet
     unsigned int total_length = 0;

@@ -41,6 +41,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "hotkeys.h"
 
 /***********************************************************************************************
  * _Pop_Group_Out_Of_Object -- Process popping the group out of the object.                    *
@@ -542,6 +543,11 @@ bool Do_Reinforcements(TeamTypeClass const* teamtype)
     */
     if (okvoice && teamtype->House == PlayerPtr->Class->House) {
         Speak(VOX_REINFORCEMENTS, NULL, newcell ? Cell_Coord(newcell) : 0);
+#ifndef REMASTER_BUILD
+        if (newcell) {
+            Hotkey_Add_Radar_Event(newcell);
+        }
+#endif
     }
 
     return (true);

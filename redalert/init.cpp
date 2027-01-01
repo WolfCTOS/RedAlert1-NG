@@ -551,150 +551,196 @@ bool Select_Game(bool fade)
     }
 
     /*
-    **	Main menu processing; only do this if we're not in editor mode.
+    **	Main menu processing.
     */
-    if (!Debug_Map) {
+    /*
+    ** A saved skirmish can turn the spawner on, but only for that game.
+    */
+    if (Spawner.IsActive && !Spawner.IsRequested) {
+        Spawner.Stop_Playback();
+    }
+
+    /*
+    ** The spawner replaces the menu.
+    */
+    if (Spawner.IsActive) {
+        if (!Spawner.Start(gameloaded)) {
+            return (false);
+        }
+        process = false;
+    } else {
 
         /*
-        ** The spawner replaces the menu.
+        **	Menu selection processing loop
         */
-        if (Spawner.IsActive) {
-            if (!Spawner.Start(gameloaded)) {
-                return (false);
-            }
-            process = false;
+        Theme.Queue_Song(THEME_CRUS);
+    }
+
+    /*
+    ** If we're playing back a recording, load all pertinent values & skip
+    ** the menu loop.  Hide the now-useless mouse pointer.
+    */
+    if (Session.Play && Start_Playback()) {
+        process = false;
+        Theme.Fade_Out();
+    }
+
+    while (process) {
+
+        /*
+        **	Redraw the title page if needed
+        */
+        if (display) {
+            Hide_Mouse();
+
+            /*
+            **	Display the title page; fade it in if this is the first time
+            **	through the loop, and the 'fade' flag is true
+            */
+            Load_Title_Page();
+            GamePalette = CCPalette;
+
+            HidPage.Blit(SeenPage);
+            //				if (fade) {
+            //					WhitePalette.Set();
+            //					CCPalette.Set(FADE_PALETTE_SLOW, Call_Back);
+            //					fade = false;
+            //				} else {
+            CCPalette.Set();
+            //				}
+
+            Set_Logic_Page(SeenBuff);
+            display = false;
+            Show_Mouse();
         } else {
-
-            /*
-            **	Menu selection processing loop
-            */
-            Theme.Queue_Song(THEME_CRUS);
+            if (RunningAsDLL) { // PG
+                return true;
+                ;
+            }
         }
 
         /*
-        ** If we're playing back a recording, load all pertinent values & skip
-        ** the menu loop.  Hide the now-useless mouse pointer.
+        **	Display menu and fetch selection from player.
         */
-        if (Session.Play && Start_Playback()) {
-            process = false;
-            Theme.Fade_Out();
-        }
+        if (Special.IsFromInstall)
+            selection = SEL_START_NEW_GAME;
 
-        while (process) {
-
-            /*
-            **	Redraw the title page if needed
-            */
-            if (display) {
-                Hide_Mouse();
-
-                /*
-                **	Display the title page; fade it in if this is the first time
-                **	through the loop, and the 'fade' flag is true
-                */
-                Load_Title_Page();
-                GamePalette = CCPalette;
-
-                HidPage.Blit(SeenPage);
-                //				if (fade) {
-                //					WhitePalette.Set();
-                //					CCPalette.Set(FADE_PALETTE_SLOW, Call_Back);
-                //					fade = false;
-                //				} else {
-                CCPalette.Set();
-                //				}
-
-                Set_Logic_Page(SeenBuff);
-                display = false;
-                Show_Mouse();
-            } else {
-                if (RunningAsDLL) { // PG
-                    return true;
-                    ;
-                }
-            }
-
-            /*
-            **	Display menu and fetch selection from player.
-            */
-            if (Special.IsFromInstall)
-                selection = SEL_START_NEW_GAME;
-
-            if (selection == SEL_NONE) {
+        if (selection == SEL_NONE) {
 #ifdef FIXIT_ANTS
-                AntsEnabled = false;
+            AntsEnabled = false;
 #endif
-                selection = Main_Menu(ATTRACT_MODE_TIMEOUT);
-            }
-            Call_Back();
+            selection = Main_Menu(ATTRACT_MODE_TIMEOUT);
+        }
+        Call_Back();
 
-            switch (selection) {
+        switch (selection) {
 
-                /*
-                **	Pick an expansion scenario.
-                */
+            /*
+            **	Pick an expansion scenario.
+            */
 #ifdef FIXIT_VERSION_3
-            case SEL_NEW_SCENARIO_CS:
-            case SEL_NEW_SCENARIO_AM:
+        case SEL_NEW_SCENARIO_CS:
+        case SEL_NEW_SCENARIO_AM:
 #else  //	FIXIT_VERSION_3
-            case SEL_NEW_SCENARIO:
+        case SEL_NEW_SCENARIO:
 #endif //	FIXIT_VERSION_3
-                Scen.CarryOverMoney = 0;
-                IsTanyaDead = false;
-                SaveTanya = false;
+            Scen.CarryOverMoney = 0;
+            IsTanyaDead = false;
+            SaveTanya = false;
 
 #ifdef FIXIT_VERSION_3
-                if (selection == SEL_NEW_SCENARIO_CS) {
-                    if (!Force_CD_Available(2)) {
-                        selection = SEL_NONE;
-                        break;
-                    }
-                    if (!Expansion_Dialog(true)) {
-                        selection = SEL_NONE;
-                        break;
-                    }
-                } else {
-                    if (!Force_CD_Available(3)) {
-                        selection = SEL_NONE;
-                        break;
-                    }
-                    if (!Expansion_Dialog(false)) {
-                        selection = SEL_NONE;
-                        break;
-                    }
-                }
-#else             //	FIXIT_VERSION_3
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-                if (cs) {
-                    cdcheck = 2;
-                }
-                if (Is_Aftermath_Installed()) {
-                    if (!cdcheck) {
-                        cdcheck = 3;
-                    } else {
-                        cdcheck = 4; // special case: means check for 3 or 4
-                    }
-                }
-                if (!Force_CD_Available(cdcheck)) {
-                    return (false);
-                }
-#else
+            if (selection == SEL_NEW_SCENARIO_CS) {
                 if (!Force_CD_Available(2)) {
-                    return (false);
-                }
-#endif
-                if (!Expansion_Dialog()) {
                     selection = SEL_NONE;
                     break;
                 }
+                if (!Expansion_Dialog(true)) {
+                    selection = SEL_NONE;
+                    break;
+                }
+            } else {
+                if (!Force_CD_Available(3)) {
+                    selection = SEL_NONE;
+                    break;
+                }
+                if (!Expansion_Dialog(false)) {
+                    selection = SEL_NONE;
+                    break;
+                }
+            }
+#else             //	FIXIT_VERSION_3
+#ifdef FIXIT_CSII //	checked - ajw 9/28/98
+            if (cs) {
+                cdcheck = 2;
+            }
+            if (Is_Aftermath_Installed()) {
+                if (!cdcheck) {
+                    cdcheck = 3;
+                } else {
+                    cdcheck = 4; // special case: means check for 3 or 4
+                }
+            }
+            if (!Force_CD_Available(cdcheck)) {
+                return (false);
+            }
+#else
+            if (!Force_CD_Available(2)) {
+                return (false);
+            }
+#endif
+            if (!Expansion_Dialog()) {
+                selection = SEL_NONE;
+                break;
+            }
 #endif //	FIXIT_VERSION_3
 
 #ifdef FIXIT_DIFFICULTY
 #ifdef FIXIT_CSII //	checked - ajw 9/28/98
-                switch (Fetch_Difficulty(cdcheck >= 3)) {
+            switch (Fetch_Difficulty(cdcheck >= 3)) {
 #else
-                switch (Fetch_Difficulty()) {
+            switch (Fetch_Difficulty()) {
 #endif
+            case 0:
+                Scen.CDifficulty = DIFF_HARD;
+                Scen.Difficulty = DIFF_EASY;
+                break;
+
+            case 1:
+                Scen.CDifficulty = DIFF_HARD;
+                Scen.Difficulty = DIFF_NORMAL;
+                break;
+
+            case 2:
+                Scen.CDifficulty = DIFF_NORMAL;
+                Scen.Difficulty = DIFF_NORMAL;
+                break;
+
+            case 3:
+                Scen.CDifficulty = DIFF_EASY;
+                Scen.Difficulty = DIFF_NORMAL;
+                break;
+
+            case 4:
+                Scen.CDifficulty = DIFF_EASY;
+                Scen.Difficulty = DIFF_HARD;
+                break;
+            }
+#endif
+            Theme.Fade_Out();
+            Theme.Queue_Song(THEME_FIRST);
+            Session.Type = GAME_NORMAL;
+            process = false;
+            break;
+
+        /*
+        **	SEL_START_NEW_GAME: Play the game
+        */
+        case SEL_START_NEW_GAME:
+            if (Special.IsFromInstall) {
+                Scen.CDifficulty = DIFF_NORMAL;
+                Scen.Difficulty = DIFF_NORMAL;
+            } else {
+                switch (Fetch_Difficulty()) {
                 case 0:
                     Scen.CDifficulty = DIFF_HARD;
                     Scen.Difficulty = DIFF_EASY;
@@ -720,276 +766,185 @@ bool Select_Game(bool fade)
                     Scen.Difficulty = DIFF_HARD;
                     break;
                 }
-#endif
-                Theme.Fade_Out();
-                Theme.Queue_Song(THEME_FIRST);
-                Session.Type = GAME_NORMAL;
-                process = false;
-                break;
+            }
+            Scen.CarryOverMoney = 0;
+            BuildLevel = 10;
+            IsTanyaDead = false;
+            SaveTanya = false;
+            Whom = HOUSE_GOOD;
 
-            /*
-            **	SEL_START_NEW_GAME: Play the game
-            */
-            case SEL_START_NEW_GAME:
-                if (Special.IsFromInstall) {
-                    Scen.CDifficulty = DIFF_NORMAL;
-                    Scen.Difficulty = DIFF_NORMAL;
-                } else {
-                    switch (Fetch_Difficulty()) {
-                    case 0:
-                        Scen.CDifficulty = DIFF_HARD;
-                        Scen.Difficulty = DIFF_EASY;
-                        break;
-
-                    case 1:
-                        Scen.CDifficulty = DIFF_HARD;
-                        Scen.Difficulty = DIFF_NORMAL;
-                        break;
-
-                    case 2:
-                        Scen.CDifficulty = DIFF_NORMAL;
-                        Scen.Difficulty = DIFF_NORMAL;
-                        break;
-
-                    case 3:
-                        Scen.CDifficulty = DIFF_EASY;
-                        Scen.Difficulty = DIFF_NORMAL;
-                        break;
-
-                    case 4:
-                        Scen.CDifficulty = DIFF_EASY;
-                        Scen.Difficulty = DIFF_HARD;
-                        break;
-                    }
-                }
-                Scen.CarryOverMoney = 0;
-                BuildLevel = 10;
-                IsTanyaDead = false;
-                SaveTanya = false;
-                Whom = HOUSE_GOOD;
-
-                if (!Special.IsFromInstall) {
+            if (!Special.IsFromInstall) {
 #ifdef FIXIT_ANTS
-                    if (AntsEnabled) {
-                        Scen.Set_Scenario_Name("SCA01EA.INI");
-                    } else {
+                if (AntsEnabled) {
+                    Scen.Set_Scenario_Name("SCA01EA.INI");
+                } else {
 #endif
 #ifdef FIXIT_VERSION_3
-                        switch (WWMessageBox().Process(TXT_CHOOSE, TXT_ALLIES, TXT_CANCEL, TXT_SOVIET)) {
-                        case 2:
-                            Scen.Set_Scenario_Name("SCU01EA.INI");
-                            break;
-                        default:
-                            selection = SEL_NONE;
-                            continue;
-#else
-                    switch (WWMessageBox().Process(TXT_CHOOSE, TXT_ALLIES, TXT_SOVIET)) {
-                    case 1:
+                    switch (WWMessageBox().Process(TXT_CHOOSE, TXT_ALLIES, TXT_CANCEL, TXT_SOVIET)) {
+                    case 2:
                         Scen.Set_Scenario_Name("SCU01EA.INI");
                         break;
                     default:
-#endif
-                        case 0:
-                            if (Is_Demo()) {
-                                Scen.Set_Scenario_Name("SCG02EA.INI");
-                            } else {
-                                Scen.Set_Scenario_Name("SCG01EA.INI");
-                            }
-                            break;
-                        }
-#ifdef FIXIT_ANTS
-                    }
-#endif
-                    Theme.Fade_Out();
-                    Load_Title_Page();
-                } else {
-                    Theme.Fade_Out();
-#ifdef DVD // Denzil			ajw Presumably a bug fix.
-                    Choose_Side();
-                    Hide_Mouse();
+                        selection = SEL_NONE;
+                        continue;
 #else
-                    Hide_Mouse();
-                    Choose_Side();
-#endif
-                    if (CurrentCD == 0) {
-                        Scen.Set_Scenario_Name("SCG01EA.INI");
-                    } else {
-                        Scen.Set_Scenario_Name("SCU01EA.INI");
-                    }
-                }
-
-                Session.Type = GAME_NORMAL;
-                process = false;
-                break;
-
-            /*
-            **	Load a saved game.
-            */
-            case SEL_LOAD_MISSION:
-                switch (Select_Load_Menu_Type()) {
-                case SELECT_LOAD_SAVEGAME:
-                    if (LoadOptionsClass(LoadOptionsClass::LOAD).Process()) {
-                        Theme.Queue_Song(THEME_FIRST);
-                        process = false;
-                        gameloaded = true;
-                    }
+                switch (WWMessageBox().Process(TXT_CHOOSE, TXT_ALLIES, TXT_SOVIET)) {
+                case 1:
+                    Scen.Set_Scenario_Name("SCU01EA.INI");
                     break;
-
-                case SELECT_LOAD_REPLAY:
-                    if (Select_Replay() && Start_Playback()) {
-                        Session.Attract = false;
-                        process = false;
-                        Theme.Fade_Out();
-                    }
-                    break;
-
                 default:
-                    break;
+#endif
+                    case 0:
+                        if (Is_Demo()) {
+                            Scen.Set_Scenario_Name("SCG02EA.INI");
+                        } else {
+                            Scen.Set_Scenario_Name("SCG01EA.INI");
+                        }
+                        break;
+                    }
+#ifdef FIXIT_ANTS
                 }
+#endif
+                Theme.Fade_Out();
+                Load_Title_Page();
+            } else {
+                Theme.Fade_Out();
+#ifdef DVD // Denzil			ajw Presumably a bug fix.
+                Choose_Side();
+                Hide_Mouse();
+#else
+                Hide_Mouse();
+                Choose_Side();
+#endif
+                if (CurrentCD == 0) {
+                    Scen.Set_Scenario_Name("SCG01EA.INI");
+                } else {
+                    Scen.Set_Scenario_Name("SCU01EA.INI");
+                }
+            }
 
-                if (process) {
-                    display = true;
-                    selection = SEL_NONE;
+            Session.Type = GAME_NORMAL;
+            process = false;
+            break;
+
+        /*
+        **	Load a saved game.
+        */
+        case SEL_LOAD_MISSION:
+            switch (Select_Load_Menu_Type()) {
+            case SELECT_LOAD_SAVEGAME:
+                if (LoadOptionsClass(LoadOptionsClass::LOAD).Process()) {
+                    Theme.Queue_Song(THEME_FIRST);
+                    process = false;
+                    gameloaded = true;
                 }
                 break;
 
-            /*
-            **	SEL_MULTIPLAYER_GAME: set 'Session.Type' to NULL-modem, modem, or
-            **	network play.
-            */
-            case SEL_MULTIPLAYER_GAME:
-#ifdef WOLAPI_INTEGRATION
-                if (!pWolapi) {
-#endif
-                    switch (Session.Type) {
+            case SELECT_LOAD_REPLAY:
+                if (Select_Replay() && Start_Playback()) {
+                    Session.Attract = false;
+                    process = false;
+                    Theme.Fade_Out();
+                }
+                break;
 
-                    /*
-                    **	If 'Session.Type' isn't already set up for a multiplayer game,
-                    **	we must prompt the user for which type of multiplayer game
-                    **	they want.
-                    */
-                    case GAME_NORMAL:
+            default:
+                break;
+            }
+
+            if (process) {
+                display = true;
+                selection = SEL_NONE;
+            }
+            break;
+
+        /*
+        **	SEL_MULTIPLAYER_GAME: set 'Session.Type' to NULL-modem, modem, or
+        **	network play.
+        */
+        case SEL_MULTIPLAYER_GAME:
+#ifdef WOLAPI_INTEGRATION
+            if (!pWolapi) {
+#endif
+                switch (Session.Type) {
+
+                /*
+                **	If 'Session.Type' isn't already set up for a multiplayer game,
+                **	we must prompt the user for which type of multiplayer game
+                **	they want.
+                */
+                case GAME_NORMAL:
+                    Session.Type = Select_MPlayer_Game();
+                    if (Session.Type == GAME_NORMAL) { // 'Cancel'
+                        display = true;
+                        selection = SEL_NONE;
+                    }
+                    break;
+
+                case GAME_SKIRMISH:
+#ifndef REMASTER_BUILD
+                    if (!Com_Scenario_Dialog(true)) {
                         Session.Type = Select_MPlayer_Game();
-                        if (Session.Type == GAME_NORMAL) { // 'Cancel'
+                        if (Session.Type == GAME_NORMAL) { // user hit Cancel
                             display = true;
                             selection = SEL_NONE;
                         }
-                        break;
-
-                    case GAME_SKIRMISH:
-#ifndef REMASTER_BUILD
-                        if (!Com_Scenario_Dialog(true)) {
-                            Session.Type = Select_MPlayer_Game();
-                            if (Session.Type == GAME_NORMAL) { // user hit Cancel
-                                display = true;
-                                selection = SEL_NONE;
-                            }
-                        } else {
-                            //	Ever hits? Session.Type set to GAME_SKIRMISH without user selecting in
-                            // Select_MPlayer_Game();
+                    } else {
+                        //	Ever hits? Session.Type set to GAME_SKIRMISH without user selecting in
+                        // Select_MPlayer_Game();
 #ifdef FIXIT_VERSION_3
-                            //	If mission is Counterstrike, CS CD will be required. But aftermath units require AM CD.
-                            bAftermathMultiplayer =
-                                Is_Aftermath_Installed() && !Is_Mission_Counterstrike(Scen.ScenarioName);
-                            //	ajw I'll bet this was needed before also...
-                            Session.ScenarioIsOfficial =
-                                Session.Scenarios[Session.Options.ScenarioIndex]->Get_Official();
+                        //	If mission is Counterstrike, CS CD will be required. But aftermath units require AM CD.
+                        bAftermathMultiplayer =
+                            Is_Aftermath_Installed() && !Is_Mission_Counterstrike(Scen.ScenarioName);
+                        //	ajw I'll bet this was needed before also...
+                        Session.ScenarioIsOfficial = Session.Scenarios[Session.Options.ScenarioIndex]->Get_Official();
 #endif
-                        }
+                    }
 #endif // PG
-                        break;
+                    break;
 
 #ifndef WOLAPI_INTEGRATION
-                    /*
-                    ** Handle being spawned from WChat. Internet play based on IPX code.
-                    */
-                    case GAME_INTERNET:
-                        break;
+                /*
+                ** Handle being spawned from WChat. Internet play based on IPX code.
+                */
+                case GAME_INTERNET:
+                    break;
 
 #endif //	!WOLAPI_INTEGRATION
-                    }
+                }
 #ifdef WOLAPI_INTEGRATION
-                } //	if( !pWolapi )
+            } //	if( !pWolapi )
 
-                if (pWolapi)
-                    Session.Type = GAME_INTERNET;
+            if (pWolapi)
+                Session.Type = GAME_INTERNET;
 #endif
-                // debugprint( "Session.Type = %i\n", Session.Type );
-                switch (Session.Type) {
+            // debugprint( "Session.Type = %i\n", Session.Type );
+            switch (Session.Type) {
 #ifndef WOLAPI_INTEGRATION
-                case GAME_INTERNET:
+            case GAME_INTERNET:
 #endif
-                case GAME_SKIRMISH:
-                    Theme.Fade_Out();
-                    process = false;
+            case GAME_SKIRMISH:
+                Theme.Fade_Out();
+                process = false;
 #ifdef FIXIT_VERSION_3
-                    Options.ScoreVolume = Options.MultiScoreVolume;
+                Options.ScoreVolume = Options.MultiScoreVolume;
 #else
-                    Options.ScoreVolume = 0;
+                Options.ScoreVolume = 0;
 #endif
-                    break;
+                break;
 
 #ifdef WOLAPI_INTEGRATION //	implies also WINSOCK_IPX
-                case GAME_INTERNET:
-                    if (PacketTransport)
-                        delete PacketTransport;
+            case GAME_INTERNET:
+                if (PacketTransport)
+                    delete PacketTransport;
 #ifdef NETWORKING
-                    PacketTransport = new UDPInterfaceClass;
+                PacketTransport = new UDPInterfaceClass;
 #endif
-                    assert(PacketTransport != NULL);
-                    if (PacketTransport->Init()) {
-                        switch (WOL_Main()) {
-                        case 1:
-                            //	Start game.
-#ifdef FIXIT_VERSION_3
-                            Options.ScoreVolume = Options.MultiScoreVolume;
-#else
-                            Options.ScoreVolume = 0;
-#endif
-                            process = false;
-                            Theme.Fade_Out();
-                            break;
-                        case 0:
-                            //	User cancelled.
-                            Session.Type = GAME_NORMAL;
-                            display = true;
-                            selection = SEL_MULTIPLAYER_GAME; // SEL_NONE;
-                            delete PacketTransport;
-                            PacketTransport = NULL;
-                            break;
-                        case -1:
-                            //	Patch was downloaded. Exit app.
-                            Theme.Fade_Out();
-                            BlackPalette.Set(FADE_PALETTE_SLOW);
-                            return false;
-                        }
-                    } else {
-                        Session.Type = GAME_NORMAL;
-                        display = true;
-                        selection = SEL_MULTIPLAYER_GAME; // SEL_NONE;
-                        delete PacketTransport;
-                        PacketTransport = NULL;
-                    }
-                    break;
-#endif
-
-                /*
-                **	Network (IPX): start a new network game.
-                */
-                case GAME_IPX:
-                    WWDebugString("RA95 - Game type is IPX.\n");
-                    /*
-                    ** Init network system & remote-connect
-                    */
-#ifdef NETWORKING
-                    if (PacketTransport)
-                        delete PacketTransport;
-
-                    PacketTransport = new UDPInterfaceClass;
-                    assert(PacketTransport != NULL);
-
-                    WWDebugString("RA95 - About to call Init_Network.\n");
-                    if (Session.Type == GAME_IPX && Init_Network() && Remote_Connect()) {
+                assert(PacketTransport != NULL);
+                if (PacketTransport->Init()) {
+                    switch (WOL_Main()) {
+                    case 1:
+                        //	Start game.
 #ifdef FIXIT_VERSION_3
                         Options.ScoreVolume = Options.MultiScoreVolume;
 #else
@@ -997,80 +952,122 @@ bool Select_Game(bool fade)
 #endif
                         process = false;
                         Theme.Fade_Out();
-                    } else { // user hit cancel, or init failed
-#endif
+                        break;
+                    case 0:
+                        //	User cancelled.
                         Session.Type = GAME_NORMAL;
                         display = true;
-                        selection = SEL_NONE;
-#ifdef NETWORKING
+                        selection = SEL_MULTIPLAYER_GAME; // SEL_NONE;
                         delete PacketTransport;
                         PacketTransport = NULL;
+                        break;
+                    case -1:
+                        //	Patch was downloaded. Exit app.
+                        Theme.Fade_Out();
+                        BlackPalette.Set(FADE_PALETTE_SLOW);
+                        return false;
                     }
-#endif
-                    break;
-                }
-                break;
-
-            /*
-            **	Play a VQ
-            */
-            case SEL_INTRO:
-                Theme.Fade_Out();
-                if (Debug_Flag) {
-                    Play_Intro(Debug_Flag);
                 } else {
-                    Hide_Mouse();
-                    VisiblePage.Clear();
-                    Show_Mouse();
-                    Play_Movie(VQ_INTRO_MOVIE, THEME_NONE, true); // no transition picture to briefing
-                    Keyboard->Clear();
-                    Play_Movie(VQ_SIZZLE, THEME_NONE, true);
-                    Play_Movie(VQ_SIZZLE2, THEME_NONE, true);
-                    Play_Movie(VQ_SIZZLE3, THEME_NONE, true);
-                    Play_Movie(VQ_SIZZLE4, THEME_NONE, true);
-                    Play_Movie(VQ_INTROX, THEME_NONE, true);
-                    //						Play_Movie(VQ_INTRO_MOVIE, THEME_NONE, false);		// has transitino picture to
-                    //briefing
+                    Session.Type = GAME_NORMAL;
+                    display = true;
+                    selection = SEL_MULTIPLAYER_GAME; // SEL_NONE;
+                    delete PacketTransport;
+                    PacketTransport = NULL;
                 }
-                Theme.Queue_Song(THEME_CRUS);
-                display = true;
-                fade = true;
-                selection = SEL_NONE;
                 break;
+#endif
 
             /*
-            **	Exit to DOS.
+            **	Network (IPX): start a new network game.
             */
-            case SEL_EXIT:
-                Theme.Fade_Out();
-                BlackPalette.Set(FADE_PALETTE_SLOW);
-                return (false);
+            case GAME_IPX:
+                WWDebugString("RA95 - Game type is IPX.\n");
+                /*
+                ** Init network system & remote-connect
+                */
+#ifdef NETWORKING
+                if (PacketTransport)
+                    delete PacketTransport;
 
-            /*
-            **	Display the hall of fame.
-            */
-            case SEL_FAME:
-                break;
+                PacketTransport = new UDPInterfaceClass;
+                assert(PacketTransport != NULL);
 
-            case SEL_TIMEOUT:
-                if (Session.Attract && Start_Playback()) {
+                WWDebugString("RA95 - About to call Init_Network.\n");
+                if (Session.Type == GAME_IPX && Init_Network() && Remote_Connect()) {
+#ifdef FIXIT_VERSION_3
+                    Options.ScoreVolume = Options.MultiScoreVolume;
+#else
+                    Options.ScoreVolume = 0;
+#endif
                     process = false;
                     Theme.Fade_Out();
-                } else {
+                } else { // user hit cancel, or init failed
+#endif
+                    Session.Type = GAME_NORMAL;
+                    display = true;
                     selection = SEL_NONE;
+#ifdef NETWORKING
+                    delete PacketTransport;
+                    PacketTransport = NULL;
                 }
-                break;
-
-            default:
+#endif
                 break;
             }
-        }
-    } else {
+            break;
 
         /*
-        ** For Debug_Map (editor) mode to load scenario
+        **	Play a VQ
         */
-        Scen.Set_Scenario_Name("SCG01EA.INI");
+        case SEL_INTRO:
+            Theme.Fade_Out();
+            if (Debug_Flag) {
+                Play_Intro(Debug_Flag);
+            } else {
+                Hide_Mouse();
+                VisiblePage.Clear();
+                Show_Mouse();
+                Play_Movie(VQ_INTRO_MOVIE, THEME_NONE, true); // no transition picture to briefing
+                Keyboard->Clear();
+                Play_Movie(VQ_SIZZLE, THEME_NONE, true);
+                Play_Movie(VQ_SIZZLE2, THEME_NONE, true);
+                Play_Movie(VQ_SIZZLE3, THEME_NONE, true);
+                Play_Movie(VQ_SIZZLE4, THEME_NONE, true);
+                Play_Movie(VQ_INTROX, THEME_NONE, true);
+                //						Play_Movie(VQ_INTRO_MOVIE, THEME_NONE, false);		// has transitino picture to
+                //briefing
+            }
+            Theme.Queue_Song(THEME_CRUS);
+            display = true;
+            fade = true;
+            selection = SEL_NONE;
+            break;
+
+        /*
+        **	Exit to DOS.
+        */
+        case SEL_EXIT:
+            Theme.Fade_Out();
+            BlackPalette.Set(FADE_PALETTE_SLOW);
+            return (false);
+
+        /*
+        **	Display the hall of fame.
+        */
+        case SEL_FAME:
+            break;
+
+        case SEL_TIMEOUT:
+            if (Session.Attract && Start_Playback()) {
+                process = false;
+                Theme.Fade_Out();
+            } else {
+                selection = SEL_NONE;
+            }
+            break;
+
+        default:
+            break;
+        }
     }
 
     /*
@@ -1123,17 +1120,10 @@ bool Select_Game(bool fade)
     }
 #endif
     /*
-    **	Load the scenario.  Specify variation 'A' for the editor; for the game,
-    **	don't specify a variation, to make 'Set_Scenario_Name()' pick a random one.
+    **	Load the scenario.  Don't specify a variation, to make 'Set_Scenario_Name()' pick a random one.
     **	Skip this if we've already loaded a save-game.
     */
     if (!gameloaded && !Session.LoadGame) {
-        //		if (Debug_Map) {
-        //			Set_Scenario_Name(Scen.ScenarioName, Scen.Scenario, Scen.ScenPlayer, Scen.ScenDir, SCEN_VAR_A);
-        //		}  else {
-        //			Set_Scenario_Name(Scen.ScenarioName, Scen.Scenario, Scen.ScenPlayer, Scen.ScenDir);
-        //		}
-
         /*
         ** Start_Scenario() changes the palette; so, fade out & clear the screen
         ** before calling it.
@@ -1216,7 +1206,7 @@ bool Select_Game(bool fade)
     /*
     ** Sidebar is always active in hi-res.
     */
-    if (!Debug_Map && !Options.ToggleSidebar) {
+    if (!Options.ToggleSidebar) {
         Map.SidebarClass::Activate(1);
     }
     Map.Flag_To_Redraw();
@@ -1360,7 +1350,6 @@ bool Parse_Command_Line(int argc, char* argv[])
     Whom = HOUSE_GOOD;
     Special.Init();
 
-    Debug_Map = false;
     Debug_Unshroud = false;
 
     for (int index = 1; index < argc; index++) {
@@ -1424,21 +1413,6 @@ bool Parse_Command_Line(int argc, char* argv[])
             }
         }
 
-        /*
-        **	Check to see if the parameter is a scenario editor
-        **	enabling one.
-        */
-        optr = &EditorCodes[0];
-        while (*optr) {
-            if (*optr++ == ob) {
-                Debug_Map = true;
-                Debug_Unshroud = true;
-                Debug_Flag = true;
-                Debug_Playtest = true;
-                break;
-            }
-        }
-
         switch (ob) {
 
 #ifdef VIRGIN_CHEAT_KEYS
@@ -1465,7 +1439,7 @@ bool Parse_Command_Line(int argc, char* argv[])
 
 #ifdef CHEAT_KEYS
         /*
-        **	Scenario Editor Mode
+        **	Validate the map each frame.
         */
         if (stricmp(string, "-CHECKMAP") == 0) {
             Debug_Check_Map = true;
@@ -2988,13 +2962,6 @@ static void Init_Authorization(void)
                 break;
             }
         }
-        lptr = &EditorCodes[0];
-        while (*lptr) {
-            if (Obfuscate(str) == *lptr++) {
-                ok = true;
-                break;
-            }
-        }
         lptr = &PlayCodes[0];
         while (*lptr) {
             if (Obfuscate(str) == *lptr++) {
@@ -3088,8 +3055,7 @@ static void Init_Bulk_Data(void)
 /***********************************************************************************************
  * Init_Keys -- Initialize the cryptographic keys.                                             *
  *                                                                                             *
- *    This routine will initialize the fast cryptographic key. It will also initialize the     *
- *    slow one if this is a scenario editor version of the game.                               *
+ *    This routine will initialize the fast cryptographic key.                                  *
  *                                                                                             *
  * INPUT:   none                                                                               *
  *                                                                                             *
@@ -3107,9 +3073,6 @@ static void Init_Keys(void)
     ini.Load(file);
 
     FastKey = ini.Get_PKey(true);
-#ifdef SCENARIO_EDITOR
-    SlowKey = ini.Get_PKey(false);
-#endif
 }
 
 void __PRO(void)

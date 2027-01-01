@@ -13,6 +13,8 @@
 #ifndef REPLAY_H
 #define REPLAY_H
 
+#include <string>
+
 /*
 ** Recording and playing back games. A replay is a zip archive. It holds the state a scenario was
 ** started with, followed by the events that were executed in each game frame. It also holds the map,
@@ -26,6 +28,11 @@
 */
 void Start_Recording(bool is_continued);
 void Stop_Recording(void);
+
+/*
+** The current date and time as it is used in the names of replay and screenshot files.
+*/
+std::string Time_Stamp(void);
 
 /*
 ** Loads the state for the scenario in the file set in Session.RecordFile and enables playback. Tells

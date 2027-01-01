@@ -82,8 +82,6 @@ public:
     **	Utility routines
     */
     TARGET As_Target(void) const;
-    char const* Description(void) const;
-    void Draw_It(int, int x, int y, int width, int height, bool selected, TextPrintType flags) const;
     char const* Name(void) const
     {
         return (Class->Name());
