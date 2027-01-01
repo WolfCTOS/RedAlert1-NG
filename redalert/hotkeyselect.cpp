@@ -485,6 +485,7 @@ void Hotkey_Health_Nav(bool is_shift)
 
 void Hotkey_Detach(TARGET target, bool all)
 {
+    Hotkey_View_Detach(target, all);
     if (!all) {
         return;
     }
@@ -509,6 +510,7 @@ void Hotkey_Clear(void)
     HealthPhase = HEALTH_CRITICAL;
     HealthList.clear();
     HealthKept.clear();
+    Hotkey_View_Clear();
 }
 
 /*

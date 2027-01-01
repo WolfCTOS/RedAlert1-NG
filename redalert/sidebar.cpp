@@ -1652,6 +1652,18 @@ bool SidebarClass::StripClass::Scroll(bool up)
     return (true);
 }
 
+/*
+** Ends any scroll in progress and puts the entry at the index at the top of the strip.
+*/
+void SidebarClass::StripClass::Scroll_To(int index)
+{
+    Scroller = 0;
+    IsScrolling = false;
+    Slid = 0;
+    TopIndex = Bound(index, 0, max(BuildableCount - VisibleCount, 0));
+    Flag_To_Redraw();
+}
+
 /***********************************************************************************************
  * SidebarClass::StripClass::Flag_To_Redra -- Flags the sidebar strip to be redrawn.           *
  *                                                                                             *

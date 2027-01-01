@@ -45,6 +45,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "hotkeys.h"
 #include "replaybar.h"
 
 GadgetClass* GScreenClass::Buttons = 0;
@@ -365,6 +366,13 @@ void GScreenClass::Remove_A_Button(GadgetClass& gadget)
  *=============================================================================================*/
 void GScreenClass::Render(void)
 {
+#ifndef REMASTER_BUILD
+    /*
+    ** Runs every pass before the map is drawn, also when a replay plays and the input is skipped.
+    */
+    Hotkey_Follow_AI();
+#endif
+
     // This is unnessasary surely?	ST - 10/16/96 2:30PM
     // if (Buttons && Buttons->Is_List_To_Redraw()) {
     //	IsToRedraw = true;

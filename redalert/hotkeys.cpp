@@ -113,6 +113,30 @@ void Hotkey_Process(KeyNumType& input, KeyNumType key)
         Hotkey_Deploy();
         break;
 
+    case HOTKEY_FOLLOW:
+        Hotkey_Follow();
+        break;
+
+    case HOTKEY_RADAR_EVENT:
+        Hotkey_Radar_Event();
+        break;
+
+    case HOTKEY_TAB_STRUCTURES:
+        Hotkey_Tab_Structures();
+        break;
+
+    case HOTKEY_TAB_DEFENSES:
+        Hotkey_Tab_Defenses();
+        break;
+
+    case HOTKEY_TAB_INFANTRY:
+        Hotkey_Tab_Infantry();
+        break;
+
+    case HOTKEY_TAB_UNITS:
+        Hotkey_Tab_Units();
+        break;
+
     case HOTKEY_CURSOR_POSITION:
         Hotkey_Cursor_Position();
         break;

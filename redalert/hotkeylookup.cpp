@@ -17,6 +17,12 @@ HotkeyInfo const HotkeyTable[HOTKEY_COUNT] = {
     {"KeySelectCombatants", KN_V, true, false},
     {"KeyHealthNav", KN_J, true, false},
     {"KeyDeploy", KN_D, false, false},
+    {"KeyFollow", (KeyNumType)(KN_F | KN_CTRL_BIT), false, true},
+    {"KeyRadarEvent", KN_M, false, true},
+    {"KeyTabStructures", (KeyNumType)(KN_Q | KN_CTRL_BIT), false, false},
+    {"KeyTabDefenses", (KeyNumType)(KN_W | KN_CTRL_BIT), false, false},
+    {"KeyTabInfantry", (KeyNumType)(KN_E | KN_CTRL_BIT), false, false},
+    {"KeyTabUnits", (KeyNumType)(KN_R | KN_CTRL_BIT), false, false},
     {"KeyCursorPosition", KN_NONE, false, true},
 };
 

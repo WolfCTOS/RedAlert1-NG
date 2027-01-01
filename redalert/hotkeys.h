@@ -44,4 +44,18 @@ void Hotkey_Deploy(void);
 void Hotkey_Detach(TARGET target, bool all);
 void Hotkey_Clear(void);
 
+/*
+** Commands of hotkeyview.cpp.
+*/
+void Hotkey_Follow(void);
+void Hotkey_Follow_AI(void);
+void Hotkey_Radar_Event(void);
+void Hotkey_Add_Radar_Event(CELL cell);
+void Hotkey_Tab_Structures(void);
+void Hotkey_Tab_Defenses(void);
+void Hotkey_Tab_Infantry(void);
+void Hotkey_Tab_Units(void);
+void Hotkey_View_Detach(TARGET target, bool all);
+void Hotkey_View_Clear(void);
+
 #endif

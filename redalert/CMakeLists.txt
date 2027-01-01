@@ -64,6 +64,7 @@ set(REDALERT_SRC
     hotkeylookup.cpp
     hotkeyselect.cpp
     hotkeys.cpp
+    hotkeyview.cpp
     house.cpp
     iconlist.cpp
     iconset.cpp

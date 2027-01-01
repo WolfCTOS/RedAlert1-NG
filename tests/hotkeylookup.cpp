@@ -61,6 +61,36 @@ static void Test_Table()
     CHECK(!HotkeyTable[HOTKEY_DEPLOY].IsShiftAllowed);
     CHECK(!HotkeyTable[HOTKEY_DEPLOY].IsViewerAllowed);
 
+    CHECK(strcmp(HotkeyTable[HOTKEY_FOLLOW].IniName, "KeyFollow") == 0);
+    CHECK(HotkeyTable[HOTKEY_FOLLOW].Default == (KeyNumType)(KN_F | KN_CTRL_BIT));
+    CHECK(!HotkeyTable[HOTKEY_FOLLOW].IsShiftAllowed);
+    CHECK(HotkeyTable[HOTKEY_FOLLOW].IsViewerAllowed);
+
+    CHECK(strcmp(HotkeyTable[HOTKEY_RADAR_EVENT].IniName, "KeyRadarEvent") == 0);
+    CHECK(HotkeyTable[HOTKEY_RADAR_EVENT].Default == KN_M);
+    CHECK(!HotkeyTable[HOTKEY_RADAR_EVENT].IsShiftAllowed);
+    CHECK(HotkeyTable[HOTKEY_RADAR_EVENT].IsViewerAllowed);
+
+    CHECK(strcmp(HotkeyTable[HOTKEY_TAB_STRUCTURES].IniName, "KeyTabStructures") == 0);
+    CHECK(HotkeyTable[HOTKEY_TAB_STRUCTURES].Default == (KeyNumType)(KN_Q | KN_CTRL_BIT));
+    CHECK(!HotkeyTable[HOTKEY_TAB_STRUCTURES].IsShiftAllowed);
+    CHECK(!HotkeyTable[HOTKEY_TAB_STRUCTURES].IsViewerAllowed);
+
+    CHECK(strcmp(HotkeyTable[HOTKEY_TAB_DEFENSES].IniName, "KeyTabDefenses") == 0);
+    CHECK(HotkeyTable[HOTKEY_TAB_DEFENSES].Default == (KeyNumType)(KN_W | KN_CTRL_BIT));
+    CHECK(!HotkeyTable[HOTKEY_TAB_DEFENSES].IsShiftAllowed);
+    CHECK(!HotkeyTable[HOTKEY_TAB_DEFENSES].IsViewerAllowed);
+
+    CHECK(strcmp(HotkeyTable[HOTKEY_TAB_INFANTRY].IniName, "KeyTabInfantry") == 0);
+    CHECK(HotkeyTable[HOTKEY_TAB_INFANTRY].Default == (KeyNumType)(KN_E | KN_CTRL_BIT));
+    CHECK(!HotkeyTable[HOTKEY_TAB_INFANTRY].IsShiftAllowed);
+    CHECK(!HotkeyTable[HOTKEY_TAB_INFANTRY].IsViewerAllowed);
+
+    CHECK(strcmp(HotkeyTable[HOTKEY_TAB_UNITS].IniName, "KeyTabUnits") == 0);
+    CHECK(HotkeyTable[HOTKEY_TAB_UNITS].Default == (KeyNumType)(KN_R | KN_CTRL_BIT));
+    CHECK(!HotkeyTable[HOTKEY_TAB_UNITS].IsShiftAllowed);
+    CHECK(!HotkeyTable[HOTKEY_TAB_UNITS].IsViewerAllowed);
+
     CHECK(HotkeyTable[HOTKEY_CURSOR_POSITION].IniName != NULL);
     CHECK(strcmp(HotkeyTable[HOTKEY_CURSOR_POSITION].IniName, "KeyCursorPosition") == 0);
     CHECK(HotkeyTable[HOTKEY_CURSOR_POSITION].Default == KN_NONE);
@@ -89,11 +119,18 @@ static void Test_Table()
     CHECK(is_shift);
     CHECK(Find_Hotkey((KeyNumType)(KN_V | KN_CTRL_BIT), keys, is_shift) == HOTKEY_NONE);
     CHECK(!is_shift);
+    CHECK(Find_Hotkey((KeyNumType)(KN_W | KN_CTRL_BIT), keys, is_shift) == HOTKEY_TAB_DEFENSES);
+    CHECK(!is_shift);
+    CHECK(Find_Hotkey(KN_W, keys, is_shift) == HOTKEY_SELECT_TYPE);
+    CHECK(!is_shift);
+    CHECK(Find_Hotkey((KeyNumType)(KN_W | KN_CTRL_BIT | KN_SHIFT_BIT), keys, is_shift) == HOTKEY_NONE);
+    CHECK(!is_shift);
 
     /*
     ** One row bound to a key, and the Shift variant of another row never matches it.
     */
-    KeyNumType const other_keys[HOTKEY_COUNT] = {KN_NONE, KN_NONE, KN_NONE, KN_NONE, KN_A};
+    KeyNumType other_keys[HOTKEY_COUNT] = {};
+    other_keys[HOTKEY_CURSOR_POSITION] = KN_A;
     CHECK(Find_Hotkey(KN_A, other_keys, is_shift) == HOTKEY_CURSOR_POSITION);
     CHECK(!is_shift);
     CHECK(Find_Hotkey((KeyNumType)(KN_A | KN_SHIFT_BIT), other_keys, is_shift) == HOTKEY_NONE);
