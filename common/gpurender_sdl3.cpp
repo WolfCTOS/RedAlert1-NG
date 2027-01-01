@@ -830,6 +830,8 @@ namespace
                                        unsigned int spirvSize,
                                        const unsigned char* dxil,
                                        unsigned int dxilSize,
+                                       char const* msl,
+                                       unsigned int mslSize,
                                        int numSamplers)
     {
         if (device == nullptr) {
@@ -849,6 +851,10 @@ namespace
             format = SDL_GPU_SHADERFORMAT_SPIRV;
             code = spirv;
             size = spirvSize;
+        } else if ((formats & SDL_GPU_SHADERFORMAT_MSL) && msl != nullptr) {
+            format = SDL_GPU_SHADERFORMAT_MSL;
+            code = (const unsigned char*)msl;
+            size = mslSize;
         } else {
             return nullptr;
         }
@@ -857,7 +863,7 @@ namespace
         SDL_zero(info);
         info.code_size = size;
         info.code = code;
-        info.entrypoint = "main";
+        info.entrypoint = format == SDL_GPU_SHADERFORMAT_MSL ? "main0" : "main";
         info.format = format;
         info.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
         info.num_samplers = numSamplers;
@@ -875,10 +881,27 @@ namespace
             return false;
         }
 
-        paletteShader =
-            CreateShader(palette_frag_spirv, palette_frag_spirv_size, palette_frag_dxil, palette_frag_dxil_size, 1);
-        copyShader = CreateShader(copy_frag_spirv, copy_frag_spirv_size, copy_frag_dxil, copy_frag_dxil_size, 1);
-        shapeShader = CreateShader(shape_frag_spirv, shape_frag_spirv_size, shape_frag_dxil, shape_frag_dxil_size, 2);
+        paletteShader = CreateShader(palette_frag_spirv,
+                                     palette_frag_spirv_size,
+                                     palette_frag_dxil,
+                                     palette_frag_dxil_size,
+                                     palette_frag_msl,
+                                     palette_frag_msl_size,
+                                     1);
+        copyShader = CreateShader(copy_frag_spirv,
+                                  copy_frag_spirv_size,
+                                  copy_frag_dxil,
+                                  copy_frag_dxil_size,
+                                  copy_frag_msl,
+                                  copy_frag_msl_size,
+                                  1);
+        shapeShader = CreateShader(shape_frag_spirv,
+                                   shape_frag_spirv_size,
+                                   shape_frag_dxil,
+                                   shape_frag_dxil_size,
+                                   shape_frag_msl,
+                                   shape_frag_msl_size,
+                                   2);
         if (paletteShader == nullptr || copyShader == nullptr || shapeShader == nullptr) {
             DBG_WARN("Can't create GPU shaders: %s", SDL_GetError());
             return false;

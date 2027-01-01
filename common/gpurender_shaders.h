@@ -1036,4 +1036,203 @@ static const unsigned char shape_frag_dxil[] = {
 };
 static const unsigned int shape_frag_dxil_size = 5828;
 
+/*
+** Metal Shading Language versions of the fragment shaders above, made from the same SPIR-V with
+** spirv-cross --msl --msl-version 20100. Metal has no DXIL or SPIR-V input.
+*/
+static const char palette_frag_msl[] = R"MSL(#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct type_PaletteUniforms
+{
+    float4 palette[256];
+};
+
+struct main0_out
+{
+    float4 out_var_SV_Target [[color(0)]];
+};
+
+struct main0_in
+{
+    float4 in_var_COLOR0 [[user(locn0)]];
+    float2 in_var_TEXCOORD0 [[user(locn1)]];
+};
+
+fragment main0_out main0(main0_in in [[stage_in]], constant type_PaletteUniforms& PaletteUniforms [[buffer(0)]], texture2d<float> u_texture [[texture(0)]], sampler u_sampler [[sampler(0)]])
+{
+    main0_out out = {};
+    out.out_var_SV_Target = PaletteUniforms.palette[uint(fast::clamp(rint(u_texture.sample(u_sampler, in.in_var_TEXCOORD0).x * 255.0), 0.0, 255.0))] * in.in_var_COLOR0;
+    return out;
+}
+
+)MSL";
+static const unsigned int palette_frag_msl_size = sizeof(palette_frag_msl) - 1;
+static const char copy_frag_msl[] = R"MSL(#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct type_CopyUniforms
+{
+    uint flags;
+    uint pad0;
+    uint pad1;
+    uint pad2;
+    uint4 remapBits[16];
+};
+
+struct main0_out
+{
+    float4 out_var_SV_Target [[color(0)]];
+};
+
+struct main0_in
+{
+    float4 in_var_COLOR0 [[user(locn0)]];
+    float2 in_var_TEXCOORD0 [[user(locn1)]];
+};
+
+fragment main0_out main0(main0_in in [[stage_in]], constant type_CopyUniforms& CopyUniforms [[buffer(0)]], texture2d<float> u_texture [[texture(0)]], sampler u_sampler [[sampler(0)]])
+{
+    main0_out out = {};
+    float4 _52 = u_texture.sample(u_sampler, in.in_var_TEXCOORD0);
+    uint _57 = uint(fast::clamp(rint(_52.x * 255.0), 0.0, 255.0));
+    bool _65;
+    if ((CopyUniforms.flags & 1u) != 0u)
+    {
+        _65 = _57 == 0u;
+    }
+    else
+    {
+        _65 = false;
+    }
+    if (_65)
+    {
+        discard_fragment();
+    }
+    uint _90;
+    if ((CopyUniforms.flags & 2u) != 0u)
+    {
+        uint _81 = (CopyUniforms.remapBits[_57 >> 4u][(_57 >> 2u) & 3u] >> (((_57 & 3u) * 8u) & 31u)) & 255u;
+        bool _87;
+        if ((CopyUniforms.flags & 4u) != 0u)
+        {
+            _87 = _81 == 0u;
+        }
+        else
+        {
+            _87 = false;
+        }
+        if (_87)
+        {
+            discard_fragment();
+        }
+        _90 = _81;
+    }
+    else
+    {
+        _90 = _57;
+    }
+    float _92 = float(_90) * 0.0039215688593685626983642578125;
+    out.out_var_SV_Target = float4(_92, _92, _92, float(_90 != 0u)) * in.in_var_COLOR0;
+    return out;
+}
+
+)MSL";
+static const unsigned int copy_frag_msl_size = sizeof(copy_frag_msl) - 1;
+static const char shape_frag_msl[] = R"MSL(#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct type_ShapeUniforms
+{
+    uint flags;
+    uint fadeCount;
+    uint pad0;
+    uint pad1;
+    uint4 fadeBits[16];
+    uint4 ghostLookupBits[16];
+    uint4 ghostTableBits[64];
+};
+
+struct main0_out
+{
+    float4 out_var_SV_Target [[color(0)]];
+};
+
+struct main0_in
+{
+    float4 in_var_COLOR0 [[user(locn0)]];
+    float2 in_var_TEXCOORD0 [[user(locn1)]];
+};
+
+fragment main0_out main0(main0_in in [[stage_in]], constant type_ShapeUniforms& ShapeUniforms [[buffer(0)]], texture2d<float> u_texture [[texture(0)]], texture2d<float> u_dest [[texture(1)]], sampler u_sampler [[sampler(0)]], sampler u_dest_sampler [[sampler(1)]])
+{
+    main0_out out = {};
+    float4 _61 = u_texture.sample(u_sampler, in.in_var_TEXCOORD0);
+    uint _66 = uint(fast::clamp(rint(_61.x * 255.0), 0.0, 255.0));
+    bool _74;
+    if ((ShapeUniforms.flags & 1u) != 0u)
+    {
+        _74 = _66 == 0u;
+    }
+    else
+    {
+        _74 = false;
+    }
+    if (_74)
+    {
+        discard_fragment();
+    }
+    uint _117;
+    if ((ShapeUniforms.flags & 2u) != 0u)
+    {
+        uint _81 = _66 >> 2u;
+        uint _90 = (ShapeUniforms.ghostLookupBits[_81 >> 2u][_81 & 3u] >> (((_66 & 3u) * 8u) & 31u)) & 255u;
+        uint _116;
+        if (_90 != 255u)
+        {
+            uint _105 = uint(fast::clamp(rint(u_dest.sample(u_dest_sampler, (in.in_var_TEXCOORD0 * 0.5)).x * 255.0), 0.0, 255.0)) + (_90 * 256u);
+            _116 = (ShapeUniforms.ghostTableBits[_105 >> 4u][(_105 >> 2u) & 3u] >> (((_105 & 3u) * 8u) & 31u)) & 255u;
+        }
+        else
+        {
+            _116 = _66;
+        }
+        _117 = _116;
+    }
+    else
+    {
+        _117 = _66;
+    }
+    uint _141;
+    if ((ShapeUniforms.flags & 4u) != 0u)
+    {
+        uint _123;
+        _123 = _117;
+        for (uint _126 = 0u; _126 < ShapeUniforms.fadeCount; )
+        {
+            uint _132 = _123 >> 2u;
+            _123 = (ShapeUniforms.fadeBits[_132 >> 2u][_132 & 3u] >> (((_123 & 3u) * 8u) & 31u)) & 255u;
+            _126++;
+            continue;
+        }
+        _141 = _123;
+    }
+    else
+    {
+        _141 = _117;
+    }
+    float _143 = float(_141) * 0.0039215688593685626983642578125;
+    out.out_var_SV_Target = float4(_143, _143, _143, float(_141 != 0u)) * in.in_var_COLOR0;
+    return out;
+}
+
+)MSL";
+static const unsigned int shape_frag_msl_size = sizeof(shape_frag_msl) - 1;
+
 #endif
