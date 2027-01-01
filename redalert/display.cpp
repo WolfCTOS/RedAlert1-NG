@@ -1244,13 +1244,15 @@ bool DisplayClass::Scroll_Map(DirType facing, int& distance, bool really)
         if (crude == FACING_NE)
             facing = DIR_E;
     }
-    if (Coord_X(DesiredTacticalCoord) + TacLeptonWidth == Cell_To_Lepton(MapCellX + MapCellWidth) && crude != FACING_E) {
+    if (Coord_X(DesiredTacticalCoord) + TacLeptonWidth == Cell_To_Lepton(MapCellX + MapCellWidth)
+        && crude != FACING_E) {
         if (crude == FACING_NE)
             facing = DIR_N;
         if (crude == FACING_SE)
             facing = DIR_S;
     }
-    if (Coord_Y(DesiredTacticalCoord) + TacLeptonHeight == Cell_To_Lepton(MapCellY + MapCellHeight) && crude != FACING_S) {
+    if (Coord_Y(DesiredTacticalCoord) + TacLeptonHeight == Cell_To_Lepton(MapCellY + MapCellHeight)
+        && crude != FACING_S) {
         if (crude == FACING_SE)
             facing = DIR_E;
         if (crude == FACING_SW)

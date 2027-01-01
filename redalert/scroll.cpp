@@ -117,7 +117,7 @@ void ScrollClass::Start_Scroll_Coast(int x, int y)
 /* Steps from the scroll tables are paced off the clock, as in OpenTS, rather than off the
 ** number of input polls, so that scrolling does not grow faster on fast computers.
 */
-#define SCROLL_STEPS_PER_SECOND TIMER_SECOND
+#define SCROLL_STEPS_PER_SECOND   TIMER_SECOND
 #define MAX_SCROLL_STEPS_PER_POLL 1.0
 
 static unsigned int LastScrollPollTick = 0;
