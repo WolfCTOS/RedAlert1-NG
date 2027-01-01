@@ -88,6 +88,8 @@
 #include "function.h"
 #include "beacon.h"
 #include "hotkeys.h"
+#include "planning.h"
+#include "planview.h"
 #include "spawner.h"
 #include "vortex.h"
 #include "xpipe.h"
@@ -2333,6 +2335,7 @@ void DisplayClass::Draw_It(bool forced)
                 TacPixelX, TacPixelY + mapbottom, TacPixelX + viewright - 1, TacPixelY + viewbottom - 1, BLACK);
         }
 
+        Plan_View_Draw();
         Beacon_Draw();
         End_Zoomed_Draw();
 #endif
@@ -3632,6 +3635,7 @@ void DisplayClass::Mouse_Right_Press(void)
 {
 #ifndef REMASTER_BUILD
     Beacon_Deselect();
+    Plan_View_Deselect();
     if (Beacon_Is_Placing()) {
         Beacon_Cancel_Placement();
         Set_Default_Mouse(MOUSE_NORMAL, Map.IsSmall);
@@ -4020,12 +4024,23 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
 {
 #ifndef REMASTER_BUILD
     /*
+    ** A click on the battlefield can hit a node of the player's own routes, but only while
+    ** waypoint mode is on and the click is not a drag.
+    */
+    bool const tactical_click = !wsmall && !IsRubberBand && !IsRepairMode && !IsSellMode
+        && IsTargettingMode == SPC_NONE && PendingObjectPtr == NULL && PendingObject == NULL
+        && !Debug_Map && !Beacon_Is_Placing();
+    if (tactical_click && Plan_Is_Active() && Plan_View_Handle_Click(cell, object)) {
+        IsTentative = false;
+        return;
+    }
+    Plan_View_Deselect();
+
+    /*
     ** A plain click can select one of the player's own beacons. Every other click deselects it
     ** again.
     */
-    bool const beacon_click = !wsmall && object == NULL && CurrentObject.Count() == 0 && action == ACTION_NONE
-        && !IsRubberBand && !IsRepairMode && !IsSellMode && IsTargettingMode == SPC_NONE
-        && PendingObjectPtr == NULL && PendingObject == NULL && !Debug_Map && !Beacon_Is_Placing();
+    bool const beacon_click = tactical_click && object == NULL && CurrentObject.Count() == 0 && action == ACTION_NONE;
     if (!beacon_click || !Beacon_Select(cell)) {
         Beacon_Deselect();
     }

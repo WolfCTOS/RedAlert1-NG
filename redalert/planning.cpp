@@ -12,6 +12,7 @@
 
 #include "function.h"
 #include "planning.h"
+#include "planview.h"
 #include "hotkeys.h"
 #include "options.h"
 #include "common/pipe.h"
@@ -126,6 +127,7 @@ void Plan_Clear(void)
     PlanUsed = false;
     PlanRefused = false;
     PlanRefuseFrame = -1;
+    Plan_View_Clear();
 }
 
 std::vector<PlanRoute> const& Plan_Routes(void)

@@ -16,6 +16,7 @@
 #include "hotkeys.h"
 #include "options.h"
 #include "planning.h"
+#include "planview.h"
 #include "spawner.h"
 #include "txtlabel.h"
 #include <chrono>
@@ -173,7 +174,7 @@ void Hotkey_Process(KeyNumType& input, KeyNumType key)
         break;
 
     case HOTKEY_DELETE:
-        if (!Beacon_Delete_Key()) {
+        if (!Plan_View_Delete_Key() && !Beacon_Delete_Key()) {
             return;
         }
         break;

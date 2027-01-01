@@ -103,6 +103,7 @@ set(REDALERT_SRC
     overlay.cpp
     planning.cpp
     planroute.cpp
+    planview.cpp
     power.cpp
     profile.cpp
     queue.cpp

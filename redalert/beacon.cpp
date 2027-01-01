@@ -51,7 +51,7 @@ static bool Is_Valid_House(HousesType house)
 /*
 ** Spectators and replay viewers look through PlayerPtr too.
 */
-static bool Is_Beacon_Visible(HousesType beaconHouse)
+bool Beacon_Is_Visible(HousesType beaconHouse)
 {
     if (PlayerPtr == NULL || !Is_Valid_House(beaconHouse)) {
         return false;
@@ -225,7 +225,7 @@ bool Beacon_Select(CELL cell)
         return false;
     }
     HousesType const own = PlayerPtr->Class->House;
-    if (!Is_Beacon_Visible(own)) {
+    if (!Beacon_Is_Visible(own)) {
         return false;
     }
 
@@ -290,7 +290,7 @@ void Beacon_Place_Event(HouseClass* sender, CELL cell)
     entry.Frames[entry.Count] = (uint32_t)Frame;
     entry.Count++;
 
-    if (!Is_Beacon_Visible(house)) {
+    if (!Beacon_Is_Visible(house)) {
         return;
     }
     Refresh_Beacon_Radar(cell);
@@ -322,7 +322,7 @@ void Beacon_Delete_Event(HouseClass* sender, CELL cell)
         return;
     }
 
-    bool const wasVisible = Is_Beacon_Visible(house);
+    bool const wasVisible = Beacon_Is_Visible(house);
     HouseBeaconsType& entry = HouseBeacons[house];
     for (int move = index; move < entry.Count - 1; move++) {
         entry.Cells[move] = entry.Cells[move + 1];
@@ -362,7 +362,7 @@ void Beacon_Draw(void)
     if (shapefile != NULL) {
         for (int h = HOUSE_FIRST; h < HOUSE_COUNT; h++) {
             HousesType const houseType = (HousesType)h;
-            if (!Is_Beacon_Visible(houseType)) {
+            if (!Beacon_Is_Visible(houseType)) {
                 continue;
             }
             HouseClass* house = HouseClass::As_Pointer(houseType);
@@ -390,7 +390,7 @@ void Beacon_Draw(void)
         }
     }
 
-    if (HasSelection && Is_Beacon_Visible(SelectedHouse)) {
+    if (HasSelection && Beacon_Is_Visible(SelectedHouse)) {
         HouseClass* house = HouseClass::As_Pointer(SelectedHouse);
         if (house != NULL) {
             COORDINATE const coord = Coord_Whole(Cell_Coord(SelectedCell));
@@ -414,7 +414,7 @@ void Beacon_Flag_AI(void)
     for (int h = HOUSE_FIRST; h < HOUSE_COUNT; h++) {
         HousesType const houseType = (HousesType)h;
         HouseBeaconsType const& entry = HouseBeacons[h];
-        bool const is_visible = Is_Beacon_Visible(houseType);
+        bool const is_visible = Beacon_Is_Visible(houseType);
 
         /*
         ** Beacons appear or disappear when an alliance changes or a player is defeated.
@@ -479,7 +479,7 @@ bool Beacon_Radar_Color(CELL cell, unsigned char& color)
 {
     for (int h = HOUSE_FIRST; h < HOUSE_COUNT; h++) {
         HousesType const houseType = (HousesType)h;
-        if (!Is_Beacon_Visible(houseType)) {
+        if (!Beacon_Is_Visible(houseType)) {
             continue;
         }
         HouseBeaconsType const& entry = HouseBeacons[h];

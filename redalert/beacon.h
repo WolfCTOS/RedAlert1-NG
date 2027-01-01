@@ -25,6 +25,7 @@ class Straw;
 ** Beacons of the players in a network game. They are only shown and saved, and are not part of
 ** the game rules.
 */
+bool Beacon_Is_Visible(HousesType house);
 void Beacon_Clear(void);
 void Beacon_Toggle_Placement(void);
 bool Beacon_Is_Placing(void);

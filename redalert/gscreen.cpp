@@ -47,6 +47,7 @@
 #include "function.h"
 #include "beacon.h"
 #include "hotkeys.h"
+#include "planview.h"
 #include "replaybar.h"
 
 GadgetClass* GScreenClass::Buttons = 0;
@@ -373,6 +374,7 @@ void GScreenClass::Render(void)
     */
     Hotkey_Follow_AI();
     Beacon_Flag_AI();
+    Plan_View_Flag_AI();
 #endif
 
     // This is unnessasary surely?	ST - 10/16/96 2:30PM
