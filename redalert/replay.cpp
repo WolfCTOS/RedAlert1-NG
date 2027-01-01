@@ -632,8 +632,7 @@ bool Open_Replay_Frames(char const* filename)
     ZipEntriesType entries;
     ReplayHeaderType header;
     if (!FrameFile.Is_Available() || !FrameFile.Open(READ) || !Read_Header(FrameFile, entries, header)
-        || !Read_Playback_Entry(FrameFile, entries, REPLAY_ENTRY, FrameData)
-        || FrameData.size() <= sizeof(header)) {
+        || !Read_Playback_Entry(FrameFile, entries, REPLAY_ENTRY, FrameData) || FrameData.size() <= sizeof(header)) {
         FrameFile.Close();
         return false;
     }

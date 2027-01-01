@@ -1951,7 +1951,8 @@ static void Send_FrameSync(ConnManClass* net, int cmd_count)
     // for network, it sends to everyone we're connected to.
     //------------------------------------------------------------------------
 
-    net->Send_Private_Message(&packet, (offsetof(EventClass, Data) + size_of(EventClass, Data.FrameInfo)), Spawner.IsRollback ? 1 : 0);
+    net->Send_Private_Message(
+        &packet, (offsetof(EventClass, Data) + size_of(EventClass, Data.FrameInfo)), Spawner.IsRollback ? 1 : 0);
 
     return;
 
@@ -3858,7 +3859,7 @@ void Rollback_Queue_Capture_Local(std::vector<EventClass>& events)
     }
 }
 
-void Rollback_Queue_Execute_Frame(int frame, std::vector<std::vector<EventClass> > const& events)
+void Rollback_Queue_Execute_Frame(int frame, std::vector<std::vector<EventClass>> const& events)
 {
     Frame = frame;
     DoList.Init();
@@ -3894,7 +3895,10 @@ unsigned int Rollback_Queue_Compute_CRC(void)
     return GameCRC;
 }
 
-void Rollback_Queue_Record_Frame(int frame, unsigned int crc, COORDINATE coord, std::vector<std::vector<EventClass> > const& events)
+void Rollback_Queue_Record_Frame(int frame,
+                                 unsigned int crc,
+                                 COORDINATE coord,
+                                 std::vector<std::vector<EventClass>> const& events)
 {
     if (!Session.Record) {
         return;

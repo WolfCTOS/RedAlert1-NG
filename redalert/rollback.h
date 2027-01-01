@@ -62,12 +62,12 @@ void Rollback_Playback_Test_Frame(void);
 ** and record a confirmed frame.
 */
 void Rollback_Queue_Capture_Local(std::vector<EventClass>& events);
-void Rollback_Queue_Execute_Frame(int frame, std::vector<std::vector<EventClass> > const& events);
+void Rollback_Queue_Execute_Frame(int frame, std::vector<std::vector<EventClass>> const& events);
 unsigned int Rollback_Queue_Compute_CRC(void);
 void Rollback_Queue_Record_Frame(int frame,
                                  unsigned int crc,
                                  COORDINATE coord,
-                                 std::vector<std::vector<EventClass> > const& events);
+                                 std::vector<std::vector<EventClass>> const& events);
 void Rollback_Queue_Stop_Game(void);
 
 #ifdef NETWORKING

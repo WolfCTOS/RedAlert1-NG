@@ -563,11 +563,10 @@ int SessionClass::Load(CCFileClass& file)
  *=========================================================================*/
 int SessionClass::Skip(CCFileClass& file)
 {
-    char ignored[sizeof(Type) + sizeof(CommProtocol) + sizeof(FrameSendRate) + sizeof(PrefColor)
-                  + sizeof(ColorIdx) + sizeof(House) + sizeof(NumPlayers) + sizeof(Options.Bases)
-                  + sizeof(Options.Credits) + sizeof(Options.Tiberium) + sizeof(Options.Goodies)
-                  + sizeof(Options.Ghosts) + sizeof(Options.UnitCount) + sizeof(Options.AIPlayers)
-                  + sizeof(ObiWan) + sizeof(EmergencySave)];
+    char ignored[sizeof(Type) + sizeof(CommProtocol) + sizeof(FrameSendRate) + sizeof(PrefColor) + sizeof(ColorIdx)
+                 + sizeof(House) + sizeof(NumPlayers) + sizeof(Options.Bases) + sizeof(Options.Credits)
+                 + sizeof(Options.Tiberium) + sizeof(Options.Goodies) + sizeof(Options.Ghosts)
+                 + sizeof(Options.UnitCount) + sizeof(Options.AIPlayers) + sizeof(ObiWan) + sizeof(EmergencySave)];
     int count;
 
     if (file.Read(ignored, sizeof(ignored)) != sizeof(ignored) || file.Read(&count, sizeof(count)) != sizeof(count)) {
