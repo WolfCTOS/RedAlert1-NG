@@ -987,6 +987,9 @@ static int Play_Sample_Handle(const void* sample, int priority, int volume, sign
             SoundImp_Stop_Sample(st->Imp);
         }
 
+        // Trackers are reused, so every sample sets its pan, including centred ones.
+        SoundImp_Set_Sample_Pan(st->Imp, panloc);
+
         while (SoundImp_Get_Sample_Free_Buffer_Count(st->Imp)) {
 
             int bytes_read = Sample_Copy(st,

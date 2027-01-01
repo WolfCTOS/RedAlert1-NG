@@ -35,6 +35,8 @@
 #ifndef OPTIONS_H
 #define OPTIONS_H
 
+#include "hotkeylookup.h"
+
 class OptionsClass
 {
 public:
@@ -160,6 +162,8 @@ public:
     */
     static KeyNumType KeyZoomIn;
     static KeyNumType KeyZoomOut;
+    static KeyNumType KeyShowCursor;
+    static KeyNumType HotkeyKeys[HOTKEY_COUNT];
 
     void Adjust_Palette(PaletteClass const& oldpal,
                         PaletteClass& newpal,

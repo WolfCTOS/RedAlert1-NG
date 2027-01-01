@@ -45,6 +45,9 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "beacon.h"
+#include "hotkeys.h"
+#include "planview.h"
 #include "replaybar.h"
 
 GadgetClass* GScreenClass::Buttons = 0;
@@ -365,6 +368,15 @@ void GScreenClass::Remove_A_Button(GadgetClass& gadget)
  *=============================================================================================*/
 void GScreenClass::Render(void)
 {
+#ifndef REMASTER_BUILD
+    /*
+    ** Runs every pass before the map is drawn, also when a replay plays and the input is skipped.
+    */
+    Hotkey_Follow_AI();
+    Beacon_Flag_AI();
+    Plan_View_Flag_AI();
+#endif
+
     // This is unnessasary surely?	ST - 10/16/96 2:30PM
     // if (Buttons && Buttons->Is_List_To_Redraw()) {
     //	IsToRedraw = true;
@@ -383,16 +395,6 @@ void GScreenClass::Render(void)
         if (Buttons)
             Buttons->Draw_All(false);
 
-#ifdef SCENARIO_EDITOR
-        /*
-        ** Draw the Editor's buttons
-        */
-        if (Debug_Map) {
-            if (Buttons) {
-                Buttons->Draw_All();
-            }
-        }
-#endif
         /*
         ** Draw the multiplayer message system to the Hidpage at this point.
         ** This way, they'll Blit along with the rest of the map.

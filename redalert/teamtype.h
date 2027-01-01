@@ -76,14 +76,13 @@ class TechnoTypeClass;
 class TeamMissionClass
 {
 public:
-#if defined(CHEAT_KEYS) || defined(SCENARIO_EDITOR)
+#ifdef CHEAT_KEYS
     char const* Description(int index) const;
     operator const char*() const
     {
         return (Description(0));
     };
 #endif
-    void Draw_It(int index, int x, int y, int width, int height, bool selected, TextPrintType flags);
 
     TeamMissionType Mission; // Mission type.
     union
@@ -182,21 +181,11 @@ public:
     /*
     **	Utility routines
     */
-    void Draw_It(int index, int x, int y, int width, int height, bool selected, TextPrintType flags) const;
     static char const* Name_From_Mission(TeamMissionType order);
     static TeamMissionType Mission_From_Name(char const* name);
     static TeamTypeClass const*
     Suggested_New_Team(HouseClass* house, bool alerted);
     static TeamTypeClass* From_Name(char const* name);
-    bool Edit(void);
-#if defined(CHEAT_KEYS) || defined(SCENARIO_EDITOR)
-    char const* Member_Description(void) const;
-    char const* Description(void) const;
-    operator const char*(void) const
-    {
-        return (Description());
-    };
-#endif
 
     /*
     **	If this teamtype object is active, then this flag will be true.

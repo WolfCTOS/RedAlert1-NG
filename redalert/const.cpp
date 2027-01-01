@@ -35,7 +35,7 @@
 #include "function.h"
 
 /***************************************************************************
-**	These are the access passwords used to activate cheat mode, editor mode,
+**	These are the access passwords used to activate cheat mode
 **	and special game options.
 */
 unsigned int const PlayCodes[] = {0xE0792D6D, // Dwight Okahara
@@ -56,13 +56,6 @@ unsigned int const CheatCodes[] = {0xA0E2AB53, // Joseph Hewitt
                                    0x0E07B213, // Steve Tall
                                    0L};
 
-unsigned int const EditorCodes[] = {0xA2C09326, // Erik Yeo
-                                    0x1F944BB3, // Mike Lightner
-                                    0xDE07154D, // Adam Isgreen
-                                    0x0E07B213, // Steve Tall
-                                    0x16B170B1, // Joe Bostic
-                                    0L};
-
 /***********************************************************************************************
 **	Unit order names. These names correspond to the player selectable orders
 **	a unit can have. The system initiated orders have no use for the ASCII name
@@ -76,16 +69,6 @@ char const* Missions[MISSION_COUNT] = {"Sleep",   "Attack", "Move",    "QMove", 
 /***************************************************************************
 **	Special weapon names.
 */
-#ifdef SCENARIO_EDITOR
-char const* const SpecialWeaponName[SPC_COUNT] = {"Sonar Pulse",
-                                                  "Nuclear Missile",
-                                                  "Chronosphere",
-                                                  "Parachute Bomb",
-                                                  "Paratroopers",
-                                                  "Recon Plane",
-                                                  "Iron Curtain",
-                                                  "GPS Satellite"};
-#endif
 int const SpecialWeaponHelp[SPC_COUNT] = {TXT_SONAR_PULSE,
                                           TXT_NUCLEAR_BOMB,
                                           TXT_CHRONOSHIFT,

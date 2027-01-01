@@ -66,7 +66,7 @@
  ** Name:					name of player wanting to join								  * PlayerInfo: player's
  *requested house, color, & version range		  * NET_CONFIRM_JOIN
  ** PlayerInfo:			approves player's house & color								  * NET_REJECT_JOIN
- ** Reject.Why:			tells why we got rejected										  * NET_GAME_OPTIONS
+ ** Reject.Why:			tells why we got rejected										  * NET_LOBBY_STATE
  ** ScenarioInfo:		info about scenario												  * NET_SIGN_OFF
  ** Name:					name of player signing off										  * NET_PING
  ** (no other data)																			  * NET_GO
@@ -100,7 +100,9 @@
 #include "cheklist.h"
 #include "drop.h"
 #include "edit.h"
+#include "lobby.h"
 #include "msgbox.h"
+#include "netlobby.h"
 #include "statbtn.h"
 #include "textbtn.h"
 
@@ -490,7 +492,7 @@ void Destroy_Connection(int id, int error)
 
     if (error != 0) {
         Spawner.On_Connection_Lost((HousesType)id);
-        if (error == 1 && Spawner.IsActive) {
+        if (error == 1 && Spawner.IsClientGame) {
             Write_Map_Snapshot();
         }
     }
@@ -624,7 +626,7 @@ bool Remote_Connect(void)
             Session.NetStealth = stealth;
             Session.NetOpen = 0;
 
-            return (true);
+            return (Start_Lobby_Game());
         }
 
         //.....................................................................
@@ -640,7 +642,7 @@ bool Remote_Connect(void)
                 Session.NetStealth = stealth;
                 Session.NetOpen = 0;
 
-                return (true);
+                return (Start_Lobby_Game());
             } else {
                 continue;
             }
@@ -2744,11 +2746,11 @@ Send_Join_Queries(int curgame, JoinStateType joinstate, int gamenow, int playern
  * This routine sets the globals 																				  *
  *		Session.House					(from NET_CONFIRM_JOIN)													  *
  *		Session.ColorIdx				(from NET_CONFIRM_JOIN)													  *
- *		Session.Options.Bases		(from NET_GAME_OPTIONS)													  *
- *		Session.Options.Tiberium	(from NET_GAME_OPTIONS)													  *
- *		Session.Options.Goodies		(from NET_GAME_OPTIONS)													  *
- *		Session.Options.Ghosts		(from NET_GAME_OPTIONS)													  *
- *		ScenarioIdx				(from NET_GAME_OPTIONS; -1 = scenario not found)						  *
+ *		Session.Options.Bases		(from NET_LOBBY_STATE)													  *
+ *		Session.Options.Tiberium	(from NET_LOBBY_STATE)													  *
+ *		Session.Options.Goodies		(from NET_LOBBY_STATE)													  *
+ *		Session.Options.Ghosts		(from NET_LOBBY_STATE)													  *
+ *		ScenarioIdx				(from NET_LOBBY_STATE; -1 = scenario not found)						  *
  *                                                                         						  *
  * INPUT:                                                                  						  *
  *		joinstate		current state of Join Dialog															  *
@@ -3028,6 +3030,9 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
             Session.House = (HousesType)Session.GPacket.PlayerInfo.House;
             Session.ColorIdx = Session.GPacket.PlayerInfo.Color;
 
+            Session.HostAddress = Session.GAddress;
+            Lobby.Clear();
+
             (*joinstate) = JOIN_CONFIRMED;
             retcode = EV_STATE_CHANGE;
         }
@@ -3086,71 +3091,56 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
     }
 
     //------------------------------------------------------------------------
-    //	NET_GAME_OPTIONS: The game owner has changed the game options & is
-    // sending us the new values.
+    //	NET_LOBBY_STATE: The game owner is sending us the players and the game
+    // options.
     //------------------------------------------------------------------------
-    else if (Session.GPacket.Command == NET_GAME_OPTIONS) {
-        if ((*joinstate) == JOIN_CONFIRMED || (*joinstate) == JOIN_WAIT_CONFIRM) {
-            Session.Options.Credits = Session.GPacket.ScenarioInfo.Credits;
-            Session.Options.Bases = Session.GPacket.ScenarioInfo.IsBases;
-            Session.Options.Tiberium = Session.GPacket.ScenarioInfo.IsTiberium;
-            Session.Options.Goodies = Session.GPacket.ScenarioInfo.IsGoodies;
-            //			Session.Options.Ghosts = Session.GPacket.ScenarioInfo.IsGhosties;
-            Session.Options.AIPlayers = Session.GPacket.ScenarioInfo.AIPlayers;
-            BuildLevel = Session.GPacket.ScenarioInfo.BuildLevel;
-            Session.Options.UnitCount = Session.GPacket.ScenarioInfo.UnitCount;
-            Seed = Session.GPacket.ScenarioInfo.Seed;
-            Special = Session.GPacket.ScenarioInfo.Special;
-            Options.GameSpeed = Session.GPacket.ScenarioInfo.GameSpeed;
+    else if (Session.GPacket.Command == NET_LOBBY_STATE) {
+        if ((*joinstate) == JOIN_CONFIRMED && Session.GAddress == Session.HostAddress
+            && Receive_Lobby_State(Session.GPacket, Session.GPacketlen)) {
+            LobbySettings const& settings = Lobby.Settings();
 
-#ifdef FIXIT_VERSION_3
-            //	Guest receives game version number from host.
-            //	Added to the transmitted version number is a bit indicating presence of Aftermath expansion.
-            unsigned int lVersion = Session.GPacket.ScenarioInfo.Version & ~0x80000000; //	Actual version number.
-            Session.CommProtocol = VerNum.Version_Protocol(lVersion);
-            bAftermathMultiplayer = Session.GPacket.ScenarioInfo.Version & 0x80000000;
-//			if( bAftermathMultiplayer )
-//				debugprint( "Guest hears host say 'This is an Aftermath game'\n" );
-//			else
-//				debugprint( "Guest hears host say 'This is NOT an Aftermath game'\n" );
-#else
-            Session.CommProtocol = VerNum.Version_Protocol(Session.GPacket.ScenarioInfo.Version);
-            PlayingAgainstVersion = Session.GPacket.ScenarioInfo.Version;
-#endif
-
-            if (Session.Options.Tiberium) {
-                Special.IsTGrowth = 1;
-                Rule.IsTGrowth = 1;
-                Special.IsTSpread = 1;
-                Rule.IsTSpread = 1;
-            } else {
-                Special.IsTGrowth = 0;
-                Rule.IsTGrowth = 0;
-                Special.IsTSpread = 0;
-                Rule.IsTSpread = 0;
-            }
+            Session.Options.Credits = settings.Credits;
+            Session.Options.Bases = (settings.Options & LOBBY_BASES) != 0;
+            Session.Options.Tiberium = (settings.Options & LOBBY_ORE_REGENERATES) != 0;
+            Session.Options.Goodies = (settings.Options & LOBBY_CRATES) != 0;
+            Session.Options.AIPlayers = Lobby.Computer_Count();
+            BuildLevel = settings.TechLevel;
+            Session.Options.UnitCount = settings.UnitCount;
+            Seed = settings.Seed;
+            Special.Bitfield = settings.Special;
+            Options.GameSpeed = settings.GameSpeed;
+            Session.CommProtocol = VerNum.Version_Protocol(settings.Version);
+            bAftermathMultiplayer = (settings.Options & LOBBY_AFTERMATH) != 0;
 
             /*...............................................................
             Copy the information about the scenario that the host wants to
-            play so ee can request this scenario from the host if we don't
+            play so we can request this scenario from the host if we don't
             have it locally.
             ...............................................................*/
-            strcpy(Session.Options.ScenarioDescription, Session.GPacket.ScenarioInfo.Scenario);
-            strcpy(Session.ScenarioFileName, Session.GPacket.ScenarioInfo.ShortFileName);
-#ifdef WOLAPI_INTEGRATION
+            strcpy(Session.Options.ScenarioDescription, settings.Description);
+            strcpy(Session.ScenarioFileName, settings.Filename);
             strncpy(Session.ScenarioDigest,
-                    (char*)Session.GPacket.ScenarioInfo.FileDigest,
-                    sizeof(Session.GPacket.ScenarioInfo.FileDigest));
-#else
-            strncpy(Session.ScenarioDigest,
-                    (char*)Session.GPacket.ScenarioInfo.FileDigest,
+                    settings.Digest,
                     sizeof(Session.ScenarioDigest) - 1);
             Session.ScenarioDigest[sizeof(Session.ScenarioDigest) - 1] = '\0';
-#endif
-            Session.ScenarioIsOfficial = Session.GPacket.ScenarioInfo.OfficialScenario;
-            Session.ScenarioFileLength = Session.GPacket.ScenarioInfo.FileLength;
+            Session.ScenarioIsOfficial = settings.IsOfficial;
+            Session.ScenarioFileLength = settings.FileLength;
 
             retcode = EV_GAME_OPTIONS;
+        }
+
+        //.....................................................................
+        // The game owner can give a player another color
+        //.....................................................................
+        if ((*joinstate) == JOIN_CONFIRMED) {
+            for (i = 0; i < Session.Players.Count() && i < playerlist->Count(); i++) {
+                PlayerColorType color = Session.Players[i]->Player.Color;
+                RemapControlType* remap = &ColorRemaps[color == PCOLOR_DIALOG_BLUE ? PCOLOR_REALLY_BLUE : color];
+                if (playerlist->Colors[i] != remap) {
+                    playerlist->Colors[i] = remap;
+                    playerlist->Flag_To_Redraw();
+                }
+            }
         }
     }
 
@@ -3264,11 +3254,11 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
     //	NET_GO: The game's owner is signalling us to start playing.
     //------------------------------------------------------------------------
     else if (Session.GPacket.Command == NET_GO) {
-        if ((*joinstate) == JOIN_CONFIRMED) {
+        if ((*joinstate) == JOIN_CONFIRMED && Session.GAddress == Session.HostAddress && Lobby.Get_Revision() != 0
+            && Session.GPacket.ResponseTime.LobbyRevision == Lobby.Get_Revision()) {
             Session.MaxAhead = Session.GPacket.ResponseTime.OneWay;
             (*joinstate) = JOIN_GAME_START;
             retcode = EV_STATE_CHANGE;
-            Session.HostAddress = Session.GAddress;
         }
     }
 
@@ -3434,6 +3424,11 @@ static int Net_New_Dialog(void)
         NUM_MESSAGES = 10
     } NumMessagesType;
 
+    enum
+    {
+        LOBBY_START_TIMEOUT = 600 // ticks to wait for a player that isn't ready
+    };
+
     //------------------------------------------------------------------------
     //	Dialog & button dimensions
     //------------------------------------------------------------------------
@@ -3553,6 +3548,8 @@ static int Net_New_Dialog(void)
     KeyNumType input;
 
     int transmit; // 1 = re-transmit new game options
+    bool is_starting = false;       // waiting until all players are ready to start
+    unsigned int start_timer = 0;   // when we started waiting
 
     int ok_timer = 0; // for timing OK button
     int index;        // index for rejecting a player
@@ -3807,6 +3804,7 @@ static int Net_New_Dialog(void)
     who->Player.House = Session.House;
     who->Player.Color = Session.ColorIdx;
     Session.Players.Add(who);
+    Host_Lobby();
     Load_Title_Page(true);
     CCPalette.Set(); // GamePalette.Set();
 
@@ -4171,8 +4169,8 @@ static int Net_New_Dialog(void)
             //...............................................................
             if (Session.Players.Count() > 1) {
                 //				if (Session.Players.Count() + Session.Options.AIPlayers > 1 ) {
-                rc = true;
-                process = false;
+                is_starting = true;
+                start_timer = TickCount;
             } else {
                 Session.Messages.Add_Message(NULL, 0, (char*)Text_String(TXT_ONLY_ONE), PCOLOR_BROWN, TPF_TEXT, 1200);
                 Sound_Effect(VOC_SYS_ERROR);
@@ -4375,64 +4373,32 @@ static int Net_New_Dialog(void)
         }
 
         //.....................................................................
-        //	If our Transmit flag is set, we need to send out a game option packet
-        // Don't send it to myself.
+        //	If our Transmit flag is set, the players need the new game options
         //.....................................................................
         if (transmit) {
-            for (i = 1; i < Session.Players.Count(); i++) {
-                memset(&Session.GPacket, 0, sizeof(GlobalPacketType));
-
-                Session.GPacket.Command = NET_GAME_OPTIONS;
-
-                /*
-                ** Set up the scenario info so the remote player can match the scenario on his machine
-                ** or request a download if it doesnt exist
-                */
-                strcpy(Session.GPacket.ScenarioInfo.Scenario,
-                       Session.Scenarios[Session.Options.ScenarioIndex]->Description());
-                CCFileClass file(Session.Scenarios[Session.Options.ScenarioIndex]->Get_Filename());
-                Session.GPacket.ScenarioInfo.FileLength = file.Size();
-#ifdef WOLAPI_INTEGRATION
-                strcpy(Session.GPacket.ScenarioInfo.ShortFileName,
-                       Session.Scenarios[Session.Options.ScenarioIndex]->Get_Filename());
-#else
-                strncpy(Session.GPacket.ScenarioInfo.ShortFileName,
-                        Session.Scenarios[Session.Options.ScenarioIndex]->Get_Filename(),
-                        sizeof(Session.GPacket.ScenarioInfo.ShortFileName));
-#endif
-                File_Fingerprint(Session.Scenarios[Session.Options.ScenarioIndex]->Get_Filename(),
-                                 (char*)Session.GPacket.ScenarioInfo.FileDigest);
-                Session.GPacket.ScenarioInfo.OfficialScenario =
-                    Session.Scenarios[Session.Options.ScenarioIndex]->Get_Official();
-
-                Session.GPacket.ScenarioInfo.Credits = Session.Options.Credits;
-                Session.GPacket.ScenarioInfo.IsBases = Session.Options.Bases;
-                Session.GPacket.ScenarioInfo.IsTiberium = Session.Options.Tiberium;
-                Session.GPacket.ScenarioInfo.IsGoodies = Session.Options.Goodies;
-                Session.GPacket.ScenarioInfo.BuildLevel = BuildLevel;
-                Session.GPacket.ScenarioInfo.UnitCount = Session.Options.UnitCount;
-                Session.GPacket.ScenarioInfo.AIPlayers = Session.Options.AIPlayers;
-                Session.GPacket.ScenarioInfo.Seed = Seed;
-                Session.GPacket.ScenarioInfo.Special = Special;
-                Session.GPacket.ScenarioInfo.GameSpeed = Options.GameSpeed;
-#ifdef FIXIT_VERSION_3
-                Session.GPacket.ScenarioInfo.Version = VerNum.Get_Clipped_Version();
-                //	Host encodes whether or not this is an Aftermath game in the highest bit.
-                if (bAftermathMultiplayer) {
-                    //					debugprint( "Host tells guests 'This is an Aftermath game'\n" );
-                    Session.GPacket.ScenarioInfo.Version = VerNum.Get_Clipped_Version() | 0x80000000;
-                } else {
-                    //					debugprint( "Host tells guests 'This is NOT an Aftermath game'\n" );
-                    Session.GPacket.ScenarioInfo.Version = VerNum.Get_Clipped_Version();
-                }
-#else
-                Session.GPacket.ScenarioInfo.Version = VerNum.Get_Clipped_Version();
-#endif
-
-                Ipx.Send_Global_Message(&Session.GPacket, sizeof(GlobalPacketType), 1, &(Session.Players[i]->Address));
-            }
+            Update_Hosted_Lobby();
             Sound_Effect(VOC_OPTIONS_CHANGED);
             transmit = 0;
+        }
+        Send_Lobby();
+
+        //.....................................................................
+        //	Start the game once every player has the latest options
+        //.....................................................................
+        if (is_starting) {
+            char const* waiting_for = Lobby.Waiting_For();
+            if (Session.Players.Count() < 2) {
+                is_starting = false;
+            } else if (waiting_for == NULL) {
+                rc = true;
+                process = false;
+            } else if (TickCount - start_timer > LOBBY_START_TIMEOUT) {
+                is_starting = false;
+                snprintf(txt, sizeof(txt), "%s %s", Text_String(TXT_WAITING_FOR_CONNECTIONS), waiting_for);
+                Session.Messages.Add_Message(NULL, 0, txt, PCOLOR_BROWN, TPF_TEXT, 1200);
+                Sound_Effect(VOC_SYS_ERROR);
+                display = REDRAW_MESSAGE;
+            }
         }
 
         //.....................................................................
@@ -4499,6 +4465,7 @@ static int Net_New_Dialog(void)
         else
             Session.GPacket.Command = NET_GO;
         Session.GPacket.ResponseTime.OneWay = Session.MaxAhead;
+        Session.GPacket.ResponseTime.LobbyRevision = Lobby.Get_Revision();
         for (i = 1; i < Session.Players.Count(); i++) {
             Ipx.Send_Global_Message(&Session.GPacket, sizeof(GlobalPacketType), 1, &(Session.Players[i]->Address));
         }
@@ -4691,7 +4658,7 @@ static JoinEventType Get_NewGame_Responses(ColorListClass* playerlist, int* colo
         //.....................................................................
         // If his name is the same as mine, treat it like a duplicate name
         //.....................................................................
-        if (!strcmp(Session.Players[0]->Name, Session.GPacket.Name)) {
+        if (!strcmp(Session.Players[0]->Name, Session.GPacket.Name) || Session.GPacket.Name[0] == '\0') {
             found = 1;
         }
 
@@ -4904,6 +4871,13 @@ static JoinEventType Get_NewGame_Responses(ColorListClass* playerlist, int* colo
                 break;
             }
         }
+    }
+
+    //------------------------------------------------------------------------
+    //	NET_LOBBY_REQUEST: A player confirms the game options
+    //------------------------------------------------------------------------
+    else if (Session.GPacket.Command == NET_LOBBY_REQUEST) {
+        Receive_Lobby_Request(Session.GPacket, Session.GPacketlen, Session.GAddress);
     }
 
     //------------------------------------------------------------------------

@@ -131,6 +131,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "hotkeys.h"
 #include "spawner.h"
 #include "vortex.h"
 #include "rules.h"
@@ -1929,6 +1930,17 @@ void HouseClass::Super_Weapon_Handler(void)
 void HouseClass::Attacked(BuildingClass* source)
 {
     assert(Houses.ID(this) == ID);
+
+#ifndef REMASTER_BUILD
+#ifdef FIXIT_BASE_ANNOUNCE
+    if (source != NULL
+        && ((Session.Type == GAME_NORMAL && IsPlayerControl) || PlayerPtr->Class->House == Class->House)) {
+#else
+    if (source != NULL && PlayerPtr->Class->House == Class->House) {
+#endif
+        Hotkey_Add_Radar_Event(Coord_Cell(source->Center_Coord()));
+    }
+#endif
 
 #ifdef FIXIT_BASE_ANNOUNCE
     if (SpeakAttackDelay == 0
@@ -7585,6 +7597,21 @@ void HouseClass::Read_INI(CCINIClass& ini)
         p->IsPlayerControl = ini.Get_Bool(hname, "PlayerControl", false);
 
         /*
+        **	A scenario can give a house another color, and let it act like another country. The houses of
+        **	the players in a multiplayer game get these from the player.
+        */
+        int color = ini.Get_Int(hname, "Color", ini.Get_Int(hname, "Colour", p->RemapColor));
+        if (color >= PCOLOR_FIRST && color < PCOLOR_COUNT) {
+            p->RemapColor = (PlayerColorType)color;
+        }
+        char text[32];
+        ini.Get_String(hname, "Country", "", text, sizeof(text));
+        int country = isdigit((unsigned char)text[0]) ? atoi(text) : HouseTypeClass::From_Name(text);
+        if (country >= HOUSE_FIRST && country < HOUSE_COUNT) {
+            p->ActLike = (HousesType)country;
+        }
+
+        /*
         **	All houses are allied with the neutral house, unless the scenario turns that off.
         */
         bool allyneutral = ini.Get_Bool(hname, "AllyTheNeutralHouse", true);
@@ -7669,6 +7696,14 @@ void HouseClass::Write_INI(CCINIClass& ini)
 
             if (p->IsPlayerControl != false && p != PlayerPtr) {
                 ini.Put_Bool(name, "PlayerControl", p->IsPlayerControl);
+            }
+
+            if (p->RemapColor != p->Class->RemapColor) {
+                ini.Put_Int(name, "Color", p->RemapColor);
+            }
+
+            if (p->ActLike != p->Class->House) {
+                ini.Put_Int(name, "Country", p->ActLike);
             }
 
             if (i != HOUSE_NEUTRAL && !p->Is_Ally(HOUSE_NEUTRAL)) {

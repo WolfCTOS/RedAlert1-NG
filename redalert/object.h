@@ -292,7 +292,6 @@ public:
 #ifdef CHEAT_KEYS
     virtual void Debug_Dump(MonoClass* mono) const;
 #endif
-    virtual void Move(FacingType);
 
     enum
     {
