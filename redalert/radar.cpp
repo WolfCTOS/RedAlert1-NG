@@ -67,6 +67,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "beacon.h"
 #include "spawner.h"
 
 // void const * RadarClass::CoverShape;
@@ -1083,6 +1084,17 @@ void RadarClass::Plot_Radar_Pixel(CELL cell)
                 Render_Infantry(cell, x, y, ZoomFactor);
             }
         }
+
+#ifndef REMASTER_BUILD
+        /*
+        ** A beacon shows on the radar in the color of its house, also in the shroud.
+        */
+        unsigned char beacon_color = BLACK;
+        if (Beacon_Radar_Color(cell, beacon_color)) {
+            LogicPage->Fill_Rect(x, y, x + ZoomFactor - 1, y + ZoomFactor - 1, beacon_color);
+        }
+#endif
+
         LogicPage->Unlock();
     }
 }

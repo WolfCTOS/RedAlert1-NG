@@ -38,7 +38,6 @@
 #include "mission.h"
 #include "target.h"
 
-class MapEditClass;
 class HouseClass;
 class WeaponTypeClass;
 
@@ -338,10 +337,6 @@ public:
     {
         return RadarIcon;
     };
-
-#ifdef SCENARIO_EDITOR
-    virtual void Display(int, int, WindowNumberType, HousesType) const {};
-#endif
 
     static void const* SelectShapes;
     static void const* PipShapes;
@@ -854,7 +849,6 @@ public:
     static StructType From_Name(char const* name);
     static void Init(TheaterType theater);
     static void One_Time(void);
-    static void Prep_For_Add(void);
 
     int Width(void) const;
     int Height(bool bib = false) const;
@@ -881,10 +875,6 @@ public:
     }
     virtual int Raw_Cost(void) const;
     bool Bib_And_Offset(SmudgeType& bib, CELL& cell) const;
-
-#ifdef SCENARIO_EDITOR
-    virtual void Display(int x, int y, WindowNumberType window, HousesType house) const;
-#endif
 
     /*
     **	Special overlay for the weapons factory.
@@ -1072,7 +1062,6 @@ public:
     static UnitTypeClass& As_Reference(UnitType type);
     static void Init(TheaterType){};
     static void One_Time(void);
-    static void Prep_For_Add(void);
 
     virtual bool Read_INI(CCINIClass& ini);
     virtual void Dimensions(int& width, int& height) const;
@@ -1081,10 +1070,6 @@ public:
     virtual int Max_Pips(void) const;
 
     void Turret_Adjust(DirType dir, int& x, int& y) const;
-
-#ifdef SCENARIO_EDITOR
-    virtual void Display(int x, int y, WindowNumberType window, HousesType house) const;
-#endif
 
     /*
     **	The animation stage list for harvester dumping into the refinery.
@@ -1182,7 +1167,6 @@ public:
     static VesselTypeClass& As_Reference(VesselType type);
     static void Init(TheaterType){};
     static void One_Time(void);
-    static void Prep_For_Add(void);
 
     virtual void Dimensions(int& width, int& height) const;
     virtual bool Create_And_Place(CELL cell, HousesType house) const;
@@ -1191,10 +1175,6 @@ public:
     virtual short const* Overlap_List(void) const;
 
     void Turret_Adjust(DirType dir, int& x, int& y) const;
-
-#ifdef SCENARIO_EDITOR
-    virtual void Display(int x, int y, WindowNumberType window, HousesType house) const;
-#endif
 };
 
 /***************************************************************************
@@ -1341,7 +1321,6 @@ public:
     static InfantryTypeClass& As_Reference(InfantryType type);
     static void Init(TheaterType){};
     static void One_Time(void);
-    static void Prep_For_Add(void);
 
     virtual bool Read_INI(CCINIClass& ini);
     virtual void Dimensions(int& width, int& height) const;
@@ -1349,10 +1328,6 @@ public:
     virtual ObjectClass* Create_One_Of(HouseClass* house) const;
     virtual short const* Occupy_List(bool placement = false) const;
     virtual int Full_Name(void) const;
-
-#ifdef SCENARIO_EDITOR
-    virtual void Display(int x, int y, WindowNumberType window, HousesType house) const;
-#endif
 };
 
 /****************************************************************************
@@ -1447,7 +1422,6 @@ public:
     static AircraftTypeClass& As_Reference(AircraftType a);
     static void Init(TheaterType){};
     static void One_Time(void);
-    static void Prep_For_Add(void);
 
     virtual void Dimensions(int& width, int& height) const;
     virtual bool Create_And_Place(CELL, HousesType) const;
@@ -1455,10 +1429,6 @@ public:
     virtual short const* Occupy_List(bool placement = false) const;
     virtual short const* Overlap_List(void) const;
     virtual int Max_Pips(void) const;
-
-#ifdef SCENARIO_EDITOR
-    virtual void Display(int x, int y, WindowNumberType window, HousesType house) const;
-#endif
 
     static void const* LRotorData;
     static void const* RRotorData;
@@ -1706,17 +1676,12 @@ public:
     static TerrainTypeClass& As_Reference(TerrainType type);
     static void Init(TheaterType theater = THEATER_TEMPERATE);
     static void One_Time(void);
-    static void Prep_For_Add(void);
 
     virtual COORDINATE Coord_Fixup(COORDINATE coord) const;
     virtual bool Create_And_Place(CELL cell, HousesType house) const;
     virtual ObjectClass* Create_One_Of(HouseClass*) const;
     virtual short const* Occupy_List(bool placement = false) const;
     virtual short const* Overlap_List(void) const;
-
-#ifdef SCENARIO_EDITOR
-    virtual void Display(int x, int y, WindowNumberType window, HousesType house = HOUSE_NONE) const;
-#endif
 
 private:
     short const* Occupy;
@@ -1769,17 +1734,12 @@ public:
     static TemplateTypeClass& As_Reference(TemplateType type);
     static void Init(TheaterType theater);
     static void One_Time(void);
-    static void Prep_For_Add(void);
 
     virtual COORDINATE Coord_Fixup(COORDINATE coord) const;
     virtual bool Create_And_Place(CELL cell, HousesType house = HOUSE_NONE) const;
     virtual ObjectClass* Create_One_Of(HouseClass*) const;
     virtual short const* Occupy_List(bool placement = false) const;
     LandType Land_Type(int icon) const;
-
-#ifdef SCENARIO_EDITOR
-    virtual void Display(int x, int y, WindowNumberType window, HousesType house = HOUSE_NONE) const;
-#endif
 };
 
 /****************************************************************************
@@ -2118,7 +2078,6 @@ public:
     static OverlayTypeClass& As_Reference(OverlayType type);
     static void Init(TheaterType);
     static void One_Time(void);
-    static void Prep_For_Add(void);
 
     virtual COORDINATE Coord_Fixup(COORDINATE coord) const;
     virtual bool Create_And_Place(CELL cell, HousesType house = HOUSE_NONE) const;
@@ -2126,10 +2085,6 @@ public:
     virtual short const* Occupy_List(bool placement = false) const;
     virtual void Draw_It(int x, int y, int data) const;
     virtual unsigned char* Radar_Icon(int data) const;
-
-#ifdef SCENARIO_EDITOR
-    virtual void Display(int x, int y, WindowNumberType window, HousesType house = HOUSE_NONE) const;
-#endif
 };
 
 /****************************************************************************
@@ -2194,7 +2149,6 @@ public:
     static SmudgeTypeClass& As_Reference(SmudgeType type);
     static void Init(TheaterType);
     static void One_Time(void);
-    static void Prep_For_Add(void);
 
     virtual bool Create_And_Place(CELL cell, HousesType house = HOUSE_NONE) const;
     virtual ObjectClass* Create_One_Of(HouseClass*) const;
@@ -2204,10 +2158,6 @@ public:
         return Occupy_List();
     };
     virtual void Draw_It(int x, int y, int data) const;
-
-#ifdef SCENARIO_EDITOR
-    virtual void Display(int x, int y, WindowNumberType window, HousesType house = HOUSE_NONE) const;
-#endif
 };
 
 #endif

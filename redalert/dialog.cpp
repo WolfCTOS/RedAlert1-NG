@@ -941,22 +941,13 @@ void Draw_Caption(char const* text, int x, int y, int w)
     **	Draw the caption.
     */
     if (text != NULL && *text != '\0') {
-        if (Debug_Map) {
-            Fancy_Text_Print(text,
-                             w / 2 + x,
-                             (2 * RESFACTOR) + y,
-                             GadgetClass::Get_Color_Scheme(),
-                             TBLACK,
-                             TPF_CENTER | TPF_EFNT | TPF_USE_GRAD_PAL | TPF_NOSHADOW);
-        } else {
-            Fancy_Text_Print(
-                text, w / 2 + x, (8 * RESFACTOR) + y, GadgetClass::Get_Color_Scheme(), TBLACK, TPF_CENTER | TPF_TEXT);
-            int length = String_Pixel_Width(text);
-            LogicPage->Draw_Line((x + (w / 2)) - (length / 2),
-                                 y + FontHeight + FontYSpacing + (8 * RESFACTOR),
-                                 (x + (w / 2)) + (length / 2),
-                                 y + FontHeight + FontYSpacing + (8 * RESFACTOR),
-                                 GadgetClass::Get_Color_Scheme()->Box);
-        }
+        Fancy_Text_Print(
+            text, w / 2 + x, (8 * RESFACTOR) + y, GadgetClass::Get_Color_Scheme(), TBLACK, TPF_CENTER | TPF_TEXT);
+        int length = String_Pixel_Width(text);
+        LogicPage->Draw_Line((x + (w / 2)) - (length / 2),
+                             y + FontHeight + FontYSpacing + (8 * RESFACTOR),
+                             (x + (w / 2)) + (length / 2),
+                             y + FontHeight + FontYSpacing + (8 * RESFACTOR),
+                             GadgetClass::Get_Color_Scheme()->Box);
     }
 }

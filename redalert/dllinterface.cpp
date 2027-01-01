@@ -1338,8 +1338,7 @@ extern "C" __declspec(dllexport) bool __cdecl CNC_Start_Instance_Variation(int s
     }
 
     /*
-    **	Load the scenario.  Specify variation 'A' for the editor; for the game,
-    **	don't specify a variation, to make 'Set_Scenario_Name()' pick a random one.
+    **	Load the scenario.  Don't specify a variation, to make 'Set_Scenario_Name()' pick a random one.
     **	Skip this if we've already loaded a save-game.
     */
     Force_CD_Available(ALWAYS_RELOAD_CD);
@@ -1414,9 +1413,7 @@ extern "C" __declspec(dllexport) bool __cdecl CNC_Start_Instance_Variation(int s
     /*
     ** Sidebar is always active in hi-res.
     */
-    if (!Debug_Map) {
-        Map.SidebarClass::Activate(1);
-    }
+    Map.SidebarClass::Activate(1);
 
     Map.Flag_To_Redraw(true);
 
@@ -1650,9 +1647,7 @@ extern "C" __declspec(dllexport) bool __cdecl CNC_Start_Custom_Instance(const ch
     /*
     ** Sidebar is always active in hi-res.
     */
-    if (!Debug_Map) {
-        Map.SidebarClass::Activate(1);
-    }
+    Map.SidebarClass::Activate(1);
     Map.Flag_To_Redraw(true);
 
     Set_Palette(GamePalette.Get_Data());
@@ -3800,7 +3795,7 @@ bool DLLExportClass::Get_Layer_State(uint64 player_id, unsigned char* buffer_in,
                     }
                 }
 
-                if (Debug_Map || Debug_Unshroud || (object->IsDown && !object->IsInLimbo)) {
+                if (Debug_Unshroud || (object->IsDown && !object->IsInLimbo)) {
                     int x, y;
                     Map.Coord_To_Pixel(object->Render_Coord(), x, y);
 

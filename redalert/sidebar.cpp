@@ -340,52 +340,49 @@ void SidebarClass::Init_IO(void)
     PowerClass::Init_IO();
 
     /*
-    ** Add the sidebar's buttons only if we're not in editor mode.
+    ** Add the sidebar's buttons.
     */
-    if (!Debug_Map) {
+    Repair.IsSticky = true;
+    Repair.ID = BUTTON_REPAIR;
+    Repair.X = LAYOUT_WIDTH - (320 - 0x1f2 / 2) * RESFACTOR;
+    Repair.Y = (0x96 / 2) * RESFACTOR;
+    Repair.IsPressed = false;
+    Repair.IsToggleType = true;
+    Repair.ReflectButtonState = true;
+    Repair.Set_Shape(MFCD::Retrieve("REPAIR.SHP"));
 
-        Repair.IsSticky = true;
-        Repair.ID = BUTTON_REPAIR;
-        Repair.X = LAYOUT_WIDTH - (320 - 0x1f2 / 2) * RESFACTOR;
-        Repair.Y = (0x96 / 2) * RESFACTOR;
-        Repair.IsPressed = false;
-        Repair.IsToggleType = true;
-        Repair.ReflectButtonState = true;
-        Repair.Set_Shape(MFCD::Retrieve("REPAIR.SHP"));
+    Upgrade.IsSticky = true;
+    Upgrade.ID = BUTTON_UPGRADE;
+    Upgrade.X = LAYOUT_WIDTH - ((RESFACTOR == 1) ? 320 - 271 : 640 - 0x21f);
+    Upgrade.Y = (0x96 / 2) * RESFACTOR;
+    Upgrade.IsPressed = false;
+    Upgrade.IsToggleType = true;
+    Upgrade.ReflectButtonState = true;
+    Upgrade.Set_Shape(MFCD::Retrieve("SELL.SHP"));
 
-        Upgrade.IsSticky = true;
-        Upgrade.ID = BUTTON_UPGRADE;
-        Upgrade.X = LAYOUT_WIDTH - ((RESFACTOR == 1) ? 320 - 271 : 640 - 0x21f);
-        Upgrade.Y = (0x96 / 2) * RESFACTOR;
-        Upgrade.IsPressed = false;
-        Upgrade.IsToggleType = true;
-        Upgrade.ReflectButtonState = true;
-        Upgrade.Set_Shape(MFCD::Retrieve("SELL.SHP"));
+    Zoom.IsSticky = true;
+    Zoom.ID = BUTTON_ZOOM;
+    Zoom.X = LAYOUT_WIDTH - (320 - 0x24c / 2) * RESFACTOR;
+    Zoom.Y = (0x96 / 2) * RESFACTOR;
+    Zoom.IsPressed = false;
+    Zoom.Set_Shape(MFCD::Retrieve("MAP.SHP"));
 
-        Zoom.IsSticky = true;
-        Zoom.ID = BUTTON_ZOOM;
-        Zoom.X = LAYOUT_WIDTH - (320 - 0x24c / 2) * RESFACTOR;
-        Zoom.Y = (0x96 / 2) * RESFACTOR;
-        Zoom.IsPressed = false;
-        Zoom.Set_Shape(MFCD::Retrieve("MAP.SHP"));
+    if ((IsRadarActive && Is_Zoomable()) || Session.Type != GAME_NORMAL) {
+        Zoom.Enable();
+    } else {
+        Zoom.Disable();
+    }
+    Column[0].Init_IO(0);
+    Column[1].Init_IO(1);
 
-        if ((IsRadarActive && Is_Zoomable()) || Session.Type != GAME_NORMAL) {
-            Zoom.Enable();
-        } else {
-            Zoom.Disable();
-        }
-        Column[0].Init_IO(0);
-        Column[1].Init_IO(1);
-
-        /*
-        ** If a game was loaded & the sidebar was enabled, pop it up now
-        */
-        if (IsSidebarActive) {
-            IsSidebarActive = false;
-            Activate(1);
-            //			Background.Zap();
-            //			Add_A_Button(Background);
-        }
+    /*
+    ** If a game was loaded & the sidebar was enabled, pop it up now
+    */
+    if (IsSidebarActive) {
+        IsSidebarActive = false;
+        Activate(1);
+        //			Background.Zap();
+        //			Add_A_Button(Background);
     }
 }
 
@@ -710,19 +707,13 @@ bool SidebarClass::Add(RTTIType type, int id, bool via_capture)
 {
     assert((unsigned)type < RTTI_COUNT);
 
-    /*
-    ** Add the sidebar only if we're not in editor mode.
-    */
-    if (!Debug_Map) {
-        int column = Which_Column(type);
+    int column = Which_Column(type);
 
-        if (Column[column].Add(type, id, via_capture)) {
-            Activate(1);
-            IsToRedraw = true;
-            Flag_To_Redraw(false);
-            return (true);
-        }
-        return (false);
+    if (Column[column].Add(type, id, via_capture)) {
+        Activate(1);
+        IsToRedraw = true;
+        Flag_To_Redraw(false);
+        return (true);
     }
 
     return (false);
@@ -785,7 +776,7 @@ bool SidebarClass::Scroll(bool up, int column)
  *=============================================================================================*/
 static bool Has_Live_Statistics(void)
 {
-    return (PlayerPtr != NULL && !Debug_Map && Spawner.Is_Spectator(PlayerPtr->Class->House));
+    return (PlayerPtr != NULL && Spawner.Is_Spectator(PlayerPtr->Class->House));
 }
 
 /***********************************************************************************************
@@ -903,7 +894,7 @@ void SidebarClass::Draw_It(bool complete)
 
     BStart(BENCH_SIDEBAR);
 
-    if (IsSidebarActive && (IsToRedraw || complete) && !Debug_Map) {
+    if (IsSidebarActive && (IsToRedraw || complete)) {
         IsToRedraw = false;
 
         if (LogicPage->Lock()) {
@@ -1048,14 +1039,12 @@ void SidebarClass::AI(KeyNumType& input, int x, int y)
         if (input == KN_TAB) {
             Activate(-1);
         }
-    } else if (!Debug_Map) {
+    } else {
         Activate(1); // Force the sidebar always on in Win95 mode
     }
 
-    if (!Debug_Map) {
-        Column[0].AI(input, x, y);
-        Column[1].AI(input, x, y);
-    }
+    Column[0].AI(input, x, y);
+    Column[1].AI(input, x, y);
 
     if (IsSidebarActive) {
 
@@ -1652,6 +1641,18 @@ bool SidebarClass::StripClass::Scroll(bool up)
     return (true);
 }
 
+/*
+** Ends any scroll in progress and puts the entry at the index at the top of the strip.
+*/
+void SidebarClass::StripClass::Scroll_To(int index)
+{
+    Scroller = 0;
+    IsScrolling = false;
+    Slid = 0;
+    TopIndex = Bound(index, 0, max(BuildableCount - VisibleCount, 0));
+    Flag_To_Redraw();
+}
+
 /***********************************************************************************************
  * SidebarClass::StripClass::Flag_To_Redra -- Flags the sidebar strip to be redrawn.           *
  *                                                                                             *
@@ -2125,7 +2126,7 @@ bool SidebarClass::StripClass::Recalc(void)
 {
     int ok;
 
-    if (Debug_Map || !BuildableCount) {
+    if (!BuildableCount) {
         return (false);
     }
 
