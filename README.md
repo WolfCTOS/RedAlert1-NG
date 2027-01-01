@@ -204,9 +204,23 @@ All keys of the original game stay the same. These are new:
 | Ctrl+E | `KeyTabInfantry` | Scroll the sidebar to the infantry |
 | Ctrl+R | `KeyTabUnits` | Scroll the sidebar to the vehicles, ships and aircraft |
 | Ctrl+S | `KeyScreenshot` | Save a picture of the game as `screenshot-<date>-<time>.png` in the directory of the save games |
+| Z | `KeyPlanningMode` | Waypoint mode, see below |
+| C | `KeyCheer` | Let your infantry cheer |
+| Ctrl+B | `KeyBeacon` | Place a beacon that your allies also see, in multiplayer games. You can have three |
+| Delete | `KeyDeleteBeacon` | Delete the selected waypoint or beacon |
 | None | `KeyCursorPosition` | Show the map cell under the mouse |
 
 Shift+V and Shift+J add to the selection. Spectators and replay viewers can only use the follow, radar event, screenshot and cell keys.
+
+In waypoint mode you give the selected units a route of up to 16 orders. Hold Z, click for each order, and release Z to start. Each waypoint shows a flag, and allies see it too. While you hold Z:
+
+- Click the first or another waypoint of the route to make the units repeat it from there.
+- Click a waypoint of another route to make the selected units follow that route.
+- Click a waypoint with nothing selected to select it, and press Delete to remove it.
+
+A normal order, stop or scatter ends the route. Aircraft and buildings can't have one. Routes and beacons are kept in saved games and replays.
+
+All players in a multiplayer game need a version with these commands, and older versions can't play replays that use them.
 
 The keys are set in the `[SDLHotkeys]` section of `redalert.ini`, with their SDL scan codes. Add 256 for Shift, 512 for Ctrl and 1024 for Alt. 0 turns a key off. A new key does nothing if you already use it for something else:
 
