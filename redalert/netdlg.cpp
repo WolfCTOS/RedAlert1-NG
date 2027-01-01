@@ -2989,10 +2989,11 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
                 sprintf(item, "%s\t%s", Session.GPacket.Name, Text_String(TXT_SOVIET));
             }
 #else  // OLDWAY
-            sprintf(item,
-                    "%s\t%s",
-                    Session.GPacket.Name,
-                    Text_String(HouseTypeClass::As_Reference((HousesType)Session.GPacket.PlayerInfo.House).Full_Name()));
+            sprintf(
+                item,
+                "%s\t%s",
+                Session.GPacket.Name,
+                Text_String(HouseTypeClass::As_Reference((HousesType)Session.GPacket.PlayerInfo.House).Full_Name()));
 #endif // OLDWAY
             playerlist->Add_Item(item,
                                  (who->Player.Color == PCOLOR_DIALOG_BLUE) ? &ColorRemaps[PCOLOR_REALLY_BLUE]
@@ -3119,9 +3120,7 @@ static JoinEventType Get_Join_Responses(JoinStateType* joinstate,
             ...............................................................*/
             strcpy(Session.Options.ScenarioDescription, settings.Description);
             strcpy(Session.ScenarioFileName, settings.Filename);
-            strncpy(Session.ScenarioDigest,
-                    settings.Digest,
-                    sizeof(Session.ScenarioDigest) - 1);
+            strncpy(Session.ScenarioDigest, settings.Digest, sizeof(Session.ScenarioDigest) - 1);
             Session.ScenarioDigest[sizeof(Session.ScenarioDigest) - 1] = '\0';
             Session.ScenarioIsOfficial = settings.IsOfficial;
             Session.ScenarioFileLength = settings.FileLength;
@@ -4799,10 +4798,11 @@ static JoinEventType Get_NewGame_Responses(ColorListClass* playerlist, int* colo
                 sprintf(item, "%s\t%s", Session.GPacket.Name, Text_String(TXT_SOVIET));
             }
 #else  // OLDWAY
-            sprintf(item,
-                    "%s\t%s",
-                    Session.GPacket.Name,
-                    Text_String(HouseTypeClass::As_Reference((HousesType)Session.GPacket.PlayerInfo.House).Full_Name()));
+            sprintf(
+                item,
+                "%s\t%s",
+                Session.GPacket.Name,
+                Text_String(HouseTypeClass::As_Reference((HousesType)Session.GPacket.PlayerInfo.House).Full_Name()));
 #endif // OLDWAY
             playerlist->Add_Item(item,
                                  (who->Player.Color == PCOLOR_DIALOG_BLUE) ? &ColorRemaps[PCOLOR_REALLY_BLUE]

@@ -2358,8 +2358,7 @@ BuildingClass* ObjectTypeClass::Who_Can_Build_Me(bool intheory, bool legal, Hous
 
         if (!building->IsInLimbo && building->House->Class->House == house && building->Class->ToBuild == RTTI
             && building->Mission != MISSION_DECONSTRUCTION && building->MissionQueue != MISSION_DECONSTRUCTION
-            && Get_Ownable().Has(building->ActLike)
-            && (!legal || building->House->Can_Build(this, building->ActLike))
+            && Get_Ownable().Has(building->ActLike) && (!legal || building->House->Can_Build(this, building->ActLike))
             && (intheory || !building->In_Radio_Contact())) {
 
             // BG: Hack so only kennels can build dogs, and no other, and barracks can

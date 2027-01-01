@@ -297,8 +297,8 @@ void SmudgeClass::Read_INI(CCINIClass& ini)
     if (NewINIFormat >= CELL_PACK_FORMAT && pack.Read(ini, SMUDGE_PACK, true, true)) {
         for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
             int number = pack.Types[cell];
-            if (number != -1 && number < SmudgeTypes.Count() && Map.In_Radar(cell)
-                && Map[cell].Smudge == SMUDGE_NONE && !SmudgeTypeClass::As_Reference(SmudgeType(number)).IsBib) {
+            if (number != -1 && number < SmudgeTypes.Count() && Map.In_Radar(cell) && Map[cell].Smudge == SMUDGE_NONE
+                && !SmudgeTypeClass::As_Reference(SmudgeType(number)).IsBib) {
                 Map[cell].Smudge = SmudgeType(number);
                 Map[cell].SmudgeData = pack.Data[cell];
                 Map[cell].Redraw_Objects();

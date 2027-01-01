@@ -7883,8 +7883,8 @@ extern "C" __declspec(dllexport) void __cdecl CNC_Handle_Beacon_Request(BeaconRe
         }
     }
 
-    OutList.Add(EventClass(
-        ANIM_BEACON, PlayerPtr->Class->House, Map.Pixel_To_Coord(pixel_x, pixel_y), ANIM_VIEW_ALLIES));
+    OutList.Add(
+        EventClass(ANIM_BEACON, PlayerPtr->Class->House, Map.Pixel_To_Coord(pixel_x, pixel_y), ANIM_VIEW_ALLIES));
 
     // Send sound effect to allies
     for (int index = 0; index < Houses.Count(); ++index) {

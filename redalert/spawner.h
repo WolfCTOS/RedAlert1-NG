@@ -25,11 +25,11 @@ public:
     {
         HouseSettings();
 
-        int Color;         // Color to use, or -1 to keep the assigned one.
-        int Country;       // Country to act like, or -1 to keep the assigned one.
-        int Handicap;      // Difficulty to play at, or -1 to keep the assigned one.
-        int StartWaypoint; // Waypoint to start at, or -1 for a random one.
-        bool IsSpectator;  // Only watches the game?
+        int Color;            // Color to use, or -1 to keep the assigned one.
+        int Country;          // Country to act like, or -1 to keep the assigned one.
+        int Handicap;         // Difficulty to play at, or -1 to keep the assigned one.
+        int StartWaypoint;    // Waypoint to start at, or -1 for a random one.
+        bool IsSpectator;     // Only watches the game?
         HouseSetClass Allies; // Bit field of the houses this one is allied with from the start.
     };
 

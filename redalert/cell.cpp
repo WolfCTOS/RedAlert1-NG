@@ -2263,8 +2263,7 @@ bool CellClass::Goodie_Check(FootClass* object)
 #endif
                 if (utype != UNIT_MCV || Session.Options.Bases) {
                     utp = &UnitTypeClass::As_Reference(utype);
-                    if (utp->IsCrateGoodie
-                        && utp->Ownable.Has(HouseClass::As_Pointer(object->Owner())->ActLike)) {
+                    if (utp->IsCrateGoodie && utp->Ownable.Has(HouseClass::As_Pointer(object->Owner())->ActLike)) {
                         break;
                     }
                     utp = NULL;
