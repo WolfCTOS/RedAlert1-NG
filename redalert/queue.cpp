@@ -78,6 +78,9 @@
 #include "replay.h"
 #include "spawner.h"
 #include "synclog.h"
+#ifndef REMASTER_BUILD
+#include "planning.h"
+#endif
 #include "common/settings.h"
 #include "msgbox.h"
 #include "common/paths.h"
@@ -3892,6 +3895,31 @@ static void Compute_Game_CRC(void)
         objp = Logic[i];
         Add_CRC(&GameCRC, (int)objp->Coord + (int)objp->What_Am_I());
     }
+
+#ifndef REMASTER_BUILD
+    //------------------------------------------------------------------------
+    //	Waypoint routes. Only added when there are any, so that old replays keep
+    //	their checksum.
+    //------------------------------------------------------------------------
+    if (Plan_Route_Count() > 0) {
+        std::vector<PlanRoute> const& planRoutes = Plan_Routes();
+        for (size_t index = 0; index < planRoutes.size(); index++) {
+            PlanRoute const& route = planRoutes[index];
+            Add_CRC(&GameCRC, (unsigned int)route.Unit);
+            Add_CRC(&GameCRC, (unsigned int)route.House);
+            Add_CRC(&GameCRC, (unsigned int)route.OrderCount);
+            Add_CRC(&GameCRC, (unsigned int)route.Committed);
+            Add_CRC(&GameCRC, (unsigned int)route.LoopStart);
+            Add_CRC(&GameCRC, (unsigned int)(route.IsRunning ? 1 : 0));
+            for (int order = 0; order < route.OrderCount; order++) {
+                PlanOrder const& item = route.Orders[order];
+                Add_CRC(&GameCRC, (unsigned int)item.Mission);
+                Add_CRC(&GameCRC, (unsigned int)item.Target);
+                Add_CRC(&GameCRC, (unsigned int)item.Destination);
+            }
+        }
+    }
+#endif
 
     //------------------------------------------------------------------------
     //	A random #

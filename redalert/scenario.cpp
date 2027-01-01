@@ -60,6 +60,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "hotkeys.h"
 #include <time.h>
 #include "replay.h"
 #include "spawner.h"
@@ -935,6 +936,10 @@ void Clear_Scenario(void)
 #ifdef FIXIT_VERSION_3 //	Stalemate games.
     Scen.bLocalProposesDraw = false;
     Scen.bOtherProposesDraw = false;
+#endif
+
+#ifndef REMASTER_BUILD
+    Hotkey_Clear();
 #endif
 }
 

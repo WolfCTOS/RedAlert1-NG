@@ -101,6 +101,11 @@ void Shift_Video_Layer(int y); // Moves it with the frame when the screen shakes
 void Wait_Blit();
 
 /*
+** Saves the picture of the last frame to a PNG file. Only for SDL3.
+*/
+bool Save_Video_Screenshot(const char* file_name);
+
+/*
 ** Set desired cursor image in game palette.
 */
 void Set_Video_Cursor(void* cursor, int w, int h, int hotx, int hoty);

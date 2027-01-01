@@ -1,6 +1,9 @@
 #include "function.h"
 #include "spawner.h"
 #include "synclog.h"
+#ifndef REMASTER_BUILD
+#include "planning.h"
+#endif
 #include <stdarg.h>
 #ifdef _MSC_VER
 #include <intrin.h>
@@ -157,6 +160,29 @@ void Write_Sync_Log(FileClass& file)
         Print(file, "Frame:%d ", SyncEvents[i % event_size].Frame);
         Print_Event(file, SyncEvents[i % event_size].Event);
     }
+
+#ifndef REMASTER_BUILD
+    Print(file, "\n>>>> PLAN ROUTES <<<<\n");
+    std::vector<PlanRoute> const& planRoutes = Plan_Routes();
+    for (size_t index = 0; index < planRoutes.size(); index++) {
+        PlanRoute const& route = planRoutes[index];
+        Print(file,
+              "Unit:%08X House:%d Orders:%d Committed:%d LoopStart:%d Running:%d\n",
+              (unsigned int)route.Unit,
+              route.House,
+              route.OrderCount,
+              route.Committed,
+              route.LoopStart,
+              route.IsRunning ? 1 : 0);
+        for (int order = 0; order < route.OrderCount; order++) {
+            Print(file,
+                  "  Mission:%d Target:%08X Destination:%08X\n",
+                  route.Orders[order].Mission,
+                  (unsigned int)route.Orders[order].Target,
+                  (unsigned int)route.Orders[order].Destination);
+        }
+    }
+#endif
 
     Print(file, "\n>>>> RANDOM NUMBERS <<<<\n");
     unsigned int const random_size = ARRAY_SIZE(SyncRandoms);

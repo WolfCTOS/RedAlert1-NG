@@ -9,6 +9,7 @@ set(REDALERT_SRC
     base.cpp
     bbdata.cpp
     bdata.cpp
+    beacon.cpp
     bench.cpp
     bigcheck.cpp
     building.cpp
@@ -61,6 +62,10 @@ set(REDALERT_SRC
     heap.cpp
     help.cpp
     hires.cpp
+    hotkeylookup.cpp
+    hotkeyselect.cpp
+    hotkeys.cpp
+    hotkeyview.cpp
     house.cpp
     iconlist.cpp
     iconset.cpp
@@ -96,6 +101,9 @@ set(REDALERT_SRC
     odata.cpp
     options.cpp
     overlay.cpp
+    planning.cpp
+    planroute.cpp
+    planview.cpp
     power.cpp
     profile.cpp
     queue.cpp

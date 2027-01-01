@@ -135,6 +135,9 @@
 #include "common/settings.h"
 #include "spawner.h"
 #include "utracker.h"
+#ifndef REMASTER_BUILD
+#include "planning.h"
+#endif
 
 /***************************************************************************
 **	Cloaking control values.
@@ -3506,6 +3509,13 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
                 Response_Move();
             }
         }
+
+#ifndef REMASTER_BUILD
+        if (Plan_Is_Active()) {
+            Plan_Player_Order(this, mission, target, destination);
+            return;
+        }
+#endif
 
         if (FormMove) {
             SpeedType speed = FormSpeed;
