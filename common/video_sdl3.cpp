@@ -351,8 +351,8 @@ bool Set_Video_Mode(int w, int h, int bits_per_pixel)
     DBG_INFO("  pixel format: %s (%d bpp)", SDL_GetPixelFormatName(pixel_format), SDL_BITSPERPIXEL(pixel_format));
 
     DBG_INFO("SDL3 drivers available: (user preference '%s')", Settings.Video.Driver.c_str());
-    bool prefer_gpu = Settings.Video.Driver.empty() || Settings.Video.Driver == "default"
-                      || Settings.Video.Driver == "gpu";
+    bool prefer_gpu =
+        Settings.Video.Driver.empty() || Settings.Video.Driver == "default" || Settings.Video.Driver == "gpu";
     const char* renderer_name = prefer_gpu ? "gpu" : nullptr;
     for (int i = 0; i < SDL_GetNumRenderDrivers(); i++) {
         const char* name = SDL_GetRenderDriver(i);

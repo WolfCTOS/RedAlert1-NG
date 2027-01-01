@@ -40,14 +40,7 @@ void Focus_Loss()
 {
 }
 
-void Buffer_Frame_To_Page(int x,
-                          int y,
-                          int w,
-                          int h,
-                          void* Buffer,
-                          GraphicViewPortClass& view,
-                          int flags,
-                          ...);
+void Buffer_Frame_To_Page(int x, int y, int w, int h, void* Buffer, GraphicViewPortClass& view, int flags, ...);
 void Buffer_Frame_Rotate_To_Page(int x,
                                  int y,
                                  int w,
@@ -86,8 +79,7 @@ bool Force_CD_Available(int)
 
 int RequiredCD = 0;
 bool RunningAsDLL = false;
-template <>
-VanillaList<MixFileClass<RawFileClass>> MixFileClass<RawFileClass>::MixList{};
+template <> VanillaList<MixFileClass<RawFileClass>> MixFileClass<RawFileClass>::MixList{};
 
 #ifndef SHAPE_TRANS
 #define SHAPE_TRANS 0x40
@@ -182,8 +174,7 @@ static bool Compare_Bytes(const char* name,
     return true;
 }
 
-template <typename Draw>
-static bool Check(const char* name, int width, int height, Draw draw, unsigned seed = 1)
+template <typename Draw> static bool Check(const char* name, int width, int height, Draw draw, unsigned seed = 1)
 {
     std::vector<unsigned char> gpuResult;
     std::vector<unsigned char> cpuResult;
@@ -305,17 +296,10 @@ static void Draw_Shape_At_Gpu(GraphicViewPortClass& vp,
                              2,
                              predator_frame);
     } else if (flags & SHAPE_PREDATOR) {
-        Buffer_Frame_To_Page(x,
-                             y,
-                             data.width,
-                             data.height,
-                             const_cast<unsigned char*>(&data.pixels[0]),
-                             vp,
-                             flags,
-                             predator_frame);
-    } else {
         Buffer_Frame_To_Page(
-            x, y, data.width, data.height, const_cast<unsigned char*>(&data.pixels[0]), vp, flags);
+            x, y, data.width, data.height, const_cast<unsigned char*>(&data.pixels[0]), vp, flags, predator_frame);
+    } else {
+        Buffer_Frame_To_Page(x, y, data.width, data.height, const_cast<unsigned char*>(&data.pixels[0]), vp, flags);
     }
     (void)ghost;
     (void)fading;
@@ -352,23 +336,24 @@ static bool Test_Shapes()
     };
     for (size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); ++c) {
         Case item = cases[c];
-        ok &= Check(item.name,
-                    width,
-                    height,
-                    [&data, &positions, item](GraphicBufferClass& gb) {
-                        for (int i = 0; i < 4; ++i) {
-                            Draw_Shape_At_Gpu(gb,
-                                              data,
-                                              item.flags,
-                                              positions[i][0],
-                                              positions[i][1],
-                                              (item.flags & SHAPE_GHOST) != 0,
-                                              (item.flags & SHAPE_FADING) != 0,
-                                              (item.flags & SHAPE_PREDATOR) != 0,
-                                              item.predFrame);
-                        }
-                    },
-                    (unsigned)(10 + c));
+        ok &= Check(
+            item.name,
+            width,
+            height,
+            [&data, &positions, item](GraphicBufferClass& gb) {
+                for (int i = 0; i < 4; ++i) {
+                    Draw_Shape_At_Gpu(gb,
+                                      data,
+                                      item.flags,
+                                      positions[i][0],
+                                      positions[i][1],
+                                      (item.flags & SHAPE_GHOST) != 0,
+                                      (item.flags & SHAPE_FADING) != 0,
+                                      (item.flags & SHAPE_PREDATOR) != 0,
+                                      item.predFrame);
+                }
+            },
+            (unsigned)(10 + c));
     }
 
     // A whole shape that is wider than the shape texture forces the software fallback.
@@ -682,12 +667,7 @@ static bool Test_Interpolate_Shadow()
 }
 
 template <typename GpuDraw, typename CpuDraw>
-static bool Check_Stable_Draw(const char* name,
-                              int width,
-                              int height,
-                              unsigned seed,
-                              GpuDraw gpuDraw,
-                              CpuDraw cpuDraw)
+static bool Check_Stable_Draw(const char* name, int width, int height, unsigned seed, GpuDraw gpuDraw, CpuDraw cpuDraw)
 {
     std::vector<unsigned char> gpuResult;
     std::vector<unsigned char> cpuResult;
@@ -784,10 +764,8 @@ static bool Test_Cached_Shapes()
             Draw_Frame_GPU(gb, data2, 142, 86, SHAPE_GHOST | SHAPE_FADING | SHAPE_TRANS, &data2.pixels[0]);
         },
         [&data2](GraphicBufferClass& gb) {
-            Draw_Shape_At_Gpu(
-                gb, data2, SHAPE_GHOST | SHAPE_FADING | SHAPE_TRANS, -4, 6, true, true, false, 0);
-            Draw_Shape_At_Gpu(
-                gb, data2, SHAPE_GHOST | SHAPE_FADING | SHAPE_TRANS, 142, 86, true, true, false, 0);
+            Draw_Shape_At_Gpu(gb, data2, SHAPE_GHOST | SHAPE_FADING | SHAPE_TRANS, -4, 6, true, true, false, 0);
+            Draw_Shape_At_Gpu(gb, data2, SHAPE_GHOST | SHAPE_FADING | SHAPE_TRANS, 142, 86, true, true, false, 0);
         });
 
     GpuRender_ResetShapes(0);
@@ -963,14 +941,8 @@ static bool Test_Rotation()
             Fill_Pattern(gb, 81);
             GpuRender_SetBackend(gpuBackend);
             if (rotation == 0) {
-                Buffer_Frame_Rotate_To_Page(centerX,
-                                            centerY,
-                                            RW,
-                                            RH,
-                                            &shape.pixels[0],
-                                            gb,
-                                            SHAPE_CENTER | SHAPE_TRANS,
-                                            0);
+                Buffer_Frame_Rotate_To_Page(
+                    centerX, centerY, RW, RH, &shape.pixels[0], gb, SHAPE_CENTER | SHAPE_TRANS, 0);
             } else {
                 GpuRender_DrawFrame(gb,
                                     &shape.pixels[0],
@@ -1092,42 +1064,16 @@ static bool Test_Shape_Upload_Count()
 
     GpuRender_ResetShapes(1);
     unsigned long long invariantBefore = GpuRender_GetShapeUploads();
-    GpuRender_DrawFrame(page,
-                        &frames[0][0],
-                        width,
-                        height,
-                        20,
-                        20,
-                        SHAPE_TRANS,
-                        nullptr,
-                        0,
-                        nullptr,
-                        nullptr,
-                        0,
-                        &frames[0][0],
-                        0,
-                        0);
+    GpuRender_DrawFrame(
+        page, &frames[0][0], width, height, 20, 20, SHAPE_TRANS, nullptr, 0, nullptr, nullptr, 0, &frames[0][0], 0, 0);
     unsigned long long afterOtherReset = GpuRender_GetShapeUploads();
     if (afterOtherReset != invariantBefore) {
         printf("FAIL theater reset dropped big shape buffer entries\n");
         ok = false;
     }
     GpuRender_ResetShapes(0);
-    GpuRender_DrawFrame(page,
-                        &frames[0][0],
-                        width,
-                        height,
-                        20,
-                        20,
-                        SHAPE_TRANS,
-                        nullptr,
-                        0,
-                        nullptr,
-                        nullptr,
-                        0,
-                        &frames[0][0],
-                        0,
-                        0);
+    GpuRender_DrawFrame(
+        page, &frames[0][0], width, height, 20, 20, SHAPE_TRANS, nullptr, 0, nullptr, nullptr, 0, &frames[0][0], 0, 0);
     if (GpuRender_GetShapeUploads() == afterOtherReset) {
         printf("FAIL big shape buffer reset did not drop its entries\n");
         ok = false;
@@ -1535,8 +1481,7 @@ static bool Test_Coordinate_Remap()
     Buffer_Put_Pixel(&page, 0, 0, inputData[0]);
     unsigned long long readbacksBefore = GpuRender_GetReadbacks();
     unsigned long long uploadsBefore = GpuRender_GetPageUploads();
-    bool drawn = GpuRender_CoordinateRemap(
-        page, destX, destY, destWidth, destHeight, &lut[0], &tables[0], shadeCount);
+    bool drawn = GpuRender_CoordinateRemap(page, destX, destY, destWidth, destHeight, &lut[0], &tables[0], shadeCount);
     unsigned long long readbacks = GpuRender_GetReadbacks() - readbacksBefore;
     unsigned long long uploads = GpuRender_GetPageUploads() - uploadsBefore;
     if (!drawn) {
@@ -1659,33 +1604,47 @@ static bool Test_Text()
     FontYSpacing = 1;
     bool ok = true;
 
-    ok &= Check("text foreground only", 160, 100, [](GraphicBufferClass& gb) {
-        Buffer_Print(&gb, "ABC", 5, 5, 12, 0);
-    }, 51);
+    ok &= Check(
+        "text foreground only", 160, 100, [](GraphicBufferClass& gb) { Buffer_Print(&gb, "ABC", 5, 5, 12, 0); }, 51);
 
-    ok &= Check("text with background", 160, 100, [](GraphicBufferClass& gb) {
-        Buffer_Print(&gb, "AB", 5, 5, 12, 7);
-    }, 52);
+    ok &= Check(
+        "text with background", 160, 100, [](GraphicBufferClass& gb) { Buffer_Print(&gb, "AB", 5, 5, 12, 7); }, 52);
 
-    ok &= Check("text line breaks", 160, 100, [](GraphicBufferClass& gb) {
-        Buffer_Print(&gb, "A\nBC", 10, 5, 12, 7);
-        Buffer_Print(&gb, "D\rEF", 10, 40, 9, 0);
-    }, 53);
+    ok &= Check(
+        "text line breaks",
+        160,
+        100,
+        [](GraphicBufferClass& gb) {
+            Buffer_Print(&gb, "A\nBC", 10, 5, 12, 7);
+            Buffer_Print(&gb, "D\rEF", 10, 40, 9, 0);
+        },
+        53);
 
-    ok &= Check("text wrapping", 160, 100, [](GraphicBufferClass& gb) {
-        Buffer_Print(&gb, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", 100, 4, 12, 5);
-    }, 54);
+    ok &= Check(
+        "text wrapping",
+        160,
+        100,
+        [](GraphicBufferClass& gb) { Buffer_Print(&gb, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", 100, 4, 12, 5); },
+        54);
 
-    ok &= Check("text bottom overflow", 160, 100, [](GraphicBufferClass& gb) {
-        Buffer_Put_Pixel(&gb, 2, 2, 200);
-        Buffer_Print(&gb, "AB\nCD", 5, 94, 12, 5);
-        Buffer_Print(&gb, "EFGHIJKLMNOPQRSTUVWXYZ", 100, 94, 9, 4);
-        Buffer_Print(&gb, "XY", 5, 95, 12, 5);
-    }, 55);
+    ok &= Check(
+        "text bottom overflow",
+        160,
+        100,
+        [](GraphicBufferClass& gb) {
+            Buffer_Put_Pixel(&gb, 2, 2, 200);
+            Buffer_Print(&gb, "AB\nCD", 5, 94, 12, 5);
+            Buffer_Print(&gb, "EFGHIJKLMNOPQRSTUVWXYZ", 100, 94, 9, 4);
+            Buffer_Print(&gb, "XY", 5, 95, 12, 5);
+        },
+        55);
 
-    ok &= Check("text wrapping bottom edge", 160, 100, [](GraphicBufferClass& gb) {
-        Buffer_Print(&gb, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", 20, 91, 9, 0);
-    }, 56);
+    ok &= Check(
+        "text wrapping bottom edge",
+        160,
+        100,
+        [](GraphicBufferClass& gb) { Buffer_Print(&gb, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", 20, 91, 9, 0); },
+        56);
 
     FontPtr = nullptr;
     return ok;
@@ -1856,8 +1815,7 @@ static bool Run_Zoom_Mask_Case(const char* name,
         pageData[(size_t)mods[i].y * width + mods[i].x] = mods[i].value;
     }
 
-    if (!GpuSDL3_ZoomShowLayer(
-            &zoomPage, areaX, areaY, width, height, areaX, areaY, width, height)) {
+    if (!GpuSDL3_ZoomShowLayer(&zoomPage, areaX, areaY, width, height, areaX, areaY, width, height)) {
         printf("FAIL %s: GPU zoom show failed\n", name);
         return false;
     }
@@ -1871,7 +1829,11 @@ static bool Run_Zoom_Mask_Case(const char* name,
         return false;
     }
     Clear_TestTarget(target, frameWidth, frameHeight);
-    if (!GpuSDL3_RenderZoomLayer(page.Get_Shadow_Data(), {0.0f, 0.0f, (float)frameWidth, (float)frameHeight}, frameWidth, frameHeight, SDL_SCALEMODE_NEAREST)) {
+    if (!GpuSDL3_RenderZoomLayer(page.Get_Shadow_Data(),
+                                 {0.0f, 0.0f, (float)frameWidth, (float)frameHeight},
+                                 frameWidth,
+                                 frameHeight,
+                                 SDL_SCALEMODE_NEAREST)) {
         printf("FAIL %s: GPU zoom render failed\n", name);
         SDL_SetRenderTarget(testRenderer, nullptr);
         SDL_DestroyTexture(target);
@@ -2011,8 +1973,7 @@ static bool Check_Zoom_Copy_Identity(const char* name,
     std::vector<unsigned char> sourceData((size_t)viewWidth * viewHeight);
     for (int y = 0; y < viewHeight; ++y) {
         for (int x = 0; x < viewWidth; ++x) {
-            sourceData[(size_t)y * viewWidth + x] =
-                (unsigned char)(1 + (x * 13 + y * 7 + 3) % 255);
+            sourceData[(size_t)y * viewWidth + x] = (unsigned char)(1 + (x * 13 + y * 7 + 3) % 255);
         }
     }
     Buffer_To_Page(sourceX, sourceY, viewWidth, viewHeight, &sourceData[0], &zoomPage);
@@ -2124,12 +2085,14 @@ static bool Test_Zoom_Palette_Change(unsigned char const* paletteA, unsigned cha
         return false;
     }
     Clear_TestTarget(target, frameWidth, frameHeight);
-    bool render_ok = GpuSDL3_RenderZoomLayer(page.Get_Shadow_Data(), output, frameWidth, frameHeight, SDL_SCALEMODE_NEAREST);
+    bool render_ok =
+        GpuSDL3_RenderZoomLayer(page.Get_Shadow_Data(), output, frameWidth, frameHeight, SDL_SCALEMODE_NEAREST);
     std::vector<unsigned char> pixelsA;
     render_ok = render_ok && Read_TestTexture(target, frameWidth, frameHeight, pixelsA);
     std::vector<unsigned char> expectedA;
     std::vector<unsigned char> expectedMask;
-    Build_Zoom_Expected(mapData, pageData, width, height, paletteA, areaX, areaY, frameWidth, frameHeight, expectedA, expectedMask);
+    Build_Zoom_Expected(
+        mapData, pageData, width, height, paletteA, areaX, areaY, frameWidth, frameHeight, expectedA, expectedMask);
     if (!render_ok) {
         printf("FAIL zoom palette change: first render failed\n");
         ok = false;
@@ -2144,7 +2107,8 @@ static bool Test_Zoom_Palette_Change(unsigned char const* paletteA, unsigned cha
     std::vector<unsigned char> pixelsB;
     render_ok = render_ok && Read_TestTexture(target, frameWidth, frameHeight, pixelsB);
     std::vector<unsigned char> expectedB;
-    Build_Zoom_Expected(mapData, pageData, width, height, paletteB, areaX, areaY, frameWidth, frameHeight, expectedB, expectedMask);
+    Build_Zoom_Expected(
+        mapData, pageData, width, height, paletteB, areaX, areaY, frameWidth, frameHeight, expectedB, expectedMask);
     if (!render_ok) {
         printf("FAIL zoom palette change: second render failed\n");
         ok = false;
@@ -2207,7 +2171,8 @@ static bool Test_Zoom_No_Copyback(unsigned char const* palette)
         Buffer_Put_Pixel(&zoomPage, areaX + (frame % width), areaY + (frame % height), (unsigned char)(50 + frame));
         if (!GpuSDL3_ZoomCopyMap(&zoomPage, page, areaX, areaY, width, height, areaX, areaY, width, height)
             || !GpuSDL3_ZoomShowLayer(&zoomPage, areaX, areaY, width, height, areaX, areaY, width, height)
-            || !GpuSDL3_RenderZoomLayer(page.Get_Shadow_Data(), output, frameWidth, frameHeight, SDL_SCALEMODE_NEAREST)) {
+            || !GpuSDL3_RenderZoomLayer(
+                page.Get_Shadow_Data(), output, frameWidth, frameHeight, SDL_SCALEMODE_NEAREST)) {
             printf("FAIL zoom no copyback: frame %d failed\n", frame);
             ok = false;
             break;
@@ -2707,7 +2672,8 @@ int main(int argc, char** argv)
         },
         7);
 
-    ok &= Check("large clear", 2600, 2200, [](GraphicBufferClass& gb) { Buffer_Clear(&gb, 21); }, 8);
+    ok &= Check(
+        "large clear", 2600, 2200, [](GraphicBufferClass& gb) { Buffer_Clear(&gb, 21); }, 8);
 
     // Scaling by a non-integer factor may pick different source pixels; report it.
     {
@@ -2741,9 +2707,7 @@ int main(int argc, char** argv)
                 ++different;
             }
         }
-        printf("note scale 37x29 to 60x50: %zu of %d pixels differ by sampling position\n",
-               different,
-               width * height);
+        printf("note scale 37x29 to 60x50: %zu of %d pixels differ by sampling position\n", different, width * height);
     }
 
     ok &= Test_Blit_Source_Edges();

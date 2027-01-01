@@ -59,13 +59,7 @@ void GpuRender_SyncFromCPU(GraphicBufferClass* buffer, int x, int y, int width, 
     }
 }
 
-static bool Clip_Viewport_Rect(GraphicViewPortClass& vp,
-                               int& x,
-                               int& y,
-                               int& width,
-                               int& height,
-                               int& bufX,
-                               int& bufY)
+static bool Clip_Viewport_Rect(GraphicViewPortClass& vp, int& x, int& y, int& width, int& height, int& bufX, int& bufY)
 {
     int x0 = std::max(x, 0);
     int y0 = std::max(y, 0);
@@ -248,9 +242,7 @@ void SavedArea::Restore(GraphicViewPortClass& vp)
 
     std::vector<unsigned char> clipped((size_t)restoreWidth * restoreHeight);
     for (int row = 0; row < restoreHeight; ++row) {
-        memcpy(&clipped[(size_t)row * restoreWidth],
-               &pixels[(size_t)(y0 - y + row) * width + (x0 - x)],
-               restoreWidth);
+        memcpy(&clipped[(size_t)row * restoreWidth], &pixels[(size_t)(y0 - y + row) * width + (x0 - x)], restoreWidth);
     }
     if (vp.Lock()) {
         Buffer_To_Page(x0, y0, restoreWidth, restoreHeight, &clipped[0], vp);
@@ -434,8 +426,7 @@ bool GpuRender_Blit(GraphicViewPortClass& src,
                     int h,
                     bool trans)
 {
-    return backend && backend->Blit
-           && backend->Blit(src, dst, src_x, src_y, dst_x, dst_y, w, h, trans);
+    return backend && backend->Blit && backend->Blit(src, dst, src_x, src_y, dst_x, dst_y, w, h, trans);
 }
 
 bool GpuRender_Scale(GraphicViewPortClass& src,

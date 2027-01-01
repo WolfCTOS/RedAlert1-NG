@@ -50,11 +50,8 @@ void Hide_Mouse();
 extern int Get_Resolution_Factor(void);
 extern GraphicViewPortClass SeenBuff;
 
-static bool Writes_All_Dest_Pixels(int mode,
-                                   int scale_factor,
-                                   int src_width,
-                                   int src_height,
-                                   GraphicViewPortClass* dest)
+static bool
+Writes_All_Dest_Pixels(int mode, int scale_factor, int src_width, int src_height, GraphicViewPortClass* dest)
 {
     if (mode == -1) {
         return scale_factor == 0 && src_width == dest->Get_Width() && src_height == dest->Get_Height();

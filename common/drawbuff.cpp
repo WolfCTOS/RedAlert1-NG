@@ -114,8 +114,7 @@ void Buffer_Remap(void* thisptr, int sx, int sy, int width, int height, void* re
         return;
     }
 
-    if (GpuRender_Active()
-        && GpuRender_Remap(vp, sx, sy, width, height, static_cast<const unsigned char*>(remap))) {
+    if (GpuRender_Active() && GpuRender_Remap(vp, sx, sy, width, height, static_cast<const unsigned char*>(remap))) {
         return;
     }
 
@@ -168,8 +167,7 @@ int Buffer_To_Page(int x, int y, int w, int h, void* buffer, void* view)
         return 0;
     }
 
-    if (GpuRender_Active()
-        && GpuRender_FromPage(vp, x, y, w, h, static_cast<const unsigned char*>(buffer))) {
+    if (GpuRender_Active() && GpuRender_FromPage(vp, x, y, w, h, static_cast<const unsigned char*>(buffer))) {
         return 0;
     }
 

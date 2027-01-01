@@ -364,12 +364,12 @@ static int Gpu_Buffer_Print(GraphicViewPortClass& vp, const char* string, int x,
     int char_width = 0;
     int base_x = x;
 
-    const unsigned short* datalist = reinterpret_cast<const unsigned short*>(
-        reinterpret_cast<const char*>(FontPtr) + le16toh(fntheader->OffsetBlockOffset));
+    const unsigned short* datalist = reinterpret_cast<const unsigned short*>(reinterpret_cast<const char*>(FontPtr)
+                                                                             + le16toh(fntheader->OffsetBlockOffset));
     const unsigned char* widthlist =
         reinterpret_cast<const unsigned char*>(FontPtr) + le16toh(fntheader->WidthBlockOffset);
-    const unsigned short* linelist = reinterpret_cast<const unsigned short*>(
-        reinterpret_cast<const char*>(FontPtr) + le16toh(fntheader->HeightOffset));
+    const unsigned short* linelist = reinterpret_cast<const unsigned short*>(reinterpret_cast<const char*>(FontPtr)
+                                                                             + le16toh(fntheader->HeightOffset));
 
     int fntheight = fntheader->MaxHeight;
     int ydisplace = FontYSpacing + fntheight;

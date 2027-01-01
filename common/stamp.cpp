@@ -285,11 +285,7 @@ void Buffer_Draw_Stamp_Clip(void const* thisptr,
                 }
             }
 
-            GpuFallback fallback(const_cast<GraphicViewPortClass&>(viewport),
-                                 xstart,
-                                 ystart,
-                                 blit_width,
-                                 blit_height);
+            GpuFallback fallback(const_cast<GraphicViewPortClass&>(viewport), xstart, ystart, blit_width, blit_height);
 
             int full_pitch = viewport.Get_Pitch() + viewport.Get_XAdd() + viewport.Get_Width();
             uint8_t* dst = xstart + ystart * full_pitch + reinterpret_cast<uint8_t*>(viewport.Get_Offset());

@@ -1390,7 +1390,8 @@ static void Buffer_Frame_To_Page_Args(int x,
         int rotated_width = width * 2;
         int rotated_height = height * 2;
         static std::vector<unsigned char> rotated_buffer;
-        rotated_buffer.assign(std::max<size_t>(131072, (size_t)std::max(0, rotated_width) * std::max(0, rotated_height)), 0);
+        rotated_buffer.assign(
+            std::max<size_t>(131072, (size_t)std::max(0, rotated_width) * std::max(0, rotated_height)), 0);
         if (width > 0 && height > 0 && rotated_width > 0 && rotated_height > 0) {
             BitmapClass bm(width, height, frame_data);
             GraphicBufferClass gb(rotated_width, rotated_height, &rotated_buffer[0]);

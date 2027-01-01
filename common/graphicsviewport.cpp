@@ -1030,8 +1030,7 @@ void GraphicViewPortClass::Texture_Fill_Rect(int xpos,
                     if ((unsigned)x >= (unsigned)page.Get_Width()) {
                         continue;
                     }
-                    base[y * stride + x] =
-                        *(shape_pointer + ((y % source_height) * source_width) + (x % source_width));
+                    base[y * stride + x] = *(shape_pointer + ((y % source_height) * source_width) + (x % source_width));
                 }
             }
             page.Unlock();
