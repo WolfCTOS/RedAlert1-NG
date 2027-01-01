@@ -33,7 +33,6 @@
  *   InfantryTypeClass::As_Reference -- Fetches a reference to the infantry type specified.    *
  *   InfantryTypeClass::Create_And_Place -- Creates and places infantry object onto the map.   *
  *   InfantryTypeClass::Create_One_Of -- Creates an infantry object.                           *
- *   InfantryTypeClass::Display -- Displays a generic infantry object.                         *
  *   InfantryTypeClass::From_Name -- Converts an ASCII name into an infantry type number.      *
  *   InfantryTypeClass::Full_Name -- Fetches the full name text number.                        *
  *   InfantryTypeClass::Get_Cameo_Data -- Fetches the small cameo shape for sidebar strip.     *
@@ -41,7 +40,6 @@
  *   InfantryTypeClass::Init_Heap -- Initialize the infantry type class heap.                  *
  *   InfantryTypeClass::Occupy_List -- Returns with default infantry occupation list.          *
  *   InfantryTypeClass::One_Time -- Performs any one time processing for infantry system.      *
- *   InfantryTypeClass::Prep_For_Add -- Prepares the scenario editor for adding of infantry obj*
  *   InfantryTypeClass::Read_INI -- Fetches infantry override values from the INI database.    *
  *   InfantryTypeClass::operator delete -- Frees an infantry type class object.                *
  *   InfantryTypeClass::operator new -- Allocate an infanty type class object.                 *
@@ -1177,7 +1175,7 @@ void InfantryTypeClass::Init_Heap(void)
  * InfantryTypeClass::Create_One_Of -- Creates an infantry object.                             *
  *                                                                                             *
  *    This creates an infantry object, but does not attempt to place it on the map. It is      *
- *    typically used by the scenario editor when an object is needed, but the location has     *
+ *    typically used when an object is needed, but the location has                           *
  *    not yet been specified for where it should appear on the map.                            *
  *                                                                                             *
  * INPUT:   house -- The owner of the infantry object.                                         *
@@ -1198,7 +1196,7 @@ ObjectClass* InfantryTypeClass::Create_One_Of(HouseClass* house) const
 /***********************************************************************************************
  * InfantryTypeClass::Create_And_Place -- Creates and places infantry object onto the map.     *
  *                                                                                             *
- *    This routine is used by the scenario editor to create and place an infantry object onto  *
+ *    This routine is used to create and place an infantry object onto                        *
  *    the map at the location specified.                                                       *
  *                                                                                             *
  * INPUT:   cell     -- The cell location to place the infantry object at.                     *
@@ -1251,65 +1249,6 @@ short const* InfantryTypeClass::Occupy_List(bool) const
 
     return (&_list[0]);
 }
-
-#ifdef SCENARIO_EDITOR
-/***********************************************************************************************
- * InfantryTypeClass::Display -- Displays a generic infantry object.                           *
- *                                                                                             *
- *    This routine is used by the scenario editor to display a generic representation of the   *
- *    infantry object for the scenario editor. It simply draws a single (nice profile) view    *
- *    of the infantry type.                                                                    *
- *                                                                                             *
- * INPUT:   x,y      -- The display coordinates to render the infantry object at.              *
- *                                                                                             *
- *          window   -- The window that the display coordinates are relative to.               *
- *                                                                                             *
- *          house    -- The house colors to use when rendering this infantry object.           *
- *                                                                                             *
- * OUTPUT:  none                                                                               *
- *                                                                                             *
- * WARNINGS:   none                                                                            *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   09/24/1994 JLB : Created.                                                                 *
- *=============================================================================================*/
-void InfantryTypeClass::Display(int x, int y, WindowNumberType window, HousesType house) const
-{
-    if (house != HOUSE_NONE) {
-
-        int shape = 0;
-        void const* ptr = Get_Cameo_Data();
-        if (ptr == NULL) {
-            ptr = Get_Image_Data();
-            shape = 2;
-        }
-
-        CC_Draw_Shape(ptr, shape, x, y, window, SHAPE_NORMAL | SHAPE_CENTER | SHAPE_WIN_REL);
-    }
-}
-
-/***********************************************************************************************
- * InfantryTypeClass::Prep_For_Add -- Prepares the scenario editor for adding of infantry object.*
- *                                                                                             *
- *    This routine will prepare the scenario editor so that the infantry objects appear on     *
- *    the object list.                                                                         *
- *                                                                                             *
- * INPUT:   none                                                                               *
- *                                                                                             *
- * OUTPUT:  none                                                                               *
- *                                                                                             *
- * WARNINGS:   none                                                                            *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   09/24/1994 JLB : Created.                                                                 *
- *=============================================================================================*/
-void InfantryTypeClass::Prep_For_Add(void)
-{
-    for (InfantryType index = INFANTRY_FIRST; index < INFANTRY_COUNT; index++) {
-        Map.Add_To_List(&As_Reference(index));
-    }
-}
-#endif
 
 /***********************************************************************************************
  * InfantryTypeClass::From_Name -- Converts an ASCII name into an infantry type number.        *
@@ -1418,8 +1357,7 @@ void InfantryTypeClass::One_Time(void)
  *=============================================================================================*/
 int InfantryTypeClass::Full_Name(void) const
 {
-    if (Debug_Map || !IsNominal || Rule.IsNamed || Type == INFANTRY_C10 || Type == INFANTRY_DELPHI
-        || Type == INFANTRY_EINSTEIN) {
+    if (!IsNominal || Rule.IsNamed || Type == INFANTRY_C10 || Type == INFANTRY_DELPHI || Type == INFANTRY_EINSTEIN) {
         return (TechnoTypeClass::Full_Name());
     }
     return (TXT_CIVILIAN);

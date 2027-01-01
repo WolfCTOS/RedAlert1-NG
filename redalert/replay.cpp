@@ -337,7 +337,7 @@ static void Finish_Replay(void)
 void Start_Recording(bool is_continued)
 {
 #ifndef REMASTER_BUILD
-    if (Session.Play || Debug_Map) {
+    if (Session.Play) {
         return;
     }
 

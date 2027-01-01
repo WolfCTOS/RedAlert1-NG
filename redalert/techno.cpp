@@ -3264,7 +3264,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         /*
         **	Perform a quick legality check to see if firing can occur.
         */
-        if (Debug_Map || !Target_Legal(target)) {
+        if (!Target_Legal(target)) {
             return (NULL);
         }
 
@@ -4487,14 +4487,13 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
         if (Techno_Type_Class()->IsInvisible) {
             if ((Session.Type != GAME_NORMAL) || Is_Owned_By_Player())
                 return (VISUAL_NORMAL);
-            if (!Debug_Map)
-                return (VISUAL_HIDDEN);
+            return (VISUAL_HIDDEN);
         }
 
         /*
-        **	When uncloaked or in map editor mode, always draw the object normally.
+        **	When uncloaked, always draw the object normally.
         */
-        if (Cloak == UNCLOAKED || Debug_Map)
+        if (Cloak == UNCLOAKED)
             return (VISUAL_NORMAL);
 
         /*
