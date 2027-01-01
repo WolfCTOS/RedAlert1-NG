@@ -33,14 +33,12 @@
  *   TerrainTypeClass::As_Reference -- Fetches a reference to the terrain type object specified*
  *   TerrainTypeClass::Create_And_Place -- Creates and places terrain object on map.           *
  *   TerrainTypeClass::Create_On_Of -- Creates a terrain object from type.                     *
- *   TerrainTypeClass::Display -- Display a generic terrain object.                            *
  *   TerrainTypeClass::From_Name -- Convert name to terrain type.                              *
  *   TerrainTypeClass::Init -- Loads terrain object shape files.                               *
  *   TerrainTypeClass::Init_Heap -- Initialize the terrain object heap.                        *
  *   TerrainTypeClass::Occupy_List -- Returns with the occupy list for the terrain object type.*
  *   TerrainTypeClass::One_Time -- Performs any special one time processing for terrain types. *
  *   TerrainTypeClass::Overlap_List -- Fetches the overlap list for the terrain type.          *
- *   TerrainTypeClass::Prep_For_Add -- Prepares to add terrain object.                         *
  *   TerrainTypeClass::TerrainTypeClass -- The general constructor for the terrain type objects*
  *   TerrainTypeClass::operator delete -- Returns a terrain type object back to the mem pool.  *
  *   TerrainTypeClass::operator new -- Allocates a terrain type object from special pool.      *
@@ -652,61 +650,10 @@ TerrainType TerrainTypeClass::From_Name(char const* name)
     return (TERRAIN_NONE);
 }
 
-#ifdef SCENARIO_EDITOR
-/***********************************************************************************************
- * TerrainTypeClass::Display -- Display a generic terrain object.                              *
- *                                                                                             *
- *    This routine is used to display a generic terrain object. Typical                        *
- *    use is during scenario editing.                                                          *
- *                                                                                             *
- * INPUT:   x,y   -- Pixel coordinates to display object at (centered).                        *
- *                                                                                             *
- *          window-- The window to display the object within.                                  *
- *                                                                                             *
- * OUTPUT:  none                                                                               *
- *                                                                                             *
- * WARNINGS:   none                                                                            *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   05/16/1994 JLB : Created.                                                                 *
- *=============================================================================================*/
-void TerrainTypeClass::Display(int x, int y, WindowNumberType window, HousesType) const
-{
-    IsTheaterShape = true;
-    CC_Draw_Shape(Get_Image_Data(), 0, x, y, window, SHAPE_NORMAL | SHAPE_CENTER | SHAPE_WIN_REL);
-    IsTheaterShape = false;
-}
-
-/***********************************************************************************************
- * TerrainTypeClass::Prep_For_Add -- Prepares to add terrain object.                           *
- *                                                                                             *
- *    Submits all of the valid terrain objects to the scenario editor for possible selection   *
- *    and subsequent placement on the map. All terrain objects, that have a valid shape        *
- *    file available, are added.                                                               *
- *                                                                                             *
- * INPUT:   none                                                                               *
- *                                                                                             *
- * OUTPUT:  none                                                                               *
- *                                                                                             *
- * WARNINGS:   none                                                                            *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   05/23/1994 JLB : Created.                                                                 *
- *=============================================================================================*/
-void TerrainTypeClass::Prep_For_Add(void)
-{
-    for (TerrainType index = TERRAIN_FIRST; index < TERRAIN_COUNT; index++) {
-        if (As_Reference(index).Get_Image_Data()) {
-            Map.Add_To_List(&As_Reference(index));
-        }
-    }
-}
-#endif
-
 /***********************************************************************************************
  * TerrainTypeClass::Create_And_Place -- Creates and places terrain object on map.             *
  *                                                                                             *
- *    This support routine is used by the scenario editor to add a terrain object to the map.  *
+ *    This support routine is used to add a terrain object to the map.                        *
  *                                                                                             *
  * INPUT:   cell  -- The cell to place the terrain object in.                                  *
  *                                                                                             *
@@ -729,7 +676,7 @@ bool TerrainTypeClass::Create_And_Place(CELL cell, HousesType) const
  * TerrainTypeClass::Create_On_Of -- Creates a terrain object from type.                       *
  *                                                                                             *
  *    This is used to create a terrain object by using the terrain type as a guide. This       *
- *    routine is typically used by the scenario editor in order to place a terrain object      *
+ *    routine is typically used in order to place a terrain object                            *
  *    onto the map.                                                                            *
  *                                                                                             *
  * INPUT:   none                                                                               *

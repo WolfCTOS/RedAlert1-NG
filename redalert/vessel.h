@@ -142,6 +142,7 @@ public:
     virtual void Enter_Idle_Mode(bool initial = false);
     virtual ActionType What_Action(ObjectClass const* object) const;
     virtual ActionType What_Action(CELL cell) const;
+    ActionType Deploy_Action(void) const;
     virtual void Active_Click_With(ActionType action, CELL cell);
     virtual void Active_Click_With(ActionType action, ObjectClass* object);
     virtual TARGET Greatest_Threat(ThreatType threat) const;

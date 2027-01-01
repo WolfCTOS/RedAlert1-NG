@@ -60,7 +60,6 @@
  *   ObjectClass::Look -- Called when this object needs to reveal terrain.                     *
  *   ObjectClass::Mark -- Handles basic marking logic.                                         *
  *   ObjectClass::Mark_For_Redraw -- Marks object and system for redraw.                       *
- *   ObjectClass::Move -- Moves (by force) the object in the desired direction.                *
  *   ObjectClass::Name -- Fetches the identification name of this object.                      *
  *   ObjectClass::ObjectClass -- Default constructor for objects.                              *
  *   ObjectClass::Paradrop -- Unlimbos object in paradrop mode.                                *
@@ -1039,37 +1038,6 @@ void ObjectClass::Sell_Back(int)
     assert(IsActive);
 }
 
-/***********************************************************************************************
- * ObjectClass::Move -- Moves (by force) the object in the desired direction.                  *
- *                                                                                             *
- *    This routine will instantly move the object one cell in the specified direction. It      *
- *    moves the object by force. This is typically ONLY used by the scenario editor            *
- *    process.                                                                                 *
- *                                                                                             *
- * INPUT:   facing   -- The direction to move the object.                                      *
- *                                                                                             *
- * OUTPUT:  none                                                                               *
- *                                                                                             *
- * WARNINGS:   Naturally, this can cause illegal placement situations -- use with caution.     *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   06/19/1994 JLB : Created.                                                                 *
- *=============================================================================================*/
-void ObjectClass::Move(FacingType facing)
-{
-    assert(this != 0);
-    assert(IsActive);
-
-    COORDINATE coord;
-
-    Mark(MARK_UP);
-    coord = Adjacent_Cell(Coord, facing);
-    if (Can_Enter_Cell(Coord_Cell(coord)) == MOVE_OK) {
-        Coord = coord;
-    }
-    Mark(MARK_DOWN);
-}
-
 // Object selection list is switched with player context for GlyphX. ST - 4/17/2019 9:42AM
 extern void Logic_Switch_Player_Context(ObjectClass* object);
 
@@ -1203,15 +1171,15 @@ bool ObjectClass::Select(bool allow_mixed)
     assert(this != 0);
     assert(IsActive);
 
-    // if (!Debug_Map && (IsSelected || !Class_Of().IsSelectable)) {
+    // if (IsSelected || !Class_Of().IsSelectable) {
     //	return(false);
     //}
     // Updated to function for multiplayer - 6/26/2019 JAS
-    if (!Debug_Map && (Is_Selected_By_Player() || !Class_Of().IsSelectable)) {
+    if (Is_Selected_By_Player() || !Class_Of().IsSelectable) {
         return (false);
     }
 
-    if (!Debug_Map && Can_Player_Move() && Is_Techno() && ((TechnoClass*)this)->IsALoaner) {
+    if (Can_Player_Move() && Is_Techno() && ((TechnoClass*)this)->IsALoaner) {
         return (false);
     }
 
@@ -1284,7 +1252,7 @@ bool ObjectClass::Render(bool forced) const
     COORDINATE coord = Render_Coord();
     CELL cell = Coord_Cell(coord);
 
-    if (Debug_Map || Debug_Unshroud || ((forced || IsToDisplay) && IsDown && !IsInLimbo)) {
+    if (Debug_Unshroud || ((forced || IsToDisplay) && IsDown && !IsInLimbo)) {
         const_cast<ObjectClass*>(this)->IsToDisplay = false; // added const_cast ST - 5/9/2019
 
         if (Map.Coord_To_Pixel(coord, x, y)) {
@@ -1293,21 +1261,6 @@ bool ObjectClass::Render(bool forced) const
             **	Draw the object itself
             */
             Draw_It(x, y, WINDOW_TACTICAL);
-
-#ifdef SCENARIO_EDITOR
-            /*
-            **	Draw the trigger attached to the object. Draw_It is window-
-            **	relative, so add the window's x-coord to 'x'.
-            */
-            if (Debug_Map && Trigger.Is_Valid()) {
-                Fancy_Text_Print(Trigger->Class->IniName,
-                                 x + (WinX),
-                                 y,
-                                 &ColorRemaps[PCOLOR_RED],
-                                 TBLACK,
-                                 TPF_CENTER | TPF_NOSHADOW | TPF_6POINT);
-            }
-#endif
 
             return (true);
         }

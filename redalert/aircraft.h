@@ -113,6 +113,7 @@ public:
     };
     virtual ActionType What_Action(ObjectClass const* target) const;
     virtual ActionType What_Action(CELL cell) const;
+    ActionType Deploy_Action(void) const;
     virtual DirType Desired_Load_Dir(ObjectClass* passenger, CELL& moveto) const;
     virtual int Pip_Count(void) const;
     TARGET Good_Fire_Location(TARGET target) const;

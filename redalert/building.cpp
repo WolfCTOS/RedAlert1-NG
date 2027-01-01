@@ -529,7 +529,7 @@ void BuildingClass::Draw_It(int x, int y, WindowNumberType window) const
     /*
     ** If this is a factory that we're spying on, show what it's producing
     */
-    if ((Spied_By() & (1 << (PlayerPtr->Class->House)) && Is_Selected_By_Player())
+    if ((Is_Info_Visible_To_Player() && Is_Selected_By_Player())
         || ((window == WINDOW_VIRTUAL) && (Session.Type != GAME_NORMAL))) {
 
         /*
@@ -2650,7 +2650,7 @@ void BuildingClass::Grand_Opening(bool captured)
         **	Tiberium Refineries get a free harvester. Add a harvester to the
         **	reinforcement list at this time.
         */
-        if (*this == STRUCT_REFINERY && !ScenarioInit && !captured && !Debug_Map
+        if (*this == STRUCT_REFINERY && !ScenarioInit && !captured
             && (!House->IsHuman || PurchasePrice == 0 || PurchasePrice > Class->Raw_Cost())) {
             CELL cell = Coord_Cell(Adjacent_Cell(Center_Coord(), DIR_S));
 
@@ -3506,8 +3506,7 @@ MoveType BuildingClass::Can_Enter_Cell(CELL cell, FacingType) const
         return (Map[cell].Is_Clear_To_Build(Class->Speed) ? MOVE_OK : MOVE_NO);
     }
 
-    if (!Debug_Map && ScenarioInit == 0 && Session.Type == GAME_NORMAL && House->IsPlayerControl
-        && !Map[cell].IsMapped) {
+    if (ScenarioInit == 0 && Session.Type == GAME_NORMAL && House->IsPlayerControl && !Map[cell].IsMapped) {
         return (MOVE_NO);
     }
 
@@ -4770,7 +4769,7 @@ void BuildingClass::Enter_Idle_Mode(bool initial)
     */
     MissionType mission = MISSION_GUARD;
 
-    if (!initial || ScenarioInit || Debug_Map) {
+    if (!initial || ScenarioInit) {
         Begin_Mode(BSTATE_IDLE);
         mission = MISSION_GUARD;
     } else {
@@ -6154,7 +6153,7 @@ void BuildingClass::Remove_Gap_Effect(void)
 
 short const* BuildingClass::Overlap_List(bool redraw) const
 {
-    if ((Spied_By() & (1 << PlayerPtr->Class->House)) != 0 && Is_Selected_By_Player()) {
+    if (Is_Info_Visible_To_Player() && Is_Selected_By_Player()) {
         if (*this == STRUCT_BARRACKS || *this == STRUCT_TENT) {
             static short const _list[] = {-1, 2, (MAP_CELL_W * 1) - 1, (MAP_CELL_W * 1) + 2, REFRESH_EOL};
             return (_list);

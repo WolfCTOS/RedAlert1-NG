@@ -42,7 +42,6 @@
                 "BUILD_VANILLATD": "OFF",
                 "BUILD_VANILLARA": "OFF",
                 "MAP_EDITORTD": "OFF",
-                "MAP_EDITORRA": "OFF",
                 "BUILD_TOOLS": "OFF"
             }
         },
@@ -52,7 +51,7 @@
             "displayName": "Vanilla Internal build",
             "cacheVariables": {
                 "MAP_EDITORTD": "ON",
-                "MAP_EDITORRA": "ON",
+                "CHEAT_KEYSRA": "ON",
                 "BUILD_TOOLS": "ON"
             }
         },

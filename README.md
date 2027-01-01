@@ -139,6 +139,14 @@ GameHeight=720
 
 `Width`, `Height`, `WindowWidth` and `WindowHeight` still set the size this is scaled to. Menus, movies and score screens keep their original size in the middle of the screen.
 
+`Scaler` in the same section sets how the picture is scaled to that size:
+
+- `pixelart` (the default) is sharp and gives every pixel the same size, also when the scale is not a whole number. It needs an SDL3 build, others use `nearest` instead.
+- `nearest` only repeats pixels, so at 2.7 times the size some are wider than others and letters look uneven.
+- `linear` is smooth but blurry.
+
+The game saves this setting, so a `redalert.ini` from an older version still has `Scaler=nearest`. Change or remove that line to get `pixelart`.
+
 The sidebar gets more rows on a higher screen if the art for it is present, for example in the `EXPAND3.MIX` of the CnCNet version. Like that version, VanillaRA loads `EXPAND3.MIX` to `EXPAND9.MIX`, `MOVIES-1.MIX` to `MOVIES-10.MIX`, `MOVIES-TLF.MIX`, `CAMPAIGN.MIX`, `AFTERMATH.MIX` and `COUNTERSTRIKE.MIX` when they exist.
 
 #### Games with 16 players in VanillaRA
@@ -187,6 +195,49 @@ KeyZoomIn=75
 KeyZoomOut=78
 ```
 
+#### Hotkeys from Yuri's Revenge in VanillaRA
+
+All keys of the original game stay the same. These are new:
+
+| Key | Setting | Action |
+| --- | --- | --- |
+| W | `KeySelectType` | Select the units of the same type as the selected ones on the screen, and on the whole map if you press it again. Hold it while you click or drag to select all units of those types on the screen |
+| V | `KeySelectCombatants` | Select your combat units on the screen, and on the whole map if you press it again |
+| J | `KeyHealthNav` | Go through the critical, damaged and healthy units of the selection, or of the screen if nothing is selected |
+| D | `KeyDeploy` | Deploy the selected units: MCVs, minelayers, loaded transports and so on |
+| Ctrl+F | `KeyFollow` | Keep the view on the selected unit. Press it again or move the view to stop |
+| M | `KeyRadarEvent` | Go to the last place where your base was attacked, a unit was lost or reinforcements arrived. Press it again quickly to go further back |
+| Ctrl+Q | `KeyTabStructures` | Scroll the sidebar to the structures, and place one if it is ready |
+| Ctrl+W | `KeyTabDefenses` | Scroll the sidebar to the defenses, and place one if it is ready |
+| Ctrl+E | `KeyTabInfantry` | Scroll the sidebar to the infantry |
+| Ctrl+R | `KeyTabUnits` | Scroll the sidebar to the vehicles, ships and aircraft |
+| Ctrl+S | `KeyScreenshot` | Save a picture of the game as `screenshot-<date>-<time>.png` in the directory of the save games |
+| Z | `KeyPlanningMode` | Waypoint mode, see below |
+| C | `KeyCheer` | Let your infantry cheer |
+| Ctrl+B | `KeyBeacon` | Place a beacon that your allies also see, in multiplayer games. You can have three |
+| Delete | `KeyDeleteBeacon` | Delete the selected waypoint or beacon |
+| None | `KeyCursorPosition` | Show the map cell under the mouse |
+
+Shift+V and Shift+J add to the selection. Spectators and replay viewers can only use the follow, radar event, screenshot and cell keys.
+
+In waypoint mode you give the selected units a route of up to 16 orders. Hold Z, click for each order, and release Z to start. Each waypoint shows a flag, and allies see it too. While you hold Z:
+
+- Click the first or another waypoint of the route to make the units repeat it from there.
+- Click a waypoint of another route to make the selected units follow that route.
+- Click a waypoint with nothing selected to select it, and press Delete to remove it.
+
+A normal order, stop or scatter ends the route. Aircraft and buildings can't have one. Routes and beacons are kept in saved games and replays.
+
+All players in a multiplayer game need a version with these commands, and older versions can't play replays that use them.
+
+The keys are set in the `[SDLHotkeys]` section of `redalert.ini`, with their SDL scan codes. Add 256 for Shift, 512 for Ctrl and 1024 for Alt. 0 turns a key off. A new key does nothing if you already use it for something else:
+
+```ini
+[SDLHotkeys]
+KeyFollow=521
+KeyCursorPosition=14
+```
+
 #### Replays in VanillaRA
 
 Every campaign, skirmish and multiplayer game, whether it is started from the menu or by a client, is recorded to a `game-<date>-<time>.replay` file in the directory of the save games. To play one back, choose _Load Game/Replay_ in the main menu. Each mission or restart gets its own file, and a recording ends when a saved game is loaded.
@@ -222,6 +273,31 @@ Replays only work with the version of the game that recorded them. To turn off r
 AutoSaveReplays=no
 ```
 
+#### Saved skirmish games in VanillaRA
+
+A skirmish can be saved, loaded and deleted in the options menu like a mission, and quick save and quick load work too. The list shows `(Skirmish)` before its name.
+
+#### House colors and countries in VanillaRA
+
+The section of a house in a map can give it another color, and let it act like another country:
+
+```ini
+[Greece]
+Color=3
+Country=USSR
+```
+
+`Color`, or `Colour` like in the CnCNet version, is the number of a color from 0 to 15. `Country` is the name or the number of a house. In a multiplayer game this only works for the houses of the map, as the players choose their own.
+
+#### Crash reports in VanillaRA
+
+If the game crashes on Windows, it shows the address of the crash and saves a `ra95crash-<address>.dmp` file in the directory of the save games. Please add that file to a bug report. To save all memory of the game too, in `ra95crash_memory.dmp`, use this setting. That file is several hundred megabytes, and is replaced by the next crash:
+
+```ini
+[Options]
+GenerateMemoryDump=yes
+```
+
 #### Soylent Green in VanillaRA
 
 The Soylent Green cheat of the PlayStation version turns ore into civilians, which scream when a harvester collects them. Right click these sidebar buttons in order during a game: Repair, Sell, Map, Map, Sell, Repair. They stand in for the X, O, triangle, triangle, O, X of the PlayStation. A beep confirms the code, and entering it again turns the cheat off.
@@ -238,7 +314,9 @@ It only changes what you see and hear. Gems, the value of the ore and the radar 
 - Colors 8 to 15 are white, black, flaming blue, bright green, magenta, bright yellow, navy and fire. The sections for houses go up to `Multi16`, and alliances up to `HouseAllyFifteen`. Alliances use house numbers 12 to 27 for `Multi1` to `Multi16`.
 - Maps can give objects, teams and triggers to whoever starts at a waypoint, see [docs/spawn-houses.md](docs/spawn-houses.md).
 - The results of a multiplayer game are written to `stats.dmp`.
-- Cooperative maps with `IsCoopMode=yes` are supported, see [docs/coop-mode.md](docs/coop-mode.md). Saved multiplayer games are not.
+- Cooperative maps with `IsCoopMode=yes` are supported, see [docs/coop-mode.md](docs/coop-mode.md). Saved network games are not.
+- `LoadSaveGame=yes` with `SaveGameNumber` continues a saved mission or skirmish.
+- Spectators see what each player owns and killed in the sidebar, the money of the players in the radar, and the production and money of every building.
 - The game is recorded as a replay, which can be played back from the menu without the client.
 
 #### Running VanillaRA in the background

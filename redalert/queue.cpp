@@ -78,6 +78,9 @@
 #include "replay.h"
 #include "spawner.h"
 #include "synclog.h"
+#ifndef REMASTER_BUILD
+#include "planning.h"
+#endif
 #include "common/settings.h"
 #include "msgbox.h"
 #include "common/paths.h"
@@ -647,7 +650,7 @@ static void Queue_AI_Multiplayer(void)
     };
 
     int timeout_factor = (Session.Type == GAME_INTERNET) ? 6 : 1;
-    int const dialog_time = Spawner.IsActive ? SPAWNER_DLG_TIME : FRAMESYNC_DLG_TIME * timeout_factor;
+    int const dialog_time = Spawner.IsClientGame ? SPAWNER_DLG_TIME : FRAMESYNC_DLG_TIME * timeout_factor;
 
     //........................................................................
     // Variables for sending, receiving & parsing packets:
@@ -752,7 +755,7 @@ static void Queue_AI_Multiplayer(void)
                               net,
                               MIXFILE_RESEND_DELTA,
                               dialog_time,
-                              Spawner.IsActive ? SPAWNER_START_TIMEOUT : MIXFILE_TIMEOUT,
+                              Spawner.IsClientGame ? SPAWNER_START_TIMEOUT : MIXFILE_TIMEOUT,
                               multi_packet_buf,
                               my_sent,
                               their_frame,
@@ -764,7 +767,10 @@ static void Queue_AI_Multiplayer(void)
                 Register_Game_End_Time();
             }
 
-            if (rc == RC_NOT_RESPONDING) {
+            if (rc == RC_NOT_RESPONDING && Spawner.IsClientGame) {
+                WWMessageBox().Process(
+                    "Failed to connect... Please check your connection, Anti-Virus and Firewall settings!");
+            } else if (rc == RC_NOT_RESPONDING) {
                 WWMessageBox().Process(TXT_SYSTEM_NOT_RESPONDING);
             } else if (rc == RC_SCENARIO_MISMATCH) {
                 WWMessageBox().Process(TXT_SCENARIOS_DO_NOT_MATCH);
@@ -885,7 +891,7 @@ static void Queue_AI_Multiplayer(void)
 #endif
         iFramesyncTimeout = FRAMESYNC_TIMEOUT;
     iFramesyncTimeout *= 2 * timeout_factor;
-    if (Spawner.IsActive) {
+    if (Spawner.IsClientGame) {
         iFramesyncTimeout = SPAWNER_TIMEOUT;
     }
 
@@ -2377,7 +2383,7 @@ static int Process_Reconnect_Dialog(CDTimerClass<SystemTimerClass>* timeout_time
             /*
             ** Giving up counts as resigning, unless the match never started.
             */
-            if (Spawner.IsActive && Frame != 0) {
+            if (Spawner.IsClientGame && Frame != 0) {
                 PlayerPtr->IsResigner = true;
             }
             return (1);
@@ -3889,6 +3895,31 @@ static void Compute_Game_CRC(void)
         objp = Logic[i];
         Add_CRC(&GameCRC, (int)objp->Coord + (int)objp->What_Am_I());
     }
+
+#ifndef REMASTER_BUILD
+    //------------------------------------------------------------------------
+    //	Waypoint routes. Only added when there are any, so that old replays keep
+    //	their checksum.
+    //------------------------------------------------------------------------
+    if (Plan_Route_Count() > 0) {
+        std::vector<PlanRoute> const& planRoutes = Plan_Routes();
+        for (size_t index = 0; index < planRoutes.size(); index++) {
+            PlanRoute const& route = planRoutes[index];
+            Add_CRC(&GameCRC, (unsigned int)route.Unit);
+            Add_CRC(&GameCRC, (unsigned int)route.House);
+            Add_CRC(&GameCRC, (unsigned int)route.OrderCount);
+            Add_CRC(&GameCRC, (unsigned int)route.Committed);
+            Add_CRC(&GameCRC, (unsigned int)route.LoopStart);
+            Add_CRC(&GameCRC, (unsigned int)(route.IsRunning ? 1 : 0));
+            for (int order = 0; order < route.OrderCount; order++) {
+                PlanOrder const& item = route.Orders[order];
+                Add_CRC(&GameCRC, (unsigned int)item.Mission);
+                Add_CRC(&GameCRC, (unsigned int)item.Target);
+                Add_CRC(&GameCRC, (unsigned int)item.Destination);
+            }
+        }
+    }
+#endif
 
     //------------------------------------------------------------------------
     //	A random #

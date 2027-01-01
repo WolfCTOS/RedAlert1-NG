@@ -34,6 +34,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "hotkeys.h"
 
 /***********************************************************************************************
  * Detach_This_From_All -- Detaches this object from all others.                               *
@@ -92,6 +93,9 @@ void Detach_This_From_All(TARGET target, bool all)
             Anims.Ptr(index)->Detach(target, all);
         }
 
+#ifndef REMASTER_BUILD
+        Hotkey_Detach(target, all);
+#endif
         Map.Detach(target, all);
 
         Logic.Detach(target, all);

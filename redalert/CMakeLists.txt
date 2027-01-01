@@ -9,6 +9,7 @@ set(REDALERT_SRC
     base.cpp
     bbdata.cpp
     bdata.cpp
+    beacon.cpp
     bench.cpp
     bigcheck.cpp
     building.cpp
@@ -28,6 +29,7 @@ set(REDALERT_SRC
     const.cpp
     coord.cpp
     crate.cpp
+    crashreport.cpp
     credits.cpp
     debug.cpp
     dial8.cpp
@@ -60,6 +62,10 @@ set(REDALERT_SRC
     heap.cpp
     help.cpp
     hires.cpp
+    hotkeylookup.cpp
+    hotkeyselect.cpp
+    hotkeys.cpp
+    hotkeyview.cpp
     house.cpp
     iconlist.cpp
     iconset.cpp
@@ -73,13 +79,9 @@ set(REDALERT_SRC
     layer.cpp
     list.cpp
     loaddlg.cpp
+    lobby.cpp
     logic.cpp
     map.cpp
-    mapeddlg.cpp
-    mapedit.cpp
-    mapedplc.cpp
-    mapedsel.cpp
-    mapedtm.cpp
     mapsel.cpp
     menus.cpp
     miscasm.cpp
@@ -94,6 +96,9 @@ set(REDALERT_SRC
     odata.cpp
     options.cpp
     overlay.cpp
+    planning.cpp
+    planroute.cpp
+    planview.cpp
     power.cpp
     profile.cpp
     queue.cpp
@@ -162,6 +167,7 @@ if(NETWORKING)
         ipxgconn.cpp
         ipxmgr.cpp
         netdlg.cpp
+        netlobby.cpp
         sendfile.cpp
     )
 endif()
@@ -266,7 +272,7 @@ if(BUILD_VANILLARA)
     target_include_directories(VanillaRA PUBLIC ${CMAKE_SOURCE_DIR} .)
     target_link_libraries(VanillaRA commonv ${VANILLA_LIBS} ${STATIC_LIBS})
     set_target_properties(VanillaRA PROPERTIES OUTPUT_NAME vanillara)
-    if(MAP_EDITORRA)
+    if(CHEAT_KEYSRA)
         target_compile_definitions(VanillaRA PUBLIC INTERNAL_VERSION)
     endif()
     # Control if we auto generate a console and which "main" function we link using MSVC.
