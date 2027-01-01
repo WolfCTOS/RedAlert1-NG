@@ -2378,6 +2378,26 @@ void AircraftClass::Player_Assign_Mission(MissionType mission, TARGET target, TA
 }
 
 /***********************************************************************************************
+ * AircraftClass::Deploy_Action -- Determines if this aircraft can deploy at its location.      *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  Returns with the deploy action this aircraft can perform.                          *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+ActionType AircraftClass::Deploy_Action(void) const
+{
+    assert(Aircraft.ID(this) == ID);
+    assert(IsActive);
+
+    if (!How_Many() || (Height > 0) || IsTethered) {
+        return (ACTION_NONE);
+    }
+    return (ACTION_SELF);
+}
+
+/***********************************************************************************************
  * AircraftClass::What_Action -- Determines what action to perform.                            *
  *                                                                                             *
  *    This routine is used to determine what action will likely be performed if the mouse      *
@@ -2401,8 +2421,8 @@ ActionType AircraftClass::What_Action(ObjectClass const* target) const
 
     ActionType action = FootClass::What_Action(target);
 
-    if (action == ACTION_SELF && (!How_Many() || (Height > 0) || IsTethered)) {
-        action = ACTION_NONE;
+    if (action == ACTION_SELF) {
+        action = Deploy_Action();
     }
 
     if (action == ACTION_ATTACK && Class->PrimaryWeapon == NULL) {

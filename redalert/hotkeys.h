@@ -13,7 +13,10 @@
 #ifndef HOTKEYS_H
 #define HOTKEYS_H
 
+#include "defines.h"
 #include "wwkeyboard.h"
+
+class ObjectClass;
 
 /*
 ** Runs the hotkey command of a key event, if there is one. key is the key event before the
@@ -25,5 +28,20 @@ void Hotkey_Process(KeyNumType& input, KeyNumType key);
 ** Shows a message on the screen about a hotkey command, for a few seconds.
 */
 void Hotkey_Message(char const* text);
+
+/*
+** Commands of hotkeyselect.cpp.
+*/
+void Hotkey_Type_Select_Press(unsigned milliseconds);
+bool Hotkey_Type_Select_Release(unsigned milliseconds);
+bool Hotkey_Is_Type_Selecting(void);
+void Hotkey_Type_Select_Band(void);
+void Hotkey_Type_Select_Toggle(ObjectClass* object);
+void Hotkey_Type_Select_Click(ObjectClass* object);
+void Hotkey_Select_Combatants(bool is_shift);
+void Hotkey_Health_Nav(bool is_shift);
+void Hotkey_Deploy(void);
+void Hotkey_Detach(TARGET target, bool all);
+void Hotkey_Clear(void);
 
 #endif

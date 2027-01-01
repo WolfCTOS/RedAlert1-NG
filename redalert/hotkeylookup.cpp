@@ -13,6 +13,10 @@
 #include "hotkeylookup.h"
 
 HotkeyInfo const HotkeyTable[HOTKEY_COUNT] = {
+    {"KeySelectType", KN_W, true, false},
+    {"KeySelectCombatants", KN_V, true, false},
+    {"KeyHealthNav", KN_J, true, false},
+    {"KeyDeploy", KN_D, false, false},
     {"KeyCursorPosition", KN_NONE, false, true},
 };
 

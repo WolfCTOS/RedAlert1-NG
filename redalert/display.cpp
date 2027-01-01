@@ -86,6 +86,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "hotkeys.h"
 #include "spawner.h"
 #include "vortex.h"
 #include "xpipe.h"
@@ -3988,6 +3989,9 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
         if (IsRubberBand) {
             Refresh_Band();
             Select_These(XYP_Coord(BandX, BandY), XYP_Coord(x, y));
+#ifndef REMASTER_BUILD
+            Hotkey_Type_Select_Band();
+#endif
 
             Set_Default_Mouse(MOUSE_NORMAL, wsmall);
             IsRubberBand = false;
@@ -4009,6 +4013,9 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
                     } else {
                         object->Select();
                     }
+#ifndef REMASTER_BUILD
+                    Hotkey_Type_Select_Toggle(object);
+#endif
                 }
             }
 
@@ -4023,6 +4030,9 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass* obje
                 }
                 if (object->Select()) {
                     Unselect_All_Except(object);
+#ifndef REMASTER_BUILD
+                    Hotkey_Type_Select_Click(object);
+#endif
                     Set_Default_Mouse(MOUSE_NORMAL, wsmall);
                 }
             }

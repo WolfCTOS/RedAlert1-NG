@@ -66,6 +66,18 @@ void Hotkey_Process(KeyNumType& input, KeyNumType key)
     ** The filter sees every key event, also the ones that an existing command already handled.
     */
     bool const is_repeat = repeat.Is_Repeat(key, Milliseconds());
+
+    /*
+    ** Releases come before the lookup of presses, which ignores them. The release of the
+    ** select type key ends its mode, or selects the same type when it was a short press.
+    */
+    if (Is_Hotkey_Release(key, OptionsClass::HotkeyKeys[HOTKEY_SELECT_TYPE])) {
+        if (Hotkey_Type_Select_Release(Milliseconds())) {
+            input = KN_NONE;
+        }
+        return;
+    }
+
     if (input == KN_NONE) {
         return;
     }
@@ -85,6 +97,22 @@ void Hotkey_Process(KeyNumType& input, KeyNumType key)
     }
 
     switch (hotkey) {
+    case HOTKEY_SELECT_TYPE:
+        Hotkey_Type_Select_Press(Milliseconds());
+        break;
+
+    case HOTKEY_SELECT_COMBATANTS:
+        Hotkey_Select_Combatants(is_shift);
+        break;
+
+    case HOTKEY_HEALTH_NAV:
+        Hotkey_Health_Nav(is_shift);
+        break;
+
+    case HOTKEY_DEPLOY:
+        Hotkey_Deploy();
+        break;
+
     case HOTKEY_CURSOR_POSITION:
         Hotkey_Cursor_Position();
         break;

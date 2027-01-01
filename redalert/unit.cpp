@@ -3558,6 +3558,83 @@ bool UnitClass::Start_Driver(COORDINATE& headto)
 }
 
 /***********************************************************************************************
+ * UnitClass::Deploy_Action -- Determines if this unit can deploy at its current location.     *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  Returns with the deploy action this unit can perform.                              *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+ActionType UnitClass::Deploy_Action(void) const
+{
+    assert(Units.ID(this) == ID);
+    assert(IsActive);
+
+    /*
+    **	Don't allow special deploy action unless there is something to deploy.
+    */
+    ActionType action = ACTION_SELF;
+    if (*this == UNIT_MCV) {
+
+        /*
+        **	The MCV will get the no-deploy cursor if it couldn't
+        **	deploy at its current location. Don't lift the MCV off the map to test
+        **	this. Only the player with the mouse here would do that, and units that
+        **	drive past could then take another path than for the other players.
+        */
+        if (!BuildingTypeClass::As_Reference(STRUCT_CONST)
+                 .Legal_Placement(Coord_Cell(Adjacent_Cell(Center_Coord(), FACING_NW)), this)) {
+            action = ACTION_NO_DEPLOY;
+        }
+
+    } else {
+
+        /*
+        **	The mine layer can "deploy" its mines if it currently isn't
+        **	sitting on top of a mine and it still has mines available.
+        */
+        if (*this == UNIT_MINELAYER) {
+            if (!Ammo || Map[Center_Coord()].Cell_Building()
+                || (Map[Center_Coord()].Smudge != SMUDGE_NONE
+                    && SmudgeTypeClass::As_Reference(Map[Center_Coord()].Smudge).IsBib)) {
+                action = ACTION_NO_DEPLOY;
+            }
+        } else {
+#ifdef FIXIT_CSII //	checked - ajw 9/28/98
+            if (*this == UNIT_CHRONOTANK || *this == UNIT_MAD) {
+                if (*this == UNIT_CHRONOTANK) {
+                    // If the chrono tank's counter is still charging up, don't allow deploy.  Or,
+                    // if it's a player-controlled chrono tank, and the player's currently trying
+                    // to teleport a different unit, don't allow teleporting this unit.
+                    if (MoebiusCountDown
+                        || (IsOwnedByPlayer && House->UnitToTeleport && Map.IsTargettingMode == SPC_CHRONO2)) {
+                        action = ACTION_NO_DEPLOY;
+                    }
+                }
+            } else {
+#endif
+                /*
+                **	All other units can "deploy" their passengers if they in-fact have
+                **	passengers and are a transport vehicle. Otherwise, they cannot
+                **	perform any self action.
+                */
+                if (Class->Max_Passengers() > 0) {
+                    if (How_Many() == 0) {
+                        action = ACTION_NO_DEPLOY;
+                    }
+                } else {
+                    action = ACTION_NONE;
+                }
+#ifdef FIXIT_CSII //	checked - ajw 9/28/98
+            }
+#endif
+        }
+    }
+    return (action);
+}
+
+/***********************************************************************************************
  * UnitClass::What_Action -- Determines what action would occur if clicked on object.          *
  *                                                                                             *
  *    Use this function to determine what action would likely occur if the specified object    *
@@ -3606,62 +3683,7 @@ ActionType UnitClass::What_Action(ObjectClass const* object) const
     **	Don't allow special deploy action unless there is something to deploy.
     */
     if (action == ACTION_SELF) {
-        if (*this == UNIT_MCV) {
-
-            /*
-            **	The MCV will get the no-deploy cursor if it couldn't
-            **	deploy at its current location. Don't lift the MCV off the map to test
-            **	this. Only the player with the mouse here would do that, and units that
-            **	drive past could then take another path than for the other players.
-            */
-            if (!BuildingTypeClass::As_Reference(STRUCT_CONST)
-                     .Legal_Placement(Coord_Cell(Adjacent_Cell(Center_Coord(), FACING_NW)), this)) {
-                action = ACTION_NO_DEPLOY;
-            }
-
-        } else {
-
-            /*
-            **	The mine layer can "deploy" its mines if it currently isn't
-            **	sitting on top of a mine and it still has mines available.
-            */
-            if (*this == UNIT_MINELAYER) {
-                if (!Ammo || Map[Center_Coord()].Cell_Building()
-                    || (Map[Center_Coord()].Smudge != SMUDGE_NONE
-                        && SmudgeTypeClass::As_Reference(Map[Center_Coord()].Smudge).IsBib)) {
-                    action = ACTION_NO_DEPLOY;
-                }
-            } else {
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-                if (*this == UNIT_CHRONOTANK || *this == UNIT_MAD) {
-                    if (*this == UNIT_CHRONOTANK) {
-                        // If the chrono tank's counter is still charging up, don't allow deploy.  Or,
-                        // if it's a player-controlled chrono tank, and the player's currently trying
-                        // to teleport a different unit, don't allow teleporting this unit.
-                        if (MoebiusCountDown
-                            || (IsOwnedByPlayer && House->UnitToTeleport && Map.IsTargettingMode == SPC_CHRONO2)) {
-                            action = ACTION_NO_DEPLOY;
-                        }
-                    }
-                } else {
-#endif
-                    /*
-                    **	All other units can "deploy" their passengers if they in-fact have
-                    **	passengers and are a transport vehicle. Otherwise, they cannot
-                    **	perform any self action.
-                    */
-                    if (Class->Max_Passengers() > 0) {
-                        if (How_Many() == 0) {
-                            action = ACTION_NO_DEPLOY;
-                        }
-                    } else {
-                        action = ACTION_NONE;
-                    }
-#ifdef FIXIT_CSII //	checked - ajw 9/28/98
-                }
-#endif
-            }
-        }
+        action = Deploy_Action();
     }
 
     /*

@@ -40,17 +40,63 @@ static KeyNumType const TestKeys[TEST_COUNT] = {
 
 static void Test_Table()
 {
+    CHECK(HotkeyTable[HOTKEY_SELECT_TYPE].IniName != NULL);
+    CHECK(strcmp(HotkeyTable[HOTKEY_SELECT_TYPE].IniName, "KeySelectType") == 0);
+    CHECK(HotkeyTable[HOTKEY_SELECT_TYPE].Default == KN_W);
+    CHECK(HotkeyTable[HOTKEY_SELECT_TYPE].IsShiftAllowed);
+    CHECK(!HotkeyTable[HOTKEY_SELECT_TYPE].IsViewerAllowed);
+
+    CHECK(strcmp(HotkeyTable[HOTKEY_SELECT_COMBATANTS].IniName, "KeySelectCombatants") == 0);
+    CHECK(HotkeyTable[HOTKEY_SELECT_COMBATANTS].Default == KN_V);
+    CHECK(HotkeyTable[HOTKEY_SELECT_COMBATANTS].IsShiftAllowed);
+    CHECK(!HotkeyTable[HOTKEY_SELECT_COMBATANTS].IsViewerAllowed);
+
+    CHECK(strcmp(HotkeyTable[HOTKEY_HEALTH_NAV].IniName, "KeyHealthNav") == 0);
+    CHECK(HotkeyTable[HOTKEY_HEALTH_NAV].Default == KN_J);
+    CHECK(HotkeyTable[HOTKEY_HEALTH_NAV].IsShiftAllowed);
+    CHECK(!HotkeyTable[HOTKEY_HEALTH_NAV].IsViewerAllowed);
+
+    CHECK(strcmp(HotkeyTable[HOTKEY_DEPLOY].IniName, "KeyDeploy") == 0);
+    CHECK(HotkeyTable[HOTKEY_DEPLOY].Default == KN_D);
+    CHECK(!HotkeyTable[HOTKEY_DEPLOY].IsShiftAllowed);
+    CHECK(!HotkeyTable[HOTKEY_DEPLOY].IsViewerAllowed);
+
     CHECK(HotkeyTable[HOTKEY_CURSOR_POSITION].IniName != NULL);
     CHECK(strcmp(HotkeyTable[HOTKEY_CURSOR_POSITION].IniName, "KeyCursorPosition") == 0);
     CHECK(HotkeyTable[HOTKEY_CURSOR_POSITION].Default == KN_NONE);
     CHECK(!HotkeyTable[HOTKEY_CURSOR_POSITION].IsShiftAllowed);
     CHECK(HotkeyTable[HOTKEY_CURSOR_POSITION].IsViewerAllowed);
 
-    KeyNumType keys[HOTKEY_COUNT] = {KN_A};
+    /*
+    ** Every default key is its own key.
+    */
+    for (int i = 0; i < HOTKEY_COUNT; i++) {
+        if (HotkeyTable[i].Default == KN_NONE) {
+            continue;
+        }
+        for (int j = i + 1; j < HOTKEY_COUNT; j++) {
+            CHECK(HotkeyTable[i].Default != HotkeyTable[j].Default);
+        }
+    }
+
+    KeyNumType keys[HOTKEY_COUNT] = {};
+    for (int i = 0; i < HOTKEY_COUNT; i++) {
+        keys[i] = HotkeyTable[i].Default;
+    }
+
     bool is_shift = true;
-    CHECK(Find_Hotkey(KN_A, keys, is_shift) == HOTKEY_CURSOR_POSITION);
+    CHECK(Find_Hotkey((KeyNumType)(KN_V | KN_SHIFT_BIT), keys, is_shift) == HOTKEY_SELECT_COMBATANTS);
+    CHECK(is_shift);
+    CHECK(Find_Hotkey((KeyNumType)(KN_V | KN_CTRL_BIT), keys, is_shift) == HOTKEY_NONE);
     CHECK(!is_shift);
-    CHECK(Find_Hotkey((KeyNumType)(KN_A | KN_SHIFT_BIT), keys, is_shift) == HOTKEY_NONE);
+
+    /*
+    ** One row bound to a key, and the Shift variant of another row never matches it.
+    */
+    KeyNumType const other_keys[HOTKEY_COUNT] = {KN_NONE, KN_NONE, KN_NONE, KN_NONE, KN_A};
+    CHECK(Find_Hotkey(KN_A, other_keys, is_shift) == HOTKEY_CURSOR_POSITION);
+    CHECK(!is_shift);
+    CHECK(Find_Hotkey((KeyNumType)(KN_A | KN_SHIFT_BIT), other_keys, is_shift) == HOTKEY_NONE);
 }
 
 static void Test_Find_Hotkey()
