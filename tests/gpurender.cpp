@@ -2238,6 +2238,297 @@ static bool Test_Zoom_No_Copyback(unsigned char const* palette)
     return ok;
 }
 
+static bool Test_Saved_Area()
+{
+    const int width = 160;
+    const int height = 100;
+    bool ok = true;
+
+    // Save, overdraw and restore: the whole page equals the original, including
+    // index 0 pixels.
+    {
+        GraphicBufferClass page(width, height);
+        Fill_Pattern(page, 41);
+        GpuRender_SetBackend(gpuBackend);
+        Buffer_Fill_Rect(&page, 30, 20, 120, 80, 55);
+        Buffer_Draw_Line(&page, 5, 5, 155, 95, 88);
+        GpuRender_SyncToCPU(&page);
+        std::vector<unsigned char> original;
+        Read_Buffer(page, original);
+
+        // A GPU draw that leaves the pixels unchanged but makes the shadow stale,
+        // so a readback on save would show in the counter.
+        Buffer_Put_Pixel(&page, 0, 0, original[0]);
+        unsigned long long readbacksBefore = GpuRender_GetReadbacks();
+        unsigned long long uploadsBefore = GpuRender_GetPageUploads();
+
+        SavedArea area;
+        area.Save(page, 20, 15, 60, 40);
+        if (!area.Is_Saved()) {
+            printf("FAIL saved area: save reported nothing saved\n");
+            ok = false;
+        }
+        Buffer_Fill_Rect(&page, 20, 15, 79, 54, 77);
+        Buffer_Draw_Line(&page, 20, 15, 79, 54, 99);
+        area.Restore(page);
+
+        unsigned long long readbacks = GpuRender_GetReadbacks() - readbacksBefore;
+        unsigned long long uploads = GpuRender_GetPageUploads() - uploadsBefore;
+        if (readbacks != 0 || uploads != 0) {
+            printf("FAIL saved area: save/restore readbacks=%llu page uploads=%llu\n", readbacks, uploads);
+            ok = false;
+        } else {
+            printf("ok   saved area save and restore use no readbacks or page uploads\n");
+        }
+
+        GpuRender_SyncToCPU(&page);
+        std::vector<unsigned char> result;
+        Read_Buffer(page, result);
+        ok &= Compare_Bytes("saved area exact", result, original, width, height);
+    }
+
+    // Two overlapping areas restored in reverse order.
+    {
+        GraphicBufferClass page(width, height);
+        Fill_Pattern(page, 43);
+        GpuRender_SetBackend(gpuBackend);
+        Buffer_Fill_Rect(&page, 10, 10, 140, 80, 33);
+        GpuRender_SyncToCPU(&page);
+        std::vector<unsigned char> original;
+        Read_Buffer(page, original);
+
+        SavedArea outer;
+        outer.Save(page, 10, 10, 100, 70);
+        Buffer_Fill_Rect(&page, 10, 10, 109, 79, 44);
+        GpuRender_SyncToCPU(&page);
+        std::vector<unsigned char> middle;
+        Read_Buffer(page, middle);
+
+        SavedArea inner;
+        inner.Save(page, 40, 30, 60, 40);
+        Buffer_Fill_Rect(&page, 40, 30, 99, 69, 55);
+        Buffer_Draw_Line(&page, 40, 30, 99, 69, 21);
+
+        inner.Restore(page);
+        GpuRender_SyncToCPU(&page);
+        std::vector<unsigned char> afterInner;
+        Read_Buffer(page, afterInner);
+        ok &= Compare_Bytes("saved area nested inner", afterInner, middle, width, height);
+
+        outer.Restore(page);
+        GpuRender_SyncToCPU(&page);
+        std::vector<unsigned char> afterOuter;
+        Read_Buffer(page, afterOuter);
+        ok &= Compare_Bytes("saved area nested outer", afterOuter, original, width, height);
+    }
+
+    // Restore to a second page.
+    {
+        GraphicBufferClass source(width, height);
+        GraphicBufferClass target(width, height);
+        Fill_Pattern(source, 47);
+        Fill_Pattern(target, 53);
+        GpuRender_SetBackend(gpuBackend);
+        Buffer_Fill_Rect(&source, 25, 15, 105, 75, 66);
+        GpuRender_SyncToCPU(&source);
+        std::vector<unsigned char> sourcePixels;
+        Read_Buffer(source, sourcePixels);
+
+        SavedArea area;
+        area.Save(source, 30, 20, 70, 45);
+        area.Restore(target);
+        GpuRender_SyncToCPU(&target);
+        std::vector<unsigned char> result;
+        Read_Buffer(target, result);
+
+        std::vector<unsigned char> expected;
+        {
+            GraphicBufferClass expectedPage(width, height);
+            Fill_Pattern(expectedPage, 53);
+            Read_Buffer(expectedPage, expected);
+        }
+        for (int y = 20; y < 65; ++y) {
+            for (int x = 30; x < 100; ++x) {
+                expected[(size_t)y * width + x] = sourcePixels[(size_t)y * width + x];
+            }
+        }
+        ok &= Compare_Bytes("saved area second page", result, expected, width, height);
+    }
+
+    return ok;
+}
+
+static bool Test_Saved_Area_Outside()
+{
+    const int width = 160;
+    const int height = 100;
+    bool ok = true;
+    struct OutsideCase
+    {
+        int x;
+        int y;
+        int w;
+        int h;
+        char const* name;
+    };
+    OutsideCase const cases[] = {
+        {150, 90, 30, 30, "saved area partly outside"},
+        {170, 20, 20, 20, "saved area right of page"},
+        {20, 110, 20, 20, "saved area below page"},
+    };
+
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        OutsideCase const& c = cases[i];
+        std::vector<unsigned char> gpuResult;
+        std::vector<unsigned char> refResult;
+        {
+            GraphicBufferClass page(width, height);
+            Fill_Pattern(page, 63);
+            GpuRender_SetBackend(gpuBackend);
+            Buffer_Put_Pixel(&page, 0, 0, 7);
+            SavedArea area;
+            area.Save(page, c.x, c.y, c.w, c.h);
+            Buffer_Fill_Rect(&page, 0, 0, width - 1, height - 1, 77);
+            area.Restore(page);
+            GpuRender_SyncToCPU(&page);
+            Read_Buffer(page, gpuResult);
+        }
+        {
+            GraphicBufferClass page(width, height);
+            Fill_Pattern(page, 63);
+            GpuRender_SetBackend(nullptr);
+            Buffer_Put_Pixel(&page, 0, 0, 7);
+            std::vector<unsigned char> buffer((size_t)c.w * c.h, 0);
+            page.To_Buffer(c.x, c.y, c.w, c.h, &buffer[0], (int)buffer.size());
+            Buffer_Fill_Rect(&page, 0, 0, width - 1, height - 1, 77);
+            if (page.Lock()) {
+                Buffer_To_Page(c.x, c.y, c.w, c.h, &buffer[0], &page);
+                page.Unlock();
+            }
+            Read_Buffer(page, refResult);
+        }
+        GpuRender_SetBackend(gpuBackend);
+        ok &= Compare_Bytes(c.name, gpuResult, refResult, width, height);
+    }
+    return ok;
+}
+
+static bool Test_Saved_Area_CPU_Parity()
+{
+    const int width = 160;
+    const int height = 100;
+    std::vector<unsigned char> gpuResult;
+    std::vector<unsigned char> cpuResult;
+
+    for (int mode = 0; mode < 2; ++mode) {
+        GpuRender_SetBackend(mode == 0 ? gpuBackend : nullptr);
+        GraphicBufferClass page(width, height);
+        Fill_Pattern(page, 57);
+
+        SavedArea first;
+        first.Save(page, 20, 20, 50, 40);
+        Buffer_Fill_Rect(&page, 25, 25, 120, 90, 66);
+
+        SavedArea left;
+        left.Save(page, -5, 10, 25, 25);
+        Buffer_Fill_Rect(&page, 0, 0, width - 1, height - 1, 88);
+        left.Restore(page);
+        first.Restore(page);
+
+        SavedArea bottomRight;
+        bottomRight.Save(page, 150, 90, 30, 30);
+        Buffer_Fill_Rect(&page, 100, 50, 159, 99, 44);
+        bottomRight.Restore(page);
+
+        SavedArea empty;
+        empty.Save(page, 200, 110, 20, 20);
+        Buffer_Fill_Rect(&page, 0, 0, 10, 10, 33);
+        empty.Restore(page);
+
+        if (mode == 0) {
+            GpuRender_SyncToCPU(&page);
+            Read_Buffer(page, gpuResult);
+        } else {
+            Read_Buffer(page, cpuResult);
+        }
+    }
+    GpuRender_SetBackend(gpuBackend);
+    return Compare_Bytes("saved area gpu vs cpu", gpuResult, cpuResult, width, height);
+}
+
+static bool Test_Saved_Area_Loop()
+{
+    const int width = 160;
+    const int height = 100;
+    GraphicBufferClass page(width, height);
+    Fill_Pattern(page, 71);
+    GpuRender_SetBackend(gpuBackend);
+    Buffer_Put_Pixel(&page, 0, 0, 5);
+
+    struct AreaRect
+    {
+        int x;
+        int y;
+        int w;
+        int h;
+    };
+    AreaRect const rects[3] = {
+        {10, 10, 40, 30},
+        {35, 25, 40, 30},
+        {55, 15, 30, 40},
+    };
+
+    unsigned long long readbacksBefore = GpuRender_GetReadbacks();
+    unsigned long long uploadsBefore = GpuRender_GetPageUploads();
+    unsigned long long texturesAfterWarmup = 0;
+    bool ok = true;
+    for (int round = 0; round < 100; ++round) {
+        bool roundOk = true;
+        {
+            SavedArea areas[3];
+            for (int i = 0; i < 3; ++i) {
+                areas[i].Save(page, rects[i].x, rects[i].y, rects[i].w, rects[i].h);
+                if (!areas[i].Is_Saved()) {
+                    roundOk = false;
+                }
+            }
+            Buffer_Fill_Rect(&page, 0, 0, width - 1, height - 1, (unsigned char)(20 + round));
+            Buffer_Draw_Line(&page, 0, 0, width - 1, height - 1, (unsigned char)(80 + round));
+            for (int i = 2; i >= 0; --i) {
+                areas[i].Restore(page);
+            }
+        }
+        if (!roundOk) {
+            printf("FAIL saved area loop: round %d did not save\n", round);
+            ok = false;
+        }
+        if (round == 0) {
+            texturesAfterWarmup = GpuRender_GetSavedAreaTextures();
+        }
+    }
+
+    unsigned long long readbacks = GpuRender_GetReadbacks() - readbacksBefore;
+    unsigned long long uploads = GpuRender_GetPageUploads() - uploadsBefore;
+    unsigned long long textures = GpuRender_GetSavedAreaTextures();
+    printf("saved area rounds: readbacks=%llu page uploads=%llu textures=%llu (after first round %llu)\n",
+           readbacks,
+           uploads,
+           textures,
+           texturesAfterWarmup);
+    if (readbacks != 0 || uploads != 0) {
+        printf("FAIL saved area loop did readbacks or page uploads\n");
+        ok = false;
+    }
+    if (textures > texturesAfterWarmup) {
+        printf("FAIL saved area loop created more textures every round\n");
+        ok = false;
+    }
+    if (ok) {
+        printf("ok   saved area loop reuses textures without readbacks or page uploads\n");
+    }
+    return ok;
+}
+
 int main(int argc, char** argv)
 {
     (void)argc;
@@ -2483,6 +2774,11 @@ int main(int argc, char** argv)
     GpuSDL3_UpdatePalette(zoomPaletteA);
     ok &= Test_Zoom_No_Copyback(zoomPaletteA);
 
+    ok &= Test_Saved_Area();
+    ok &= Test_Saved_Area_Outside();
+    ok &= Test_Saved_Area_CPU_Parity();
+    ok &= Test_Saved_Area_Loop();
+
     // Destroying a buffer after the backend shut down must be safe.
     {
         GraphicBufferClass* leftover = new GraphicBufferClass(32, 32);
@@ -2492,6 +2788,56 @@ int main(int argc, char** argv)
         GpuRender_SetBackend(nullptr);
         GpuSDL3_Shutdown();
         delete leftover;
+    }
+
+    // Saved areas that outlive a shutdown or a new init must be harmless.
+    {
+        if (!GpuSDL3_Init(renderer, 160, 100)) {
+            printf("FAIL test_gpurender: GpuSDL3_Init failed after shutdown: %s\n", SDL_GetError());
+            ok = false;
+        } else {
+            gpuBackend = GpuSDL3_Backend();
+            GpuRender_SetBackend(gpuBackend);
+            GraphicBufferClass page(32, 32);
+            Fill_Pattern(page, 91);
+            Buffer_Fill_Rect(&page, 1, 1, 30, 30, 44);
+            SavedArea saved;
+            saved.Save(page, 4, 4, 12, 12);
+            unsigned long long oldHandle = GpuRender_SaveArea(page, 4, 4, 12, 12);
+
+            GpuSDL3_Shutdown();
+            GraphicBufferClass other(32, 32);
+            Fill_Pattern(other, 93);
+            std::vector<unsigned char> before;
+            Read_Buffer(other, before);
+            saved.Restore(other);
+            saved.Forget();
+            bool restoredAfterShutdown = GpuRender_RestoreArea(other, oldHandle, 4, 4, 12, 12);
+            GpuRender_FreeArea(oldHandle);
+            if (restoredAfterShutdown) {
+                printf("FAIL saved area restore succeeded after shutdown\n");
+                ok = false;
+            }
+
+            if (!GpuSDL3_Init(renderer, 160, 100)) {
+                printf("FAIL test_gpurender: GpuSDL3_Init failed after shutdown: %s\n", SDL_GetError());
+                ok = false;
+            } else {
+                gpuBackend = GpuSDL3_Backend();
+                GpuRender_SetBackend(gpuBackend);
+                saved.Restore(other);
+                bool restoredAfterInit = GpuRender_RestoreArea(other, oldHandle, 4, 4, 12, 12);
+                GpuRender_FreeArea(oldHandle);
+                std::vector<unsigned char> after;
+                Read_Buffer(other, after);
+                if (restoredAfterInit) {
+                    printf("FAIL saved area restore succeeded after a new init\n");
+                    ok = false;
+                }
+                ok &= Compare_Bytes("saved area handle after new init", after, before, 32, 32);
+                GpuSDL3_Shutdown();
+            }
+        }
     }
 
     SDL_DestroyRenderer(renderer);

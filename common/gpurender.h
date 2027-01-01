@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <stddef.h>
+#include <vector>
 
 class GraphicViewPortClass;
 class GraphicBufferClass;
@@ -28,12 +29,16 @@ struct GpuRenderBackend
     void (*SyncFromCPU)(GraphicBufferClass* buffer);
     void (*SyncToCPURect)(GraphicBufferClass* buffer, int x, int y, int width, int height);
     void (*SyncFromCPURect)(GraphicBufferClass* buffer, int x, int y, int width, int height);
+    unsigned long long (*SaveArea)(GraphicViewPortClass& vp, int x, int y, int width, int height);
+    bool (*RestoreArea)(GraphicViewPortClass& vp, unsigned long long handle, int x, int y, int width, int height);
+    void (*FreeArea)(unsigned long long handle);
     void (*ResetShapes)(int shape_buffer);
     void (*ResetTileMemory)(const void* start, size_t size);
     unsigned long long (*GetShapeUploads)(void);
     unsigned long long (*GetTileUploads)(void);
     unsigned long long (*GetReadbacks)(void);
     unsigned long long (*GetPageUploads)(void);
+    unsigned long long (*GetSavedAreaTextures)(void);
     void (*SetPalette)(const unsigned char* palette);
 
     bool (*Clear)(GraphicViewPortClass& vp, unsigned char color);
@@ -120,12 +125,16 @@ void GpuRender_SyncToCPU(GraphicBufferClass* buffer, int x, int y, int width, in
 void GpuRender_SyncFromCPU(GraphicBufferClass* buffer, int x, int y, int width, int height);
 void GpuRender_SyncToCPU(GraphicViewPortClass& vp, int x, int y, int width, int height);
 void GpuRender_SyncFromCPU(GraphicViewPortClass& vp, int x, int y, int width, int height);
+unsigned long long GpuRender_SaveArea(GraphicViewPortClass& vp, int x, int y, int width, int height);
+bool GpuRender_RestoreArea(GraphicViewPortClass& vp, unsigned long long handle, int x, int y, int width, int height);
+void GpuRender_FreeArea(unsigned long long handle);
 void GpuRender_ResetShapes(int shape_buffer);
 void GpuRender_ResetTileMemory(const void* start, size_t size);
 unsigned long long GpuRender_GetShapeUploads();
 unsigned long long GpuRender_GetTileUploads();
 unsigned long long GpuRender_GetReadbacks();
 unsigned long long GpuRender_GetPageUploads();
+unsigned long long GpuRender_GetSavedAreaTextures();
 void GpuRender_SetPalette(const unsigned char* palette);
 
 /*
@@ -164,6 +173,40 @@ private:
     int dstY;
     int dstWidth;
     int dstHeight;
+};
+
+/*
+** Keeps a copy of a rectangle of a viewport so it can be drawn back later.
+** The copy lives in a GPU texture when the backend can save it and is read
+** back to a CPU buffer with To_Buffer otherwise. Restoring writes the saved
+** pixels with Buffer_To_Page or a GPU draw. The rectangle is clipped to the
+** viewport on both save and restore. Not copyable because it owns its copy;
+** movable so it can be stored in a vector.
+*/
+class SavedArea
+{
+public:
+    SavedArea();
+    ~SavedArea();
+    SavedArea(SavedArea&& other) noexcept;
+    SavedArea& operator=(SavedArea&& other) noexcept;
+
+    SavedArea(SavedArea const&) = delete;
+    SavedArea& operator=(SavedArea const&) = delete;
+
+    void Save(GraphicViewPortClass& vp, int x, int y, int width, int height);
+    void Restore(GraphicViewPortClass& vp);
+    void Forget();
+    bool Is_Saved() const;
+
+private:
+    unsigned long long handle;
+    std::vector<unsigned char> pixels;
+    int x;
+    int y;
+    int width;
+    int height;
+    bool saved;
 };
 
 bool GpuRender_Clear(GraphicViewPortClass& vp, unsigned char color);

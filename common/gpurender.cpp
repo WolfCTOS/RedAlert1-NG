@@ -2,6 +2,7 @@
 #include "graphicsviewport.h"
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 static const GpuRenderBackend* backend = nullptr;
 
@@ -100,6 +101,180 @@ void GpuRender_SyncFromCPU(GraphicViewPortClass& vp, int x, int y, int width, in
     if (buffer != nullptr && Clip_Viewport_Rect(vp, x, y, width, height, bufX, bufY)) {
         GpuRender_SyncFromCPU(buffer, bufX, bufY, width, height);
     }
+}
+
+unsigned long long GpuRender_SaveArea(GraphicViewPortClass& vp, int x, int y, int width, int height)
+{
+    if (backend && backend->SaveArea) {
+        return backend->SaveArea(vp, x, y, width, height);
+    }
+    return 0;
+}
+
+bool GpuRender_RestoreArea(GraphicViewPortClass& vp, unsigned long long handle, int x, int y, int width, int height)
+{
+    if (backend && backend->RestoreArea && handle != 0) {
+        return backend->RestoreArea(vp, handle, x, y, width, height);
+    }
+    return false;
+}
+
+void GpuRender_FreeArea(unsigned long long handle)
+{
+    if (backend && backend->FreeArea && handle != 0) {
+        backend->FreeArea(handle);
+    }
+}
+
+unsigned long long GpuRender_GetSavedAreaTextures()
+{
+    if (backend && backend->GetSavedAreaTextures) {
+        return backend->GetSavedAreaTextures();
+    }
+    return 0;
+}
+
+SavedArea::SavedArea()
+    : handle(0)
+    , x(0)
+    , y(0)
+    , width(0)
+    , height(0)
+    , saved(false)
+{
+}
+
+SavedArea::~SavedArea()
+{
+    Forget();
+}
+
+SavedArea::SavedArea(SavedArea&& other) noexcept
+    : handle(other.handle)
+    , pixels(std::move(other.pixels))
+    , x(other.x)
+    , y(other.y)
+    , width(other.width)
+    , height(other.height)
+    , saved(other.saved)
+{
+    other.handle = 0;
+    other.x = 0;
+    other.y = 0;
+    other.width = 0;
+    other.height = 0;
+    other.saved = false;
+}
+
+SavedArea& SavedArea::operator=(SavedArea&& other) noexcept
+{
+    if (this != &other) {
+        Forget();
+        handle = other.handle;
+        pixels = std::move(other.pixels);
+        x = other.x;
+        y = other.y;
+        width = other.width;
+        height = other.height;
+        saved = other.saved;
+        other.handle = 0;
+        other.x = 0;
+        other.y = 0;
+        other.width = 0;
+        other.height = 0;
+        other.saved = false;
+    }
+    return *this;
+}
+
+void SavedArea::Save(GraphicViewPortClass& vp, int saveX, int saveY, int saveWidth, int saveHeight)
+{
+    Forget();
+
+    int x0 = std::max(saveX, 0);
+    int y0 = std::max(saveY, 0);
+    int x1 = std::min(saveX + saveWidth, vp.Get_Width());
+    int y1 = std::min(saveY + saveHeight, vp.Get_Height());
+    saved = true;
+    if (x1 <= x0 || y1 <= y0) {
+        return;
+    }
+
+    x = x0;
+    y = y0;
+    width = x1 - x0;
+    height = y1 - y0;
+
+    if (GpuRender_Active()) {
+        handle = GpuRender_SaveArea(vp, x, y, width, height);
+        if (handle != 0) {
+            return;
+        }
+    }
+
+    pixels.resize((size_t)width * height);
+    vp.To_Buffer(x, y, width, height, &pixels[0], (int)pixels.size());
+}
+
+void SavedArea::Restore(GraphicViewPortClass& vp)
+{
+    if (!saved || width <= 0 || height <= 0) {
+        return;
+    }
+    if (handle != 0) {
+        GpuRender_RestoreArea(vp, handle, x, y, width, height);
+        return;
+    }
+    if (pixels.empty()) {
+        return;
+    }
+
+    int x0 = std::max(x, 0);
+    int y0 = std::max(y, 0);
+    int x1 = std::min(x + width, vp.Get_Width());
+    int y1 = std::min(y + height, vp.Get_Height());
+    if (x1 <= x0 || y1 <= y0) {
+        return;
+    }
+    int restoreWidth = x1 - x0;
+    int restoreHeight = y1 - y0;
+    if (x0 == x && y0 == y && restoreWidth == width && restoreHeight == height) {
+        if (vp.Lock()) {
+            Buffer_To_Page(x, y, width, height, &pixels[0], vp);
+            vp.Unlock();
+        }
+        return;
+    }
+
+    std::vector<unsigned char> clipped((size_t)restoreWidth * restoreHeight);
+    for (int row = 0; row < restoreHeight; ++row) {
+        memcpy(&clipped[(size_t)row * restoreWidth],
+               &pixels[(size_t)(y0 - y + row) * width + (x0 - x)],
+               restoreWidth);
+    }
+    if (vp.Lock()) {
+        Buffer_To_Page(x0, y0, restoreWidth, restoreHeight, &clipped[0], vp);
+        vp.Unlock();
+    }
+}
+
+void SavedArea::Forget()
+{
+    if (handle != 0) {
+        GpuRender_FreeArea(handle);
+    }
+    handle = 0;
+    pixels.clear();
+    x = 0;
+    y = 0;
+    width = 0;
+    height = 0;
+    saved = false;
+}
+
+bool SavedArea::Is_Saved() const
+{
+    return saved;
 }
 
 void GpuFallback::Sync(GraphicViewPortClass& vp, int x, int y, int width, int height)

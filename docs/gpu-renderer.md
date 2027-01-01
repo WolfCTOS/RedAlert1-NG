@@ -65,6 +65,27 @@ by GPU draw calls and the game surfaces become 32-bit RGBA render targets.
   - A partial upload writes only the rectangle into the GPU texture and does not
     mark a stale shadow as synced. A failed readback or upload leaves the state
     unchanged and logs a warning.
+- A saved area keeps a rectangle of a viewport in a GPU target texture of its
+  own; `GpuRender_SaveArea` draws the page rectangle into it,
+  `GpuRender_RestoreArea` draws it back and marks the page dirty, and
+  `GpuRender_FreeArea` returns it to a pool. Copies use blend mode NONE, nearest
+  sampling and no render state, so palette indices are copied in RGB and index 0
+  keeps alpha 0 exactly. The pool holds up to eight textures, reused for any
+  saved area that fits, and the renderer is flushed before an evicted texture is
+  destroyed. Renderer shutdown destroys every saved texture. Area handles are
+  numbered without reuse, so a handle that outlives a shutdown or a new init
+  fails to restore cleanly and can be freed harmlessly.
+- `SavedArea` in `common/gpurender.h` owns one saved rectangle for game code: it
+  saves from a viewport and rectangle, restores to a viewport, forgets the area
+  and reports whether something is saved. It clips at the viewport edges on both
+  save and restore, is movable but not copyable, and falls back to `To_Buffer`
+  and `Buffer_To_Page` when the GPU save is unavailable. `replaybar.cpp` saves
+  each covered panel once and restores it to both `HidPage` and `SeenBuff` in
+  reverse order, `msgbox.cpp` saves the background behind a preserved message
+  box, and `statbtn.cpp` saves a `StaticButtonClass` background. Copies of a
+  `StaticButtonClass` share the saved background through a `std::shared_ptr`, as
+  the old `Buffer` copy shared its pointer, and `Set_Text` with resize drops it
+  so the next draw saves a new background.
 - When a `GpuRender_*` draw returns false, the caller runs the original software
   blitter as a fallback. `GpuFallback` brings the source and destination
   rectangles to the CPU before the software code runs and uploads the
@@ -156,14 +177,16 @@ with another picture must therefore call `Map.Hide_Zoom_Layer` first.
   because the movie decoder writes into the CPU shadow. Direct-to-page WSA
   animations in `Animate_Frame` (`common/wsa.cpp`) keep the shadow and texture
   equal themselves: they read back the animation rectangle before applying
-  deltas and upload it afterwards. Indirect animations go through
+  deltas and upload it afterwards. Red Alert's score and campaign map animations
+  cover their whole page, so the page stays synced after the first frame and
+  later frames need no readback. Indirect animations go through
   `Buffer_To_Page` and need no extra synchronization.
 - The zoomed map is scaled by `ZoomScalerClass` or `VideoLayerSDL3` only when
   another renderer is in use or the `gpu` renderer lacks the custom blend modes.
 - `Buffer_Get_Pixel` and `Lock_CPU`/`Unlock_CPU` still synchronize whole pages.
-  `Buffer_To_Buffer`, `CC_Draw_DIB` and the tooltip
-  save/restore use rectangle synchronization; saving a tooltip rectangle does
-  not upload. `Write_PCX_File` synchronizes its page before reading the buffer,
+  `Buffer_To_Buffer` and `CC_Draw_DIB` use rectangle synchronization.
+  `redalert/tooltip.cpp` is inside `#if (0)` and is not compiled.
+  `Write_PCX_File` synchronizes its page before reading the buffer,
   and `video_sdl3.cpp` clears the window to black if the frame could not be
   drawn because the visible page has no GPU buffer yet.
 - The CPU scaler, sprite pattern assembly for `TextureFillRect`, shape decoding
@@ -194,8 +217,9 @@ cover the page operations, shapes, blits whose source rectangles extend past a
 buffer or viewport edge, raw shadow writes followed by `Interpolate_2X_Scale`
 and GPU blits, `Buffer_Print` with a built-in test font, cached shapes with
 clipping and ghosting, cache invalidation at the same address, atlas page
-eviction, shape rotation against `Scale_Rotate`, and the texture upload count for
-repeated cached draws. It is only built
+eviction, shape rotation against `Scale_Rotate`, the texture upload count for
+repeated cached draws, and saved areas (exact restore, nesting, clipping, the
+texture pool and handles across a restart). It is only built
 when the SDL3 video backend is enabled. If no GPU device is available it prints
 a `skipped` message and exits with the CTest skip code instead of reporting a
 pass. Scaling by non-integer factors may sample source pixels differently; the

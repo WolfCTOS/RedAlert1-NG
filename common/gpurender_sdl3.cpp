@@ -76,6 +76,7 @@ enum
 
 constexpr int POOL_SIZE = 64;
 constexpr int SHAPE_POOL_SIZE = 32;
+constexpr int SAVED_AREA_POOL_SIZE = 8;
 constexpr int SHAPE_TEXTURE_SIZE = 1024;
 constexpr int SCRATCH_SIZE = 2048;
 constexpr int ATLAS_PAGE_LIMIT = 16;
@@ -121,6 +122,19 @@ PoolEntry pool[POOL_SIZE];
 int poolNext = 0;
 PoolEntry shapePool[SHAPE_POOL_SIZE];
 int shapePoolNext = 0;
+
+struct SavedAreaEntry
+{
+    SDL_Texture* texture;
+    int width;
+    int height;
+};
+SavedAreaEntry savedAreaPool[SAVED_AREA_POOL_SIZE];
+int savedAreaPoolUsed = 0;
+std::unordered_map<unsigned long long, SavedAreaEntry> savedAreas;
+// Never reset, so a handle from before a shutdown cannot name a new saved area.
+unsigned long long savedAreaHandleCounter = 0;
+unsigned long long savedAreaTextureCount = 0;
 std::vector<unsigned char> shapeUpload;
 
 struct CachedState
@@ -606,6 +620,197 @@ static void SyncFromCPU(GraphicBufferClass* bufferClass)
     }
 
     UploadShadow(buffer, bufferClass);
+}
+
+static SDL_Texture* AcquireSavedAreaTexture(int width, int height)
+{
+    int best = -1;
+    long long bestArea = 0;
+    for (int i = 0; i < savedAreaPoolUsed; ++i) {
+        if (savedAreaPool[i].texture != nullptr && savedAreaPool[i].width >= width && savedAreaPool[i].height >= height) {
+            long long area = (long long)savedAreaPool[i].width * savedAreaPool[i].height;
+            if (best < 0 || area < bestArea) {
+                best = i;
+                bestArea = area;
+            }
+        }
+    }
+    if (best >= 0) {
+        SDL_Texture* texture = savedAreaPool[best].texture;
+        savedAreaPool[best] = savedAreaPool[savedAreaPoolUsed - 1];
+        --savedAreaPoolUsed;
+        savedAreaPool[savedAreaPoolUsed].texture = nullptr;
+        savedAreaPool[savedAreaPoolUsed].width = 0;
+        savedAreaPool[savedAreaPoolUsed].height = 0;
+        return texture;
+    }
+
+    if (width > maxTextureSize || height > maxTextureSize) {
+        DBG_WARN("Saved area %dx%d exceeds the maximum texture size %d", width, height, maxTextureSize);
+        return nullptr;
+    }
+    SDL_Texture* texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, width, height);
+    if (texture == nullptr) {
+        DBG_WARN("Can't create a saved area texture: %s", SDL_GetError());
+        return nullptr;
+    }
+    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
+    SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+    ++savedAreaTextureCount;
+    return texture;
+}
+
+static void ReleaseSavedAreaTexture(SDL_Texture* texture, int width, int height)
+{
+    if (texture == nullptr) {
+        return;
+    }
+    if (savedAreaPoolUsed < SAVED_AREA_POOL_SIZE) {
+        savedAreaPool[savedAreaPoolUsed].texture = texture;
+        savedAreaPool[savedAreaPoolUsed].width = width;
+        savedAreaPool[savedAreaPoolUsed].height = height;
+        ++savedAreaPoolUsed;
+        return;
+    }
+    FlushRenderer();
+    SDL_DestroyTexture(texture);
+    --savedAreaTextureCount;
+}
+
+static bool CopyTextureRect(SDL_Texture* src,
+                            int srcX,
+                            int srcY,
+                            int width,
+                            int height,
+                            SDL_Texture* dst,
+                            int dstX,
+                            int dstY)
+{
+    if (src == nullptr || dst == nullptr || width <= 0 || height <= 0) {
+        return false;
+    }
+    SetTarget(dst);
+    SDL_SetTextureBlendMode(src, SDL_BLENDMODE_NONE);
+    SDL_SetTextureScaleMode(src, SDL_SCALEMODE_NEAREST);
+    SDL_SetGPURenderState(renderer, nullptr);
+    SDL_FRect srcRect = {(float)srcX, (float)srcY, (float)width, (float)height};
+    SDL_FRect dstRect = {(float)dstX, (float)dstY, (float)width, (float)height};
+    if (!SDL_RenderTexture(renderer, src, &srcRect, &dstRect)) {
+        DBG_WARN("SDL_RenderTexture failed while copying a saved area: %s", SDL_GetError());
+        return false;
+    }
+    return true;
+}
+
+static unsigned long long SaveArea(GraphicViewPortClass& vp, int x, int y, int width, int height)
+{
+    if (renderer == nullptr || width <= 0 || height <= 0) {
+        return 0;
+    }
+
+    int x0 = std::max(x, 0);
+    int y0 = std::max(y, 0);
+    int x1 = std::min(x + width, vp.Get_Width());
+    int y1 = std::min(y + height, vp.Get_Height());
+    if (x1 <= x0 || y1 <= y0) {
+        return 0;
+    }
+    width = x1 - x0;
+    height = y1 - y0;
+
+    GpuBuffer* src = EnsureViewport(vp);
+    if (src == nullptr || src->texture == nullptr) {
+        return 0;
+    }
+    int bufX = vp.Get_XPos() + x0;
+    int bufY = vp.Get_YPos() + y0;
+    if (bufX < 0 || bufY < 0) {
+        return 0;
+    }
+    width = std::min(width, src->width - bufX);
+    height = std::min(height, src->height - bufY);
+    if (width <= 0 || height <= 0) {
+        return 0;
+    }
+
+    SDL_Texture* texture = AcquireSavedAreaTexture(width, height);
+    if (texture == nullptr) {
+        return 0;
+    }
+    if (!CopyTextureRect(src->texture, bufX, bufY, width, height, texture, 0, 0)) {
+        ReleaseSavedAreaTexture(texture, texture->w, texture->h);
+        return 0;
+    }
+
+    unsigned long long handle = ++savedAreaHandleCounter;
+    SavedAreaEntry entry;
+    entry.texture = texture;
+    entry.width = texture->w;
+    entry.height = texture->h;
+    savedAreas[handle] = entry;
+    return handle;
+}
+
+static bool RestoreArea(GraphicViewPortClass& vp, unsigned long long handle, int x, int y, int width, int height)
+{
+    if (renderer == nullptr || handle == 0 || width <= 0 || height <= 0) {
+        return false;
+    }
+    auto it = savedAreas.find(handle);
+    if (it == savedAreas.end() || it->second.texture == nullptr) {
+        return false;
+    }
+    SDL_Texture* savedTexture = it->second.texture;
+
+    int x0 = std::max(x, 0);
+    int y0 = std::max(y, 0);
+    int x1 = std::min(x + width, vp.Get_Width());
+    int y1 = std::min(y + height, vp.Get_Height());
+    if (x1 <= x0 || y1 <= y0) {
+        return true;
+    }
+    int srcX = x0 - x;
+    int srcY = y0 - y;
+    width = x1 - x0;
+    height = y1 - y0;
+    if (srcX < 0 || srcY < 0 || srcX + width > savedTexture->w || srcY + height > savedTexture->h) {
+        DBG_WARN("Restoring a saved area outside its texture");
+        return false;
+    }
+
+    GpuBuffer* dst = EnsureViewport(vp);
+    if (dst == nullptr || dst->texture == nullptr) {
+        return false;
+    }
+    int bufX = vp.Get_XPos() + x0;
+    int bufY = vp.Get_YPos() + y0;
+    if (bufX < 0 || bufY < 0) {
+        return false;
+    }
+    width = std::min(width, dst->width - bufX);
+    height = std::min(height, dst->height - bufY);
+    if (width <= 0 || height <= 0) {
+        return true;
+    }
+
+    if (!CopyTextureRect(savedTexture, srcX, srcY, width, height, dst->texture, bufX, bufY)) {
+        return false;
+    }
+    MarkDirty(dst);
+    return true;
+}
+
+static void FreeArea(unsigned long long handle)
+{
+    if (handle == 0) {
+        return;
+    }
+    auto it = savedAreas.find(handle);
+    if (it == savedAreas.end()) {
+        return;
+    }
+    ReleaseSavedAreaTexture(it->second.texture, it->second.width, it->second.height);
+    savedAreas.erase(it);
 }
 
 static void SetPalette(const unsigned char* palette)
@@ -1255,6 +1460,11 @@ static unsigned long long GetReadbacks()
 static unsigned long long GetPageUploads()
 {
     return pageUploadCount;
+}
+
+static unsigned long long GetSavedAreaTextures()
+{
+    return savedAreaTextureCount;
 }
 
 static bool EnsureRotateTexture()
@@ -3552,12 +3762,16 @@ bool GpuSDL3_Init(SDL_Renderer* sdlRenderer, int screenWidth, int screenHeight)
     backend.SyncFromCPU = SyncFromCPU;
     backend.SyncToCPURect = SyncToCPURect;
     backend.SyncFromCPURect = SyncFromCPURect;
+    backend.SaveArea = SaveArea;
+    backend.RestoreArea = RestoreArea;
+    backend.FreeArea = FreeArea;
     backend.ResetShapes = ResetShapes;
     backend.ResetTileMemory = ResetTileMemory;
     backend.GetShapeUploads = GetShapeUploads;
     backend.GetTileUploads = GetTileUploads;
     backend.GetReadbacks = GetReadbacks;
     backend.GetPageUploads = GetPageUploads;
+    backend.GetSavedAreaTextures = GetSavedAreaTextures;
     backend.SetPalette = SetPalette;
     backend.Clear = Clear;
     backend.FillRect = FillRect;
@@ -3618,6 +3832,23 @@ void GpuSDL3_Shutdown()
         }
     }
     iconCache.clear();
+
+    for (auto& item : savedAreas) {
+        if (item.second.texture != nullptr) {
+            SDL_DestroyTexture(item.second.texture);
+        }
+    }
+    savedAreas.clear();
+    for (int i = 0; i < savedAreaPoolUsed; ++i) {
+        if (savedAreaPool[i].texture != nullptr) {
+            SDL_DestroyTexture(savedAreaPool[i].texture);
+            savedAreaPool[i].texture = nullptr;
+        }
+        savedAreaPool[i].width = 0;
+        savedAreaPool[i].height = 0;
+    }
+    savedAreaPoolUsed = 0;
+    savedAreaTextureCount = 0;
 
     for (int i = 0; i < POOL_SIZE; ++i) {
         if (pool[i].texture != nullptr) {
