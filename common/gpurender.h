@@ -29,6 +29,8 @@ struct GpuRenderBackend
     void (*SyncFromCPURect)(GraphicBufferClass* buffer, int x, int y, int width, int height);
     void (*ResetShapes)(int shape_buffer);
     unsigned long long (*GetShapeUploads)(void);
+    unsigned long long (*GetReadbacks)(void);
+    unsigned long long (*GetPageUploads)(void);
     void (*SetPalette)(const unsigned char* palette);
 
     bool (*Clear)(GraphicViewPortClass& vp, unsigned char color);
@@ -109,6 +111,8 @@ void GpuRender_SyncToCPU(GraphicViewPortClass& vp, int x, int y, int width, int 
 void GpuRender_SyncFromCPU(GraphicViewPortClass& vp, int x, int y, int width, int height);
 void GpuRender_ResetShapes(int shape_buffer);
 unsigned long long GpuRender_GetShapeUploads();
+unsigned long long GpuRender_GetReadbacks();
+unsigned long long GpuRender_GetPageUploads();
 void GpuRender_SetPalette(const unsigned char* palette);
 
 /*

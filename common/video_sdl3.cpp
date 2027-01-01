@@ -1156,17 +1156,32 @@ bool Is_Video_Layer_Supported()
 
 bool Show_Video_Layer(const VideoLayerType& layer)
 {
+    if (gpu_renderer && GpuSDL3_ZoomSupported() && layer.Page != nullptr) {
+        videoLayer.Hide();
+        return GpuSDL3_ZoomShowLayer(layer.Page,
+                                     layer.PageX,
+                                     layer.PageY,
+                                     layer.PictureWidth,
+                                     layer.PictureHeight,
+                                     layer.Area.X,
+                                     layer.Area.Y,
+                                     layer.Area.Width,
+                                     layer.Area.Height);
+    }
+    GpuSDL3_ZoomHideLayer();
     return videoLayer.Show(layer);
 }
 
 void Hide_Video_Layer()
 {
     videoLayer.Hide();
+    GpuSDL3_ZoomHideLayer();
 }
 
 void Shift_Video_Layer(int y)
 {
     videoLayer.Shift(y);
+    GpuSDL3_ZoomShiftLayer(y);
 }
 
 static void Release_Video_Layer()
@@ -1308,8 +1323,9 @@ public:
             bool layer_visible = videoLayer.Is_Shown();
             if (layer_visible) {
                 /*
-                ** The zoom overlay compares the frame that was drawn over the rough copy of the map. Make the CPU
-                ** copy of the visible page current before the overlay is examined.
+                ** The CPU zoom overlay compares the frame that was drawn over the rough copy of the map. Make the
+                ** CPU copy of the visible page current before the overlay is examined. The GPU zoom layer uses the
+                ** page texture directly and does not need this readback.
                 */
                 GpuSDL3_SyncSurfaceToCPU(surface->pixels);
             }
@@ -1317,6 +1333,11 @@ public:
             if (rendered) {
                 if (layer_visible) {
                     videoLayer.Render(surface);
+                }
+                if (GpuSDL3_ZoomIsShown()) {
+                    if (!GpuSDL3_RenderZoomLayer(surface->pixels, render_dst, surface->w, surface->h, scale_mode)) {
+                        GpuSDL3_ZoomHideLayer();
+                    }
                 }
             } else {
                 SDL_SetRenderTarget(renderer, nullptr);

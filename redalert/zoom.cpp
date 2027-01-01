@@ -34,6 +34,9 @@
 #include "function.h"
 #include "common/video.h"
 #include "common/gpurender.h"
+#ifdef SDL3_BUILD
+#include "common/gpurender_sdl3.h"
+#endif
 #include <algorithm>
 #include <math.h>
 #include <vector>
@@ -596,7 +599,7 @@ void ZoomScalerClass::Scale(unsigned char const* source,
 /*
 ** Puts the zoomed map on the hidden page without interpolation, for when the graphics card scales it.
 */
-static bool Copy_Zoomed_Map(void)
+static bool Copy_Zoomed_Map_CPU(void)
 {
     int width = Map.TacScreenWidth;
     int height = Map.TacScreenHeight;
@@ -647,6 +650,35 @@ static bool Copy_Zoomed_Map(void)
     LogicPage->Unlock_CPU();
     return (true);
 }
+
+static bool Copy_Zoomed_Map(void)
+{
+    if (GpuRender_Active() && GpuSDL3_ZoomSupported() && LogicPage != nullptr) {
+        int width = Map.TacScreenWidth;
+        int height = Map.TacScreenHeight;
+        if (width + Map.TacPixelX > LogicPage->Get_Width() || height + Map.TacPixelY > LogicPage->Get_Height()) {
+            Hide_Video_Layer();
+            return (false);
+        }
+        int view_width = Lepton_To_Pixel(Map.TacLeptonWidth);
+        int view_height = Lepton_To_Pixel(Map.TacLeptonHeight);
+        if (GpuSDL3_ZoomCopyMap(&ZoomPage,
+                                *LogicPage,
+                                Map.TacPixelX,
+                                Map.TacPixelY,
+                                view_width,
+                                view_height,
+                                Map.TacPixelX,
+                                Map.TacPixelY,
+                                width,
+                                height)) {
+            return (true);
+        }
+        Hide_Video_Layer();
+        return (false);
+    }
+    return (Copy_Zoomed_Map_CPU());
+}
 #endif
 
 /*
@@ -665,8 +697,12 @@ void DisplayClass::Show_Zoom_Layer(void)
         layer.PictureHeight = Lepton_To_Pixel(Map.TacLeptonHeight);
         layer.PicturePitch = stride;
         layer.Area = Rect(Map.TacPixelX, Map.TacPixelY, TacScreenWidth, TacScreenHeight);
-        layer.Copy = &ZoomCopy[0];
+        layer.Page = &ZoomPage;
+        layer.PageX = Map.TacPixelX;
+        layer.PageY = Map.TacPixelY;
+        layer.Copy = (!ZoomCopy.empty()) ? &ZoomCopy[0] : nullptr;
         if (!Show_Video_Layer(layer)) {
+            Hide_Video_Layer();
             IsZoomRedraw = true;
         }
     }
@@ -711,6 +747,7 @@ void DisplayClass::End_Zoomed_Draw(void)
         IsZoomLayerPending = true;
         return;
     }
+    Hide_Video_Layer();
 #endif
 
     if (LogicPage->Lock_CPU()) {

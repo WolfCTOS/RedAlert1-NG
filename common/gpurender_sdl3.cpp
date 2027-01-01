@@ -18,6 +18,7 @@
 
 #include <SDL3/SDL.h>
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <string>
 #include <unordered_map>
@@ -156,6 +157,58 @@ int atlasPagesUsed = 0;
 std::unordered_map<const void*, AtlasEntry> shapeAtlas[2];
 Uint64 atlasUseCounter = 0;
 unsigned long long shapeUploadCount = 0;
+unsigned long long readbackCount = 0;
+unsigned long long pageUploadCount = 0;
+
+constexpr int ZOOM_PAD = 4;
+SDL_BlendMode zoomBlendSubtract = SDL_BLENDMODE_INVALID;
+SDL_BlendMode zoomBlendAdd = SDL_BLENDMODE_INVALID;
+SDL_BlendMode zoomBlendKeepDestAlpha = SDL_BLENDMODE_INVALID;
+bool zoomSupported = false;
+unsigned char zoomMaskRemap[256];
+
+struct ZoomState
+{
+    bool shown;
+    GraphicBufferClass* page;
+    int pictureX;
+    int pictureY;
+    int pictureWidth;
+    int pictureHeight;
+    int areaX;
+    int areaY;
+    int areaWidth;
+    int areaHeight;
+    int shift;
+
+    SDL_Texture* copyTexture;
+    int copyWidth;
+    int copyHeight;
+
+    SDL_Texture* pictureTexture;
+    int pictureTextureWidth;
+    int pictureTextureHeight;
+
+    SDL_Texture* halfTexture;
+    int halfTextureWidth;
+    int halfTextureHeight;
+
+    SDL_Texture* diffATexture;
+    SDL_Texture* diffBTexture;
+    int diffTextureWidth;
+    int diffTextureHeight;
+
+    SDL_Texture* runMaskTexture;
+    SDL_Texture* runBinaryTexture;
+    int runTextureWidth;
+    int runTextureHeight;
+
+    SDL_Texture* maskTexture;
+    int maskTextureWidth;
+    int maskTextureHeight;
+};
+
+ZoomState zoomLayer = {};
 
 std::unordered_map<GraphicBufferClass*, GpuBuffer*> buffers;
 std::unordered_map<const void*, GpuBuffer*> shadowBuffers;
@@ -291,6 +344,7 @@ static bool UploadShadowRect(GpuBuffer* buffer, GraphicBufferClass* bufferClass,
         DBG_WARN("SDL_UpdateTexture failed: %s", SDL_GetError());
         return false;
     }
+    ++pageUploadCount;
 
     SetTarget(buffer->texture);
     SDL_SetTextureBlendMode(uploadStagingTexture, SDL_BLENDMODE_NONE);
@@ -426,6 +480,7 @@ static void SyncToCPURect(GraphicBufferClass* bufferClass, int x, int y, int wid
     SDL_SetRenderTarget(renderer, buffer->texture);
     boundTarget = buffer->texture;
     SDL_Rect rect = {x0, y0, width, height};
+    ++readbackCount;
     SDL_Surface* surface = SDL_RenderReadPixels(renderer, &rect);
     bool copied = false;
     if (surface != nullptr) {
@@ -649,6 +704,43 @@ static bool InitShaders()
     }
     memset(paletteUniform, 0, sizeof(paletteUniform));
     SDL_SetGPURenderStateFragmentUniforms(paletteState, 0, paletteUniform, sizeof(paletteUniform));
+
+    zoomMaskRemap[0] = 0;
+    for (int i = 1; i < 256; ++i) {
+        zoomMaskRemap[i] = 255;
+    }
+    zoomBlendSubtract = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE,
+                                                   SDL_BLENDFACTOR_ONE,
+                                                   SDL_BLENDOPERATION_SUBTRACT,
+                                                   SDL_BLENDFACTOR_ONE,
+                                                   SDL_BLENDFACTOR_ONE,
+                                                   SDL_BLENDOPERATION_SUBTRACT);
+    zoomBlendAdd = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE,
+                                              SDL_BLENDFACTOR_ONE,
+                                              SDL_BLENDOPERATION_ADD,
+                                              SDL_BLENDFACTOR_ONE,
+                                              SDL_BLENDFACTOR_ONE,
+                                              SDL_BLENDOPERATION_ADD);
+    zoomBlendKeepDestAlpha = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE,
+                                                        SDL_BLENDFACTOR_ZERO,
+                                                        SDL_BLENDOPERATION_ADD,
+                                                        SDL_BLENDFACTOR_ZERO,
+                                                        SDL_BLENDFACTOR_ONE,
+                                                        SDL_BLENDOPERATION_ADD);
+    zoomSupported = zoomBlendSubtract != SDL_BLENDMODE_INVALID && zoomBlendAdd != SDL_BLENDMODE_INVALID
+                    && zoomBlendKeepDestAlpha != SDL_BLENDMODE_INVALID;
+    if (zoomSupported) {
+        bool modes_ok = SDL_SetTextureBlendMode(scratchTexture, zoomBlendSubtract)
+                        && SDL_SetTextureBlendMode(scratchTexture, zoomBlendAdd)
+                        && SDL_SetTextureBlendMode(scratchTexture, zoomBlendKeepDestAlpha);
+        SDL_SetTextureBlendMode(scratchTexture, SDL_BLENDMODE_NONE);
+        if (!modes_ok) {
+            zoomSupported = false;
+        }
+    }
+    if (!zoomSupported) {
+        DBG_WARN("Custom GPU blend modes are not supported; the zoom layer will use the CPU path: %s", SDL_GetError());
+    }
 
     return true;
 }
@@ -1069,6 +1161,16 @@ static void ResetShapes(int shape_buffer)
 static unsigned long long GetShapeUploads()
 {
     return shapeUploadCount;
+}
+
+static unsigned long long GetReadbacks()
+{
+    return readbackCount;
+}
+
+static unsigned long long GetPageUploads()
+{
+    return pageUploadCount;
 }
 
 static bool EnsureRotateTexture()
@@ -2537,7 +2639,640 @@ static bool FromPage(GraphicViewPortClass& vp, int x, int y, int w, int h, const
     return true;
 }
 
+static bool FitZoomTexture(SDL_Texture*& texture,
+                           int& textureWidth,
+                           int& textureHeight,
+                           int width,
+                           int height,
+                           bool exact,
+                           bool& created)
+{
+    created = false;
+    if (width <= 0 || height <= 0 || renderer == nullptr) {
+        return false;
+    }
+    if (texture != nullptr
+        && (exact ? texture->w == width && texture->h == height : texture->w >= width && texture->h >= height)) {
+        return true;
+    }
+    if (!exact) {
+        width = (width + 255) & ~255;
+        height = (height + 255) & ~255;
+        if (texture != nullptr) {
+            width = std::max(width, texture->w);
+            height = std::max(height, texture->h);
+        }
+    }
+    if (width > maxTextureSize || height > maxTextureSize || width <= 0 || height <= 0) {
+        return false;
+    }
+    if (texture != nullptr) {
+        DestroyTexture(texture);
+    }
+    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, width, height);
+    if (texture == nullptr) {
+        textureWidth = 0;
+        textureHeight = 0;
+        DBG_WARN("Can't create a zoom layer texture: %s", SDL_GetError());
+        return false;
+    }
+    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
+    SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+    textureWidth = width;
+    textureHeight = height;
+    created = true;
+    return true;
+}
+
+static void ClearZoomTexture(SDL_Texture* texture)
+{
+    SetTarget(texture);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+    SDL_SetGPURenderState(renderer, nullptr);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
+    SDL_RenderClear(renderer);
+}
+
+static bool DrawZoomTexture(SDL_Texture* src,
+                            SDL_Texture* target,
+                            SDL_FRect const& srcRect,
+                            SDL_FRect const& dstRect,
+                            SDL_ScaleMode scaleMode,
+                            SDL_BlendMode blendMode,
+                            SDL_GPURenderState* state)
+{
+    if (renderer == nullptr || src == nullptr || target == nullptr || srcRect.w <= 0.0f || srcRect.h <= 0.0f
+        || dstRect.w <= 0.0f || dstRect.h <= 0.0f) {
+        return false;
+    }
+    if (srcRect.x < 0.0f || srcRect.y < 0.0f || srcRect.x + srcRect.w > (float)src->w + 0.001f
+        || srcRect.y + srcRect.h > (float)src->h + 0.001f) {
+        DBG_WARN("Zoom layer source rectangle is outside its texture");
+        return false;
+    }
+    SetTarget(target);
+    SDL_SetTextureScaleMode(src, scaleMode);
+    SDL_SetTextureBlendMode(src, blendMode);
+    if (state != nullptr) {
+        SDL_SetGPURenderState(renderer, state);
+    } else {
+        SDL_SetGPURenderState(renderer, nullptr);
+    }
+    bool ok = SDL_RenderTexture(renderer, src, &srcRect, &dstRect);
+    if (!ok) {
+        DBG_WARN("SDL_RenderTexture failed in the zoom layer: %s", SDL_GetError());
+    }
+    if (state != nullptr) {
+        SDL_SetGPURenderState(renderer, nullptr);
+    }
+    return ok;
+}
+
+static void ReleaseZoomLayer()
+{
+    DestroyTexture(zoomLayer.copyTexture);
+    DestroyTexture(zoomLayer.pictureTexture);
+    DestroyTexture(zoomLayer.halfTexture);
+    DestroyTexture(zoomLayer.diffATexture);
+    DestroyTexture(zoomLayer.diffBTexture);
+    DestroyTexture(zoomLayer.runMaskTexture);
+    DestroyTexture(zoomLayer.runBinaryTexture);
+    DestroyTexture(zoomLayer.maskTexture);
+    zoomLayer = ZoomState();
+}
+
+static bool RenderZoomPicture()
+{
+    if (zoomLayer.page == nullptr || renderer == nullptr) {
+        return false;
+    }
+    GpuBuffer* page = static_cast<GpuBuffer*>(zoomLayer.page->Get_Gpu_State());
+    if (page == nullptr || page->texture == nullptr) {
+        return false;
+    }
+    if (zoomLayer.pictureX < 0 || zoomLayer.pictureY < 0 || zoomLayer.pictureWidth <= 0
+        || zoomLayer.pictureHeight <= 0 || zoomLayer.pictureX + zoomLayer.pictureWidth > page->width
+        || zoomLayer.pictureY + zoomLayer.pictureHeight > page->height) {
+        return false;
+    }
+
+    bool created = false;
+    if (!FitZoomTexture(zoomLayer.pictureTexture,
+                        zoomLayer.pictureTextureWidth,
+                        zoomLayer.pictureTextureHeight,
+                        zoomLayer.pictureWidth + 2,
+                        zoomLayer.pictureHeight + 2,
+                        false,
+                        created)) {
+        return false;
+    }
+    if (created) {
+        ClearZoomTexture(zoomLayer.pictureTexture);
+    }
+
+    SDL_Texture* source = page->texture;
+    float width = (float)zoomLayer.pictureWidth;
+    float height = (float)zoomLayer.pictureHeight;
+    float x = (float)zoomLayer.pictureX;
+    float y = (float)zoomLayer.pictureY;
+
+    if (!DrawZoomTexture(source,
+                         zoomLayer.pictureTexture,
+                         {x, y, width, height},
+                         {0.0f, 0.0f, width, height},
+                         SDL_SCALEMODE_NEAREST,
+                         SDL_BLENDMODE_NONE,
+                         paletteState)) {
+        return false;
+    }
+    if (!DrawZoomTexture(source,
+                         zoomLayer.pictureTexture,
+                         {x + width - 1.0f, y, 1.0f, height},
+                         {width, 0.0f, 2.0f, height},
+                         SDL_SCALEMODE_NEAREST,
+                         SDL_BLENDMODE_NONE,
+                         paletteState)) {
+        return false;
+    }
+    if (!DrawZoomTexture(source,
+                         zoomLayer.pictureTexture,
+                         {x, y + height - 1.0f, width, 1.0f},
+                         {0.0f, height, width, 2.0f},
+                         SDL_SCALEMODE_NEAREST,
+                         SDL_BLENDMODE_NONE,
+                         paletteState)) {
+        return false;
+    }
+    if (!DrawZoomTexture(source,
+                         zoomLayer.pictureTexture,
+                         {x + width - 1.0f, y + height - 1.0f, 1.0f, 1.0f},
+                         {width, height, 2.0f, 2.0f},
+                         SDL_SCALEMODE_NEAREST,
+                         SDL_BLENDMODE_NONE,
+                         paletteState)) {
+        return false;
+    }
+    return true;
+}
+
+static bool ReduceZoomPicture(float pictureHeight)
+{
+    int width = ((int)zoomLayer.pictureWidth + 1) / 2 + 1;
+    int height = ((int)ceilf(pictureHeight) + 1) / 2 + 1;
+    width = std::min(width, zoomLayer.pictureTextureWidth / 2);
+    height = std::min(height, zoomLayer.pictureTextureHeight / 2);
+    if (width <= 0 || height <= 0) {
+        return false;
+    }
+    bool created = false;
+    if (!FitZoomTexture(zoomLayer.halfTexture,
+                        zoomLayer.halfTextureWidth,
+                        zoomLayer.halfTextureHeight,
+                        width,
+                        height,
+                        false,
+                        created)) {
+        return false;
+    }
+    if (created) {
+        ClearZoomTexture(zoomLayer.halfTexture);
+    }
+    return DrawZoomTexture(zoomLayer.pictureTexture,
+                           zoomLayer.halfTexture,
+                           {0.0f, 0.0f, (float)width * 2.0f, (float)height * 2.0f},
+                           {0.0f, 0.0f, (float)width, (float)height},
+                           SDL_SCALEMODE_LINEAR,
+                           SDL_BLENDMODE_NONE,
+                           nullptr);
+}
+
+/*
+** Makes a mask of what was drawn over the copy of the map on the visible page, in the colors of that page.
+*/
+static bool BuildZoomOverlay(GpuBuffer* page, int compareHeight)
+{
+    if (page == nullptr || page->texture == nullptr || zoomLayer.copyTexture == nullptr || renderer == nullptr) {
+        return false;
+    }
+
+    int width = zoomLayer.areaWidth;
+    int height = zoomLayer.areaHeight;
+    int runs = width / 4;
+    int rem = width - runs * 4;
+    int paddedWidth = width + 2 * ZOOM_PAD;
+    int paddedHeight = height + 2 * ZOOM_PAD;
+
+    bool created = false;
+    if (!FitZoomTexture(zoomLayer.diffATexture,
+                        zoomLayer.diffTextureWidth,
+                        zoomLayer.diffTextureHeight,
+                        paddedWidth,
+                        paddedHeight,
+                        true,
+                        created)
+        || !FitZoomTexture(zoomLayer.diffBTexture,
+                           zoomLayer.diffTextureWidth,
+                           zoomLayer.diffTextureHeight,
+                           paddedWidth,
+                           paddedHeight,
+                           true,
+                           created)
+        || !FitZoomTexture(zoomLayer.runMaskTexture,
+                           zoomLayer.runTextureWidth,
+                           zoomLayer.runTextureHeight,
+                           runs,
+                           height,
+                           true,
+                           created)
+        || !FitZoomTexture(zoomLayer.runBinaryTexture,
+                           zoomLayer.runTextureWidth,
+                           zoomLayer.runTextureHeight,
+                           runs,
+                           height,
+                           true,
+                           created)
+        || !FitZoomTexture(zoomLayer.maskTexture,
+                           zoomLayer.maskTextureWidth,
+                           zoomLayer.maskTextureHeight,
+                           width,
+                           height,
+                           true,
+                           created)) {
+        return false;
+    }
+
+    SDL_FRect pageRect = {(float)zoomLayer.areaX,
+                          (float)(zoomLayer.areaY + zoomLayer.shift),
+                          (float)width,
+                          (float)compareHeight};
+    SDL_FRect paddedRect = {(float)ZOOM_PAD, (float)ZOOM_PAD, (float)width, (float)compareHeight};
+    SDL_FRect copyRect = {0.0f, 0.0f, (float)width, (float)compareHeight};
+
+    // |page - copy| in two clamped subtractions, combined additively.
+    if (!DrawZoomTexture(page->texture,
+                         zoomLayer.diffATexture,
+                         pageRect,
+                         paddedRect,
+                         SDL_SCALEMODE_NEAREST,
+                         SDL_BLENDMODE_NONE,
+                         nullptr)
+        || !DrawZoomTexture(zoomLayer.copyTexture,
+                            zoomLayer.diffATexture,
+                            copyRect,
+                            paddedRect,
+                            SDL_SCALEMODE_NEAREST,
+                            zoomBlendSubtract,
+                            nullptr)
+        || !DrawZoomTexture(zoomLayer.copyTexture,
+                            zoomLayer.diffBTexture,
+                            copyRect,
+                            paddedRect,
+                            SDL_SCALEMODE_NEAREST,
+                            SDL_BLENDMODE_NONE,
+                            nullptr)
+        || !DrawZoomTexture(page->texture,
+                            zoomLayer.diffBTexture,
+                            pageRect,
+                            paddedRect,
+                            SDL_SCALEMODE_NEAREST,
+                            zoomBlendSubtract,
+                            nullptr)
+        || !DrawZoomTexture(zoomLayer.diffBTexture,
+                            zoomLayer.diffATexture,
+                            paddedRect,
+                            paddedRect,
+                            SDL_SCALEMODE_NEAREST,
+                            zoomBlendAdd,
+                            nullptr)) {
+        return false;
+    }
+
+    ClearZoomTexture(zoomLayer.runMaskTexture);
+    for (int k = 0; k < 4; ++k) {
+        SDL_FRect src = {(float)ZOOM_PAD + (float)k - 1.5f,
+                         (float)ZOOM_PAD,
+                         (float)(4 * runs),
+                         (float)compareHeight};
+        SDL_FRect dst = {0.0f, 0.0f, (float)runs, (float)compareHeight};
+        if (!DrawZoomTexture(zoomLayer.diffATexture,
+                             zoomLayer.runMaskTexture,
+                             src,
+                             dst,
+                             SDL_SCALEMODE_NEAREST,
+                             zoomBlendAdd,
+                             nullptr)) {
+            return false;
+        }
+    }
+    for (int k = 0; k < rem; ++k) {
+        SDL_FRect src = {(float)(ZOOM_PAD + 4 * runs + k),
+                         (float)ZOOM_PAD,
+                         1.0f,
+                         (float)compareHeight};
+        SDL_FRect dst = {(float)(runs - 1), 0.0f, 1.0f, (float)compareHeight};
+        if (!DrawZoomTexture(zoomLayer.diffATexture,
+                             zoomLayer.runMaskTexture,
+                             src,
+                             dst,
+                             SDL_SCALEMODE_NEAREST,
+                             zoomBlendAdd,
+                             nullptr)) {
+            return false;
+        }
+    }
+
+    SDL_GPURenderState* remapState = GetCopyState(COPY_USE_REMAP, zoomMaskRemap);
+    if (remapState == nullptr) {
+        return false;
+    }
+    SDL_FRect runRect = {0.0f, 0.0f, (float)runs, (float)compareHeight};
+    if (!DrawZoomTexture(zoomLayer.runMaskTexture,
+                         zoomLayer.runBinaryTexture,
+                         runRect,
+                         runRect,
+                         SDL_SCALEMODE_NEAREST,
+                         SDL_BLENDMODE_NONE,
+                         remapState)) {
+        return false;
+    }
+
+    ClearZoomTexture(zoomLayer.maskTexture);
+    SDL_FRect expandedRect = {0.0f, 0.0f, (float)(4 * runs), (float)compareHeight};
+    if (!DrawZoomTexture(zoomLayer.runBinaryTexture,
+                         zoomLayer.maskTexture,
+                         runRect,
+                         expandedRect,
+                         SDL_SCALEMODE_NEAREST,
+                         SDL_BLENDMODE_NONE,
+                         nullptr)) {
+        return false;
+    }
+    if (rem > 0) {
+        SDL_FRect lastRun = {(float)(runs - 1), 0.0f, 1.0f, (float)compareHeight};
+        SDL_FRect rest = {(float)(4 * runs), 0.0f, (float)rem, (float)compareHeight};
+        if (!DrawZoomTexture(zoomLayer.runBinaryTexture,
+                             zoomLayer.maskTexture,
+                             lastRun,
+                             rest,
+                             SDL_SCALEMODE_NEAREST,
+                             SDL_BLENDMODE_NONE,
+                             nullptr)) {
+            return false;
+        }
+    }
+
+    // Replace the mask's RGB with the palette colours of the frame while keeping
+    // its alpha channel as the overlay mask.
+    SDL_FRect overlayRect = {0.0f, 0.0f, (float)width, (float)compareHeight};
+    return DrawZoomTexture(page->texture,
+                           zoomLayer.maskTexture,
+                           pageRect,
+                           overlayRect,
+                           SDL_SCALEMODE_NEAREST,
+                           zoomBlendKeepDestAlpha,
+                           paletteState);
+}
+
 } // namespace
+
+bool GpuSDL3_ZoomSupported()
+{
+    return renderer != nullptr && zoomSupported;
+}
+
+bool GpuSDL3_ZoomCopyMap(GraphicBufferClass* sourcePage,
+                         GraphicViewPortClass& destPage,
+                         int sourceX,
+                         int sourceY,
+                         int sourceWidth,
+                         int sourceHeight,
+                         int destX,
+                         int destY,
+                         int destWidth,
+                         int destHeight)
+{
+    if (!GpuSDL3_ZoomSupported() || sourcePage == nullptr || sourceWidth <= 0 || sourceHeight <= 0
+        || destWidth <= 0 || destHeight <= 0) {
+        return false;
+    }
+    GpuBuffer* src = static_cast<GpuBuffer*>(sourcePage->Get_Gpu_State());
+    GraphicBufferClass* destClass = destPage.Get_Graphic_Buffer();
+    GpuBuffer* dst = destClass != nullptr ? static_cast<GpuBuffer*>(destClass->Get_Gpu_State()) : nullptr;
+    if (src == nullptr || src->texture == nullptr || dst == nullptr || dst->texture == nullptr) {
+        return false;
+    }
+    int destBufX = destPage.Get_XPos() + destX;
+    int destBufY = destPage.Get_YPos() + destY;
+    if (sourceX < 0 || sourceY < 0 || sourceX + sourceWidth > src->width || sourceY + sourceHeight > src->height
+        || destBufX < 0 || destBufY < 0 || destBufX + destWidth > dst->width
+        || destBufY + destHeight > dst->height) {
+        return false;
+    }
+
+    float sourceRectHeight = (float)destHeight * (float)sourceWidth / (float)destWidth;
+    if (sourceRectHeight > (float)sourceHeight) {
+        sourceRectHeight = (float)sourceHeight;
+    }
+    if (sourceRectHeight <= 0.0f) {
+        return false;
+    }
+    SDL_FRect sourceRect = {(float)sourceX, (float)sourceY, (float)sourceWidth, sourceRectHeight};
+
+    bool created = false;
+    if (!FitZoomTexture(zoomLayer.copyTexture,
+                        zoomLayer.copyWidth,
+                        zoomLayer.copyHeight,
+                        destWidth,
+                        destHeight,
+                        true,
+                        created)) {
+        return false;
+    }
+
+    if (!DrawZoomTexture(src->texture,
+                         zoomLayer.copyTexture,
+                         sourceRect,
+                         {0.0f, 0.0f, (float)destWidth, (float)destHeight},
+                         SDL_SCALEMODE_NEAREST,
+                         SDL_BLENDMODE_NONE,
+                         nullptr)) {
+        return false;
+    }
+    if (!DrawZoomTexture(zoomLayer.copyTexture,
+                         dst->texture,
+                         {0.0f, 0.0f, (float)destWidth, (float)destHeight},
+                         {(float)destBufX, (float)destBufY, (float)destWidth, (float)destHeight},
+                         SDL_SCALEMODE_NEAREST,
+                         SDL_BLENDMODE_NONE,
+                         nullptr)) {
+        return false;
+    }
+    MarkDirty(dst);
+    return true;
+}
+
+bool GpuSDL3_ZoomShowLayer(GraphicBufferClass* page,
+                           int pictureX,
+                           int pictureY,
+                           int pictureWidth,
+                           int pictureHeight,
+                           int areaX,
+                           int areaY,
+                           int areaWidth,
+                           int areaHeight)
+{
+    if (!GpuSDL3_ZoomSupported() || page == nullptr || pictureX < 0 || pictureY < 0 || pictureWidth <= 0
+        || pictureHeight <= 0 || areaWidth <= 0 || areaHeight <= 0) {
+        return false;
+    }
+    if (zoomLayer.copyTexture == nullptr || zoomLayer.copyWidth != areaWidth || zoomLayer.copyHeight != areaHeight) {
+        return false;
+    }
+    zoomLayer.shown = true;
+    zoomLayer.page = page;
+    zoomLayer.pictureX = pictureX;
+    zoomLayer.pictureY = pictureY;
+    zoomLayer.pictureWidth = pictureWidth;
+    zoomLayer.pictureHeight = pictureHeight;
+    zoomLayer.areaX = areaX;
+    zoomLayer.areaY = areaY;
+    zoomLayer.areaWidth = areaWidth;
+    zoomLayer.areaHeight = areaHeight;
+    zoomLayer.shift = 0;
+    return true;
+}
+
+void GpuSDL3_ZoomHideLayer()
+{
+    zoomLayer.shown = false;
+}
+
+void GpuSDL3_ZoomShiftLayer(int y)
+{
+    zoomLayer.shift = y;
+}
+
+bool GpuSDL3_ZoomIsShown()
+{
+    return zoomLayer.shown && zoomSupported && renderer != nullptr;
+}
+
+bool GpuSDL3_RenderZoomLayer(const void* shadowData,
+                             const SDL_FRect& destRect,
+                             int frameWidth,
+                             int frameHeight,
+                             SDL_ScaleMode overlayScaleMode)
+{
+    if (!GpuSDL3_ZoomIsShown() || frameWidth <= 0 || frameHeight <= 0 || destRect.w <= 0.0f || destRect.h <= 0.0f) {
+        return true;
+    }
+    if (zoomLayer.areaX < 0 || zoomLayer.areaY + zoomLayer.shift < 0
+        || zoomLayer.areaX + zoomLayer.areaWidth > frameWidth) {
+        return true;
+    }
+    int compareHeight = std::min(zoomLayer.areaHeight, frameHeight - zoomLayer.areaY - zoomLayer.shift);
+    int runs = zoomLayer.areaWidth / 4;
+    if (compareHeight <= 0 || runs == 0) {
+        return true;
+    }
+    if (zoomLayer.page == nullptr || zoomLayer.copyTexture == nullptr) {
+        return false;
+    }
+    GpuBuffer* page = static_cast<GpuBuffer*>(zoomLayer.page->Get_Gpu_State());
+    if (page == nullptr || page->texture == nullptr || zoomLayer.pictureX < 0 || zoomLayer.pictureY < 0
+        || zoomLayer.pictureX + zoomLayer.pictureWidth > page->width
+        || zoomLayer.pictureY + zoomLayer.pictureHeight > page->height) {
+        return false;
+    }
+
+    auto visible = shadowBuffers.find(shadowData);
+    if (visible == shadowBuffers.end()) {
+        return false;
+    }
+
+    SDL_Texture* previousTarget = SDL_GetRenderTarget(renderer);
+    if (!RenderZoomPicture()) {
+        SetTarget(previousTarget);
+        return false;
+    }
+
+    float frameScaleX = destRect.w / (float)frameWidth;
+    float frameScaleY = destRect.h / (float)frameHeight;
+    SDL_FRect dest = {destRect.x + zoomLayer.areaX * frameScaleX,
+                      destRect.y + (zoomLayer.areaY + zoomLayer.shift) * frameScaleY,
+                      zoomLayer.areaWidth * frameScaleX,
+                      zoomLayer.areaHeight * frameScaleY};
+    float sourceWidth = (float)zoomLayer.pictureWidth;
+    float sourceHeight = (float)zoomLayer.pictureWidth * (float)zoomLayer.areaHeight / (float)zoomLayer.areaWidth;
+    float scale = dest.w / sourceWidth;
+    SDL_Texture* pictureTexture = zoomLayer.pictureTexture;
+    if (scale < 0.5f && ReduceZoomPicture(sourceHeight)) {
+        pictureTexture = zoomLayer.halfTexture;
+        sourceWidth /= 2.0f;
+        sourceHeight /= 2.0f;
+    }
+
+    if (!BuildZoomOverlay(visible->second, compareHeight)) {
+        SetTarget(previousTarget);
+        return false;
+    }
+
+    SetTarget(previousTarget);
+    SDL_Rect clip = {(int)destRect.x,
+                     (int)destRect.y,
+                     (int)ceilf(destRect.w),
+                     (int)ceilf(destRect.h)};
+    SDL_SetRenderClipRect(renderer, &clip);
+
+    SDL_SetGPURenderState(renderer, nullptr);
+    SDL_SetTextureScaleMode(pictureTexture, scale > 1.0f ? SDL_SCALEMODE_PIXELART : SDL_SCALEMODE_LINEAR);
+    SDL_SetTextureBlendMode(pictureTexture, SDL_BLENDMODE_NONE);
+    SDL_FRect pictureSource = {0.0f, 0.0f, sourceWidth, sourceHeight};
+    bool ok = SDL_RenderTexture(renderer, pictureTexture, &pictureSource, &dest);
+    if (!ok) {
+        DBG_WARN("SDL_RenderTexture failed for the zoom picture: %s", SDL_GetError());
+    }
+
+    SDL_SetTextureScaleMode(zoomLayer.maskTexture, overlayScaleMode);
+    SDL_SetTextureBlendMode(zoomLayer.maskTexture, SDL_BLENDMODE_BLEND);
+    SDL_FRect overlaySource = {0.0f, 0.0f, (float)zoomLayer.areaWidth, (float)zoomLayer.areaHeight};
+    if (ok) {
+        ok = SDL_RenderTexture(renderer, zoomLayer.maskTexture, &overlaySource, &dest);
+        if (!ok) {
+            DBG_WARN("SDL_RenderTexture failed for the zoom overlay: %s", SDL_GetError());
+        }
+    }
+    SDL_SetRenderClipRect(renderer, nullptr);
+    return ok;
+}
+
+SDL_Texture* GpuSDL3_ZoomCopyTexture(int* width, int* height)
+{
+    if (zoomLayer.copyTexture == nullptr) {
+        return nullptr;
+    }
+    if (width != nullptr) {
+        *width = zoomLayer.copyWidth;
+    }
+    if (height != nullptr) {
+        *height = zoomLayer.copyHeight;
+    }
+    return zoomLayer.copyTexture;
+}
+
+SDL_Texture* GpuSDL3_ZoomMaskTexture(int* width, int* height)
+{
+    if (zoomLayer.maskTexture == nullptr) {
+        return nullptr;
+    }
+    if (width != nullptr) {
+        *width = zoomLayer.maskTextureWidth;
+    }
+    if (height != nullptr) {
+        *height = zoomLayer.maskTextureHeight;
+    }
+    return zoomLayer.maskTexture;
+}
 
 bool GpuSDL3_Init(SDL_Renderer* sdlRenderer, int screenWidth, int screenHeight)
 {
@@ -2562,6 +3297,8 @@ bool GpuSDL3_Init(SDL_Renderer* sdlRenderer, int screenWidth, int screenHeight)
     backend.SyncFromCPURect = SyncFromCPURect;
     backend.ResetShapes = ResetShapes;
     backend.GetShapeUploads = GetShapeUploads;
+    backend.GetReadbacks = GetReadbacks;
+    backend.GetPageUploads = GetPageUploads;
     backend.SetPalette = SetPalette;
     backend.Clear = Clear;
     backend.FillRect = FillRect;
@@ -2601,6 +3338,7 @@ void GpuSDL3_Shutdown()
         SDL_SetRenderTarget(renderer, nullptr);
         SDL_FlushRenderer(renderer);
     }
+    ReleaseZoomLayer();
     boundTarget = nullptr;
 
     for (auto& item : buffers) {

@@ -96,6 +96,24 @@ path, bracketed by `GpuFallback`.
   when a theater is reloaded or memory is reused, so the hash cannot be removed
   without a way for the backend to observe those changes.
 
+## Zoomed map
+
+`Copy_Zoomed_Map` draws a nearest-neighbor copy of the map to the page and to a
+copy texture. `GpuSDL3_RenderZoomLayer` then builds each frame without a
+readback or page upload:
+
+1. The map goes through the palette shader at its own size and is scaled after
+   that, so palette indices are never filtered.
+2. The visible page is compared with the copy texture. Two subtractive blends
+   give the absolute difference, and a remap turns every nonzero result into 255.
+   Pixels are compared in runs of four, as in `VideoLayerSDL3`.
+3. The page is drawn over the scaled map with that mask as alpha.
+
+A pixel run of the interface that equals the map copy shows the scaled map.
+`VideoLayerSDL3` hides the layer when hardly anything of the copy is left, but
+the GPU path can't count pixels without a readback. Code that fills the screen
+with another picture must therefore call `Map.Hide_Zoom_Layer` first.
+
 ## What still runs on the CPU
 
 - The palette interpolation scaler in `Interpolate_2X_Scale` (`common/interpal.cpp`)
@@ -109,8 +127,8 @@ path, bracketed by `GpuFallback`.
   equal themselves: they read back the animation rectangle before applying
   deltas and upload it afterwards. Indirect animations go through
   `Buffer_To_Page` and need no extra synchronization.
-- The zoom scaling and the GPU zoom layer overlay (`redalert/zoom.cpp`,
-  `VideoLayerSDL3`) are unchanged in this stage.
+- The zoomed map is scaled by `ZoomScalerClass` or `VideoLayerSDL3` only when
+  another renderer is in use or the `gpu` renderer lacks the custom blend modes.
 - `Buffer_Get_Pixel` and `Lock_CPU`/`Unlock_CPU` still synchronize whole pages.
   `Buffer_To_Buffer`, `Coordinate_Remap`, `CC_Draw_DIB` and the tooltip
   save/restore use rectangle synchronization; saving a tooltip rectangle does

@@ -91,6 +91,7 @@ bool RunningAsDLL = false;
 
 static const int SKIP_EXIT_CODE = 77;
 static const GpuRenderBackend* gpuBackend = nullptr;
+static SDL_Renderer* testRenderer = nullptr;
 
 static void Fill_Pattern(GraphicBufferClass& gb, unsigned seed)
 {
@@ -1222,6 +1223,553 @@ static bool Test_Text()
     return ok;
 }
 
+static unsigned char Zoom_Map_Value(int x, int y)
+{
+    return (unsigned char)(40 + (x * 7 + y * 11) % 160);
+}
+
+static void Make_Zoom_Palette(unsigned char* palette, unsigned seed)
+{
+    for (int i = 0; i < 256; ++i) {
+        palette[i * 3 + 0] = (unsigned char)((i * 7 + seed * 11) & 0x3F);
+        palette[i * 3 + 1] = (unsigned char)((i * 13 + seed * 5) & 0x3F);
+        palette[i * 3 + 2] = (unsigned char)((i * 29 + seed * 3) & 0x3F);
+    }
+}
+
+static void Clear_TestTarget(SDL_Texture* target, int width, int height)
+{
+    SDL_SetRenderTarget(testRenderer, target);
+    SDL_SetRenderDrawBlendMode(testRenderer, SDL_BLENDMODE_NONE);
+    SDL_SetRenderDrawColor(testRenderer, 0, 0, 0, 255);
+    SDL_RenderClear(testRenderer);
+    (void)width;
+    (void)height;
+}
+
+static bool Read_TestTexture(SDL_Texture* texture, int width, int height, std::vector<unsigned char>& out)
+{
+    out.resize((size_t)width * height * 4);
+    SDL_Texture* previous = SDL_GetRenderTarget(testRenderer);
+    if (!SDL_SetRenderTarget(testRenderer, texture)) {
+        return false;
+    }
+    SDL_Rect rect = {0, 0, width, height};
+    SDL_Surface* surface = SDL_RenderReadPixels(testRenderer, &rect);
+    bool ok = false;
+    if (surface != nullptr && surface->pixels != nullptr && surface->w == width && surface->h == height) {
+        const unsigned char* src = (const unsigned char*)surface->pixels;
+        for (int y = 0; y < height; ++y) {
+            memcpy(&out[(size_t)y * width * 4], src + (size_t)y * surface->pitch, (size_t)width * 4);
+        }
+        ok = true;
+    }
+    if (surface != nullptr) {
+        SDL_DestroySurface(surface);
+    }
+    SDL_SetRenderTarget(testRenderer, previous);
+    return ok;
+}
+
+static void Build_Zoom_Expected(std::vector<unsigned char> const& mapData,
+                                std::vector<unsigned char> const& pageData,
+                                int width,
+                                int height,
+                                unsigned char const* palette,
+                                int areaX,
+                                int areaY,
+                                int frameWidth,
+                                int frameHeight,
+                                std::vector<unsigned char>& expectedRGB,
+                                std::vector<unsigned char>& expectedMask)
+{
+    expectedRGB.assign((size_t)frameWidth * frameHeight * 3, 0);
+    expectedMask.assign((size_t)width * height, 0);
+    int runs = width / 4;
+    for (int y = 0; y < height; ++y) {
+        for (int run = 0; run < runs; ++run) {
+            int start = run * 4;
+            int end = run == runs - 1 ? width : (run + 1) * 4;
+            bool same = true;
+            for (int x = start; x < end; ++x) {
+                if (pageData[(size_t)y * width + x] != mapData[(size_t)y * width + x]) {
+                    same = false;
+                }
+            }
+            for (int x = start; x < end; ++x) {
+                unsigned char interfacePixel = same ? 0 : 255;
+                expectedMask[(size_t)y * width + x] = interfacePixel;
+                unsigned char index = interfacePixel ? pageData[(size_t)y * width + x] : mapData[(size_t)y * width + x];
+                int tx = areaX + x;
+                int ty = areaY + y;
+                if (tx >= 0 && ty >= 0 && tx < frameWidth && ty < frameHeight) {
+                    size_t out = ((size_t)ty * frameWidth + tx) * 3;
+                    expectedRGB[out + 0] = (unsigned char)(palette[index * 3 + 0] << 2);
+                    expectedRGB[out + 1] = (unsigned char)(palette[index * 3 + 1] << 2);
+                    expectedRGB[out + 2] = (unsigned char)(palette[index * 3 + 2] << 2);
+                }
+            }
+        }
+    }
+}
+
+static bool Compare_Zoom_RGB(const char* name,
+                             std::vector<unsigned char> const& rgba,
+                             std::vector<unsigned char> const& expectedRGB,
+                             int width,
+                             int height)
+{
+    size_t different = 0;
+    int firstX = -1;
+    int firstY = -1;
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            size_t src = ((size_t)y * width + x) * 4;
+            size_t dst = ((size_t)y * width + x) * 3;
+            bool same = rgba[src + 0] == expectedRGB[dst + 0] && rgba[src + 1] == expectedRGB[dst + 1]
+                        && rgba[src + 2] == expectedRGB[dst + 2];
+            if (!same) {
+                if (different == 0) {
+                    firstX = x;
+                    firstY = y;
+                }
+                ++different;
+            }
+        }
+    }
+    if (different != 0) {
+        printf("FAIL %s: %zu of %d pixels differ (first at %d,%d)\n", name, different, width * height, firstX, firstY);
+        return false;
+    }
+    printf("ok   %s\n", name);
+    return true;
+}
+
+struct ZoomMod
+{
+    int x;
+    int y;
+    unsigned char value;
+};
+
+static bool Run_Zoom_Mask_Case(const char* name,
+                               int width,
+                               int height,
+                               std::vector<ZoomMod> const& mods,
+                               unsigned char const* palette)
+{
+    const int frameWidth = 40;
+    const int frameHeight = 16;
+    const int areaX = 2;
+    const int areaY = 1;
+    bool ok = true;
+
+    GpuRender_SetBackend(gpuBackend);
+    GraphicBufferClass zoomPage(frameWidth, frameHeight);
+    GraphicBufferClass page(frameWidth, frameHeight);
+    Buffer_Clear(&zoomPage, 0);
+    Buffer_Clear(&page, 0);
+
+    std::vector<unsigned char> mapData((size_t)width * height);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            mapData[(size_t)y * width + x] = Zoom_Map_Value(x, y);
+        }
+    }
+    Buffer_To_Page(areaX, areaY, width, height, &mapData[0], &zoomPage);
+    if (!GpuSDL3_ZoomCopyMap(&zoomPage, page, areaX, areaY, width, height, areaX, areaY, width, height)) {
+        printf("FAIL %s: GPU zoom copy failed\n", name);
+        return false;
+    }
+
+    std::vector<unsigned char> pageData = mapData;
+    for (size_t i = 0; i < mods.size(); ++i) {
+        Buffer_Put_Pixel(&page, areaX + mods[i].x, areaY + mods[i].y, mods[i].value);
+        pageData[(size_t)mods[i].y * width + mods[i].x] = mods[i].value;
+    }
+
+    if (!GpuSDL3_ZoomShowLayer(
+            &zoomPage, areaX, areaY, width, height, areaX, areaY, width, height)) {
+        printf("FAIL %s: GPU zoom show failed\n", name);
+        return false;
+    }
+    GpuSDL3_ZoomShiftLayer(0);
+
+    SDL_Texture* target =
+        SDL_CreateTexture(testRenderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, frameWidth, frameHeight);
+    if (target == nullptr) {
+        printf("FAIL %s: can't create test target\n", name);
+        GpuSDL3_ZoomHideLayer();
+        return false;
+    }
+    Clear_TestTarget(target, frameWidth, frameHeight);
+    if (!GpuSDL3_RenderZoomLayer(page.Get_Shadow_Data(), {0.0f, 0.0f, (float)frameWidth, (float)frameHeight}, frameWidth, frameHeight, SDL_SCALEMODE_NEAREST)) {
+        printf("FAIL %s: GPU zoom render failed\n", name);
+        SDL_SetRenderTarget(testRenderer, nullptr);
+        SDL_DestroyTexture(target);
+        GpuSDL3_ZoomHideLayer();
+        return false;
+    }
+
+    std::vector<unsigned char> targetPixels;
+    bool read_ok = Read_TestTexture(target, frameWidth, frameHeight, targetPixels);
+
+    int maskWidth = 0;
+    int maskHeight = 0;
+    SDL_Texture* maskTexture = GpuSDL3_ZoomMaskTexture(&maskWidth, &maskHeight);
+    std::vector<unsigned char> maskPixels;
+    if (maskTexture == nullptr || maskWidth != width || maskHeight != height) {
+        printf("FAIL %s: mask texture size mismatch (%dx%d)\n", name, maskWidth, maskHeight);
+        ok = false;
+    } else if (!Read_TestTexture(maskTexture, maskWidth, maskHeight, maskPixels)) {
+        printf("FAIL %s: can't read the mask texture\n", name);
+        ok = false;
+    }
+
+    SDL_SetRenderTarget(testRenderer, nullptr);
+    SDL_DestroyTexture(target);
+    GpuSDL3_ZoomHideLayer();
+    GpuRender_SetBackend(gpuBackend);
+
+    if (!read_ok) {
+        printf("FAIL %s: can't read the rendered target\n", name);
+        return false;
+    }
+
+    std::vector<unsigned char> expectedRGB;
+    std::vector<unsigned char> expectedMask;
+    Build_Zoom_Expected(
+        mapData, pageData, width, height, palette, areaX, areaY, frameWidth, frameHeight, expectedRGB, expectedMask);
+
+    if (maskTexture != nullptr && !maskPixels.empty()) {
+        size_t maskDiff = 0;
+        for (size_t i = 0; i < expectedMask.size(); ++i) {
+            if (maskPixels[i * 4 + 3] != expectedMask[i]) {
+                ++maskDiff;
+            }
+        }
+        if (maskDiff != 0) {
+            printf("FAIL %s: %zu mask pixels differ\n", name, maskDiff);
+            int printed = 0;
+            for (int y = 0; y < height && printed < 8; ++y) {
+                for (int x = 0; x < width && printed < 8; ++x) {
+                    unsigned char gpuAlpha = maskPixels[((size_t)y * width + x) * 4 + 3];
+                    unsigned char expectedAlpha = expectedMask[(size_t)y * width + x];
+                    if (gpuAlpha != expectedAlpha) {
+                        printf("  mask %d,%d gpu=%u expected=%u\n", x, y, (unsigned)gpuAlpha, (unsigned)expectedAlpha);
+                        ++printed;
+                    }
+                }
+            }
+            ok = false;
+        }
+    }
+    ok &= Compare_Zoom_RGB(name, targetPixels, expectedRGB, frameWidth, frameHeight);
+    return ok;
+}
+
+static bool Test_Zoom_Masks(unsigned char const* palette)
+{
+    bool ok = true;
+    {
+        std::vector<ZoomMod> mods;
+        ZoomMod m = {5, 1, 200};
+        mods.push_back(m);
+        m = {6, 1, 201};
+        mods.push_back(m);
+        m = {17, 3, 77};
+        mods.push_back(m);
+        ok &= Run_Zoom_Mask_Case("zoom mask interface over map", 20, 6, mods, palette);
+    }
+    {
+        std::vector<ZoomMod> mods;
+        ZoomMod m = {6, 2, 0};
+        mods.push_back(m);
+        ok &= Run_Zoom_Mask_Case("zoom mask index 0 over map", 20, 4, mods, palette);
+    }
+    {
+        std::vector<ZoomMod> mods;
+        ZoomMod m = {4, 1, (unsigned char)(Zoom_Map_Value(4, 1) + 5)};
+        mods.push_back(m);
+        m = {5, 1, (unsigned char)(Zoom_Map_Value(5, 1) + 6)};
+        mods.push_back(m);
+        m = {6, 1, (unsigned char)(Zoom_Map_Value(6, 1) + 7)};
+        mods.push_back(m);
+        // Pixel 7 stays equal to the copy by accident; the run still counts as interface.
+        ok &= Run_Zoom_Mask_Case("zoom mask single equal pixel", 20, 4, mods, palette);
+    }
+    {
+        std::vector<ZoomMod> mods;
+        ZoomMod m = {8, 2, 211};
+        mods.push_back(m);
+        m = {1, 3, 99};
+        mods.push_back(m);
+        ok &= Run_Zoom_Mask_Case("zoom mask width not multiple of 4", 10, 5, mods, palette);
+    }
+    {
+        std::vector<ZoomMod> mods;
+        ZoomMod m = {0, 0, (unsigned char)(Zoom_Map_Value(0, 0) + 1)};
+        mods.push_back(m);
+        m = {4, 1, (unsigned char)(Zoom_Map_Value(4, 1) - 1)};
+        mods.push_back(m);
+        ok &= Run_Zoom_Mask_Case("zoom mask difference one both directions", 16, 4, mods, palette);
+    }
+    {
+        ok &= Run_Zoom_Mask_Case("zoom mask no interface", 12, 3, std::vector<ZoomMod>(), palette);
+    }
+    return ok;
+}
+
+static bool Check_Zoom_Copy_Identity(const char* name,
+                                     int sourceX,
+                                     int sourceY,
+                                     int viewWidth,
+                                     int viewHeight,
+                                     int destX,
+                                     int destY,
+                                     int destWidth,
+                                     int destHeight)
+{
+    const int pageWidth = 80;
+    const int pageHeight = 60;
+    bool ok = true;
+
+    GpuRender_SetBackend(gpuBackend);
+    GraphicBufferClass zoomPage(pageWidth, pageHeight);
+    GraphicBufferClass page(pageWidth, pageHeight);
+    Buffer_Clear(&zoomPage, 0);
+    Buffer_Clear(&page, 0);
+
+    std::vector<unsigned char> sourceData((size_t)viewWidth * viewHeight);
+    for (int y = 0; y < viewHeight; ++y) {
+        for (int x = 0; x < viewWidth; ++x) {
+            sourceData[(size_t)y * viewWidth + x] =
+                (unsigned char)(1 + (x * 13 + y * 7 + 3) % 255);
+        }
+    }
+    Buffer_To_Page(sourceX, sourceY, viewWidth, viewHeight, &sourceData[0], &zoomPage);
+    if (!GpuSDL3_ZoomCopyMap(
+            &zoomPage, page, sourceX, sourceY, viewWidth, viewHeight, destX, destY, destWidth, destHeight)) {
+        printf("FAIL %s: GPU zoom copy failed\n", name);
+        return false;
+    }
+
+    GpuRender_SyncToCPU(&page);
+    const unsigned char* shadow = (const unsigned char*)page.Get_Shadow_Data();
+    int pitch = page.Get_Shadow_Pitch();
+    int copyWidth = 0;
+    int copyHeight = 0;
+    SDL_Texture* copyTexture = GpuSDL3_ZoomCopyTexture(&copyWidth, &copyHeight);
+    std::vector<unsigned char> copyPixels;
+    bool read_ok = copyTexture != nullptr && copyWidth == destWidth && copyHeight == destHeight
+                   && Read_TestTexture(copyTexture, copyWidth, copyHeight, copyPixels);
+    if (!read_ok) {
+        printf("FAIL %s: can't read the copy texture (%dx%d)\n", name, copyWidth, copyHeight);
+        return false;
+    }
+
+    size_t different = 0;
+    int firstX = -1;
+    int firstY = -1;
+    for (int y = 0; y < destHeight; ++y) {
+        for (int x = 0; x < destWidth; ++x) {
+            unsigned char pageIndex = shadow[(size_t)(destY + y) * pitch + destX + x];
+            unsigned char copyIndex = copyPixels[((size_t)y * destWidth + x) * 4];
+            if (pageIndex != copyIndex) {
+                if (different == 0) {
+                    firstX = x;
+                    firstY = y;
+                }
+                ++different;
+            }
+        }
+    }
+    SDL_SetRenderTarget(testRenderer, nullptr);
+    GpuSDL3_ZoomHideLayer();
+    if (different != 0) {
+        printf("FAIL %s: %zu of %d page/copy pixels differ (first at %d,%d)\n",
+               name,
+               different,
+               destWidth * destHeight,
+               firstX,
+               firstY);
+        return false;
+    }
+    printf("ok   %s\n", name);
+    return ok;
+}
+
+static bool Test_Zoom_Copy(unsigned char const* palette)
+{
+    GpuSDL3_UpdatePalette(palette);
+    bool ok = true;
+    ok &= Check_Zoom_Copy_Identity("zoom copy identity zoom in", 2, 1, 12, 8, 4, 3, 24, 16);
+    ok &= Check_Zoom_Copy_Identity("zoom copy identity zoom out", 2, 1, 24, 16, 4, 3, 12, 8);
+    return ok;
+}
+
+static bool Test_Zoom_Palette_Change(unsigned char const* paletteA, unsigned char const* paletteB)
+{
+    const int frameWidth = 40;
+    const int frameHeight = 16;
+    const int areaX = 2;
+    const int areaY = 1;
+    const int width = 16;
+    const int height = 4;
+    bool ok = true;
+
+    GpuRender_SetBackend(gpuBackend);
+    GraphicBufferClass zoomPage(frameWidth, frameHeight);
+    GraphicBufferClass page(frameWidth, frameHeight);
+    Buffer_Clear(&zoomPage, 0);
+    Buffer_Clear(&page, 0);
+
+    std::vector<unsigned char> mapData((size_t)width * height);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            mapData[(size_t)y * width + x] = Zoom_Map_Value(x, y);
+        }
+    }
+    Buffer_To_Page(areaX, areaY, width, height, &mapData[0], &zoomPage);
+    if (!GpuSDL3_ZoomCopyMap(&zoomPage, page, areaX, areaY, width, height, areaX, areaY, width, height)) {
+        printf("FAIL zoom palette change: GPU zoom copy failed\n");
+        return false;
+    }
+    std::vector<unsigned char> pageData = mapData;
+    Buffer_Put_Pixel(&page, areaX + 5, areaY + 2, 211);
+    pageData[(size_t)2 * width + 5] = 211;
+
+    SDL_Texture* target =
+        SDL_CreateTexture(testRenderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, frameWidth, frameHeight);
+    if (target == nullptr) {
+        GpuSDL3_ZoomHideLayer();
+        printf("FAIL zoom palette change: can't create test target\n");
+        return false;
+    }
+    SDL_FRect output = {0.0f, 0.0f, (float)frameWidth, (float)frameHeight};
+
+    GpuSDL3_UpdatePalette(paletteA);
+    if (!GpuSDL3_ZoomShowLayer(&zoomPage, areaX, areaY, width, height, areaX, areaY, width, height)) {
+        printf("FAIL zoom palette change: GPU zoom show failed\n");
+        SDL_DestroyTexture(target);
+        GpuSDL3_ZoomHideLayer();
+        return false;
+    }
+    Clear_TestTarget(target, frameWidth, frameHeight);
+    bool render_ok = GpuSDL3_RenderZoomLayer(page.Get_Shadow_Data(), output, frameWidth, frameHeight, SDL_SCALEMODE_NEAREST);
+    std::vector<unsigned char> pixelsA;
+    render_ok = render_ok && Read_TestTexture(target, frameWidth, frameHeight, pixelsA);
+    std::vector<unsigned char> expectedA;
+    std::vector<unsigned char> expectedMask;
+    Build_Zoom_Expected(mapData, pageData, width, height, paletteA, areaX, areaY, frameWidth, frameHeight, expectedA, expectedMask);
+    if (!render_ok) {
+        printf("FAIL zoom palette change: first render failed\n");
+        ok = false;
+    } else {
+        ok &= Compare_Zoom_RGB("zoom palette A", pixelsA, expectedA, frameWidth, frameHeight);
+    }
+
+    // Change the palette without drawing the map or the copy again.
+    GpuSDL3_UpdatePalette(paletteB);
+    Clear_TestTarget(target, frameWidth, frameHeight);
+    render_ok = GpuSDL3_RenderZoomLayer(page.Get_Shadow_Data(), output, frameWidth, frameHeight, SDL_SCALEMODE_NEAREST);
+    std::vector<unsigned char> pixelsB;
+    render_ok = render_ok && Read_TestTexture(target, frameWidth, frameHeight, pixelsB);
+    std::vector<unsigned char> expectedB;
+    Build_Zoom_Expected(mapData, pageData, width, height, paletteB, areaX, areaY, frameWidth, frameHeight, expectedB, expectedMask);
+    if (!render_ok) {
+        printf("FAIL zoom palette change: second render failed\n");
+        ok = false;
+    } else {
+        ok &= Compare_Zoom_RGB("zoom palette B", pixelsB, expectedB, frameWidth, frameHeight);
+        bool changed = pixelsA != pixelsB;
+        if (!changed) {
+            printf("FAIL zoom palette change: palette change had no effect\n");
+            ok = false;
+        } else {
+            printf("ok   zoom palette change applied without redrawing the map\n");
+        }
+    }
+
+    SDL_SetRenderTarget(testRenderer, nullptr);
+    SDL_DestroyTexture(target);
+    GpuSDL3_ZoomHideLayer();
+    return ok;
+}
+
+static bool Test_Zoom_No_Copyback(unsigned char const* palette)
+{
+    const int frameWidth = 40;
+    const int frameHeight = 16;
+    const int areaX = 2;
+    const int areaY = 1;
+    const int width = 20;
+    const int height = 6;
+    bool ok = true;
+
+    GpuRender_SetBackend(gpuBackend);
+    GpuSDL3_UpdatePalette(palette);
+
+    GraphicBufferClass zoomPage(frameWidth, frameHeight);
+    GraphicBufferClass page(frameWidth, frameHeight);
+    Buffer_Clear(&zoomPage, 0);
+    Buffer_Clear(&page, 0);
+    std::vector<unsigned char> mapData((size_t)width * height);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            mapData[(size_t)y * width + x] = Zoom_Map_Value(x, y);
+        }
+    }
+    Buffer_To_Page(areaX, areaY, width, height, &mapData[0], &zoomPage);
+
+    SDL_Texture* target =
+        SDL_CreateTexture(testRenderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, frameWidth, frameHeight);
+    if (target == nullptr) {
+        printf("FAIL zoom no copyback: can't create test target\n");
+        return false;
+    }
+    Clear_TestTarget(target, frameWidth, frameHeight);
+    SDL_FRect output = {0.0f, 0.0f, (float)frameWidth, (float)frameHeight};
+
+    unsigned long long readbacksBefore = GpuRender_GetReadbacks();
+    unsigned long long uploadsBefore = GpuRender_GetPageUploads();
+    unsigned long long firstReadbacks = 0;
+    unsigned long long firstUploads = 0;
+    for (int frame = 0; frame < 10; ++frame) {
+        Buffer_Put_Pixel(&zoomPage, areaX + (frame % width), areaY + (frame % height), (unsigned char)(50 + frame));
+        if (!GpuSDL3_ZoomCopyMap(&zoomPage, page, areaX, areaY, width, height, areaX, areaY, width, height)
+            || !GpuSDL3_ZoomShowLayer(&zoomPage, areaX, areaY, width, height, areaX, areaY, width, height)
+            || !GpuSDL3_RenderZoomLayer(page.Get_Shadow_Data(), output, frameWidth, frameHeight, SDL_SCALEMODE_NEAREST)) {
+            printf("FAIL zoom no copyback: frame %d failed\n", frame);
+            ok = false;
+            break;
+        }
+        if (frame == 0) {
+            firstReadbacks = GpuRender_GetReadbacks() - readbacksBefore;
+            firstUploads = GpuRender_GetPageUploads() - uploadsBefore;
+        }
+    }
+    unsigned long long readbacks = GpuRender_GetReadbacks() - readbacksBefore;
+    unsigned long long uploads = GpuRender_GetPageUploads() - uploadsBefore;
+    printf("zoomed frames: first frame readbacks=%llu page uploads=%llu; 10 frames readbacks=%llu page uploads=%llu\n",
+           firstReadbacks,
+           firstUploads,
+           readbacks,
+           uploads);
+    if (readbacks != 0 || uploads != 0 || firstReadbacks != 0 || firstUploads != 0) {
+        printf("FAIL zoom frames did readbacks or page uploads\n");
+        ok = false;
+    } else {
+        printf("ok   zoomed frames use no readbacks or page uploads\n");
+    }
+
+    SDL_SetRenderTarget(testRenderer, nullptr);
+    SDL_DestroyTexture(target);
+    GpuSDL3_ZoomHideLayer();
+    GpuRender_SetBackend(gpuBackend);
+    return ok;
+}
+
 int main(int argc, char** argv)
 {
     (void)argc;
@@ -1264,6 +1812,7 @@ int main(int argc, char** argv)
         return 1;
     }
     gpuBackend = GpuSDL3_Backend();
+    testRenderer = renderer;
     if (gpuBackend == nullptr) {
         printf("FAIL test_gpurender: GpuSDL3_Init did not register a backend\n");
         GpuSDL3_Shutdown();
@@ -1446,6 +1995,19 @@ int main(int argc, char** argv)
     ok &= Test_Atlas_Overflow();
     ok &= Test_Rotation();
     ok &= Test_Shape_Upload_Count();
+
+    unsigned char zoomPaletteA[768];
+    unsigned char zoomPaletteB[768];
+    Make_Zoom_Palette(zoomPaletteA, 3);
+    Make_Zoom_Palette(zoomPaletteB, 11);
+    GpuSDL3_UpdatePalette(zoomPaletteA);
+    ok &= Test_Zoom_Masks(zoomPaletteA);
+    GpuSDL3_UpdatePalette(zoomPaletteA);
+    ok &= Test_Zoom_Copy(zoomPaletteA);
+    GpuSDL3_UpdatePalette(zoomPaletteA);
+    ok &= Test_Zoom_Palette_Change(zoomPaletteA, zoomPaletteB);
+    GpuSDL3_UpdatePalette(zoomPaletteA);
+    ok &= Test_Zoom_No_Copyback(zoomPaletteA);
 
     // Destroying a buffer after the backend shut down must be safe.
     {

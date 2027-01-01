@@ -178,6 +178,22 @@ unsigned long long GpuRender_GetShapeUploads()
     return 0;
 }
 
+unsigned long long GpuRender_GetReadbacks()
+{
+    if (backend && backend->GetReadbacks) {
+        return backend->GetReadbacks();
+    }
+    return 0;
+}
+
+unsigned long long GpuRender_GetPageUploads()
+{
+    if (backend && backend->GetPageUploads) {
+        return backend->GetPageUploads();
+    }
+    return 0;
+}
+
 void GpuRender_SetPalette(const unsigned char* palette)
 {
     if (backend && backend->SetPalette) {
