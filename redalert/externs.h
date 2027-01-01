@@ -37,11 +37,7 @@
 
 #include "cell.h"
 
-#ifdef SCENARIO_EDITOR
-#include "mapedit.h"
-#else
 #include "mouse.h"
-#endif
 #include "goptions.h"
 #include "vortex.h"
 #include "common/vqaconfig.h"
@@ -84,10 +80,8 @@ extern bool SoylentGreen;
 extern bool Debug_Remap;
 extern bool Debug_Flag;
 extern bool Debug_Lose;
-extern bool Debug_Map;
 extern bool Debug_Win;
 extern bool Debug_Icon;
-extern bool Debug_Passable;
 extern bool Debug_Unshroud;
 extern bool Debug_Threat;
 extern bool Debug_Find_Path;
@@ -190,7 +184,6 @@ extern CCINIClass AftermathINI;
 extern int MapTriggerID;
 extern int LogicTriggerID;
 extern PKey FastKey;
-extern PKey SlowKey;
 extern RulesClass Rule;
 extern WWKeyboardClass* Keyboard;
 extern RandomStraw CryptRandom;
@@ -219,11 +212,7 @@ extern bool Brokeout;
 extern GameOptionsClass Options;
 
 extern LogicClass Logic;
-#ifdef SCENARIO_EDITOR
-extern MapEditClass Map;
-#else
 extern MouseClass Map;
-#endif
 extern ScoreClass Score;
 extern MonoClass MonoArray[DMONO_COUNT];
 extern MFCD* TheaterData;
@@ -372,10 +361,6 @@ extern bool Version107InMix;               // Is there a v1.07 in the game
 extern bool bAutoSonarPulse;
 #endif
 
-#ifdef SCENARIO_EDITOR
-extern CELL CurrentCell;
-#endif
-
 extern SessionClass Session;
 // extern NullModemClass 			NullModem;
 #ifdef NETWORKING
@@ -401,7 +386,6 @@ extern int CrateData[CRATE_COUNT];
 extern char const* const CrateNames[CRATE_COUNT];
 extern int CrateShares[CRATE_COUNT];
 extern AnimType CrateAnims[CRATE_COUNT];
-extern char const* const SpecialWeaponName[SPC_COUNT];
 extern int const SpecialWeaponHelp[SPC_COUNT];
 extern char const* const SpecialWeaponFile[SPC_COUNT];
 extern char const* const ArmorName[ARMOR_COUNT];
@@ -410,7 +394,6 @@ extern char const* const FormationName[FORMATION_COUNT];
 extern unsigned int const PlayCodes[];
 extern unsigned int const CheatCodes[];
 // extern char const * const					ProjectileNames[];
-extern unsigned int const EditorCodes[];
 extern char const* const SourceName[SOURCE_COUNT];
 extern int const GroundColor[LAND_COUNT];
 extern int const SnowColor[LAND_COUNT];
@@ -449,9 +432,6 @@ extern int MouseInstalled;
 extern int LogLevel;
 extern unsigned int LogLevelTime[MAX_LOG_LEVEL];
 extern unsigned int LogLastTime;
-
-extern class DynamicVectorClass<EventChoiceClass> test2;
-extern class DynamicVectorClass<ActionChoiceClass> test3;
 
 extern bool LogDump_Print;
 
