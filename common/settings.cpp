@@ -29,6 +29,8 @@ SettingsClass::SettingsClass()
     Options.UseBetaSubmarine = false;
     Options.UseBetaGunboat = false;
     Options.UseDOSInterfaceMod = false;
+    Options.PlayEnglishIntro = true;
+    Options.ShowAllMusic = true;
 
     /*
     ** Video settings
@@ -94,6 +96,8 @@ void SettingsClass::Load(INIClass& ini)
     Options.UseBetaSubmarine = ini.Get_Bool("Options", "UseBetaSubmarine", Options.UseBetaSubmarine);
     Options.UseBetaGunboat = ini.Get_Bool("Options", "UseBetaGunboat", Options.UseBetaGunboat);
     Options.UseDOSInterfaceMod = ini.Get_Bool("Options", "UseDOSInterfaceMod", Options.UseDOSInterfaceMod);
+    Options.PlayEnglishIntro = ini.Get_Bool("Options", "PlayEnglishIntro", Options.PlayEnglishIntro);
+    Options.ShowAllMusic = ini.Get_Bool("Options", "ShowAllMusic", Options.ShowAllMusic);
 
     /*
     ** Video settings

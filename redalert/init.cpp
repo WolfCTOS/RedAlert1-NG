@@ -313,7 +313,7 @@ bool Init_Game(int, char*[])
     if (!Special.IsFromInstall) {
         VisiblePage.Clear();
         //		Mono_Printf("Playing Intro\n");
-        if (!Spawner.IsActive && !Settings.Startup.NoIntro) {
+        if (!Spawner.IsActive && !Settings.Startup.NoIntro && Settings.Options.PlayEnglishIntro) {
             Play_Intro();
         }
         memset(CurrentPalette, 0x01, 768);

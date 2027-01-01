@@ -64,6 +64,13 @@ public:
         bool UseBetaSubmarine;
         bool UseBetaGunboat;
         bool UseDOSInterfaceMod;
+
+        // CnCNet movie_loading.asm: play ENGLISH.VQA in the startup sequence? Off skips it.
+        bool PlayEnglishIntro;
+
+        // CnCNet music_loading.asm ShowAllMusic: every present normal track is allowed in the
+        // playlist, ignoring house side and scenario availability.
+        bool ShowAllMusic;
     } Options;
 
     /*
