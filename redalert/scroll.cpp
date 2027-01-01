@@ -160,11 +160,7 @@ void ScrollClass::AI(KeyNumType& input, int x, int y)
                                        0x0020 * RESFACTOR,
                                        0x0010 * RESFACTOR,
                                        0x0008 * RESFACTOR};
-                if (Debug_Map) {
-                    rate = Options.ScrollRate + 1;
-                } else {
-                    rate = 8 - Inertia;
-                }
+                rate = 8 - Inertia;
 
                 if (rate < Options.ScrollRate + 1) {
                     rate = Options.ScrollRate + 1;
@@ -205,24 +201,17 @@ void ScrollClass::AI(KeyNumType& input, int x, int y)
 					*/
                     if (Keyboard->Down(KN_LMOUSE) || IsAutoScroll) {
                         distance = max(Screen_To_View(_rate[rate]), 1);
+                        Scroll_Map(direction, distance, true);
 
-                        if (Debug_Map) {
-                            Scroll_Map(direction, distance, true);
+                        if (Counter == 0 && player_scrolled) {
                             Counter = SCROLL_DELAY;
-                        } else {
-                            distance = max(Screen_To_View(_rate[rate]), 1);
-                            Scroll_Map(direction, distance, true);
-
-                            if (Counter == 0 && player_scrolled) {
-                                Counter = SCROLL_DELAY;
-                                Inertia++;
-                            }
+                            Inertia++;
                         }
                     }
                 }
             }
 
-            if (!Debug_Map && !player_scrolled) {
+            if (!player_scrolled) {
                 if (!Counter) {
                     Inertia--;
                     if (Inertia < 0)

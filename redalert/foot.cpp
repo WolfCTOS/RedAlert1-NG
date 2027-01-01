@@ -79,6 +79,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "hotkeys.h"
 
 /***********************************************************************************************
  * FootClass::FootClass -- Default constructor for foot class objects.                         *
@@ -1975,6 +1976,9 @@ void FootClass::Death_Announcement(TechnoClass const*) const
     // if (IsOwnedByPlayer) {
     if ((Session.Type == GAME_GLYPHX_MULTIPLAYER && House->IsHuman)
         || (Session.Type != GAME_GLYPHX_MULTIPLAYER && IsOwnedByPlayer)) {
+#ifndef REMASTER_BUILD
+        Hotkey_Add_Radar_Event(Coord_Cell(Center_Coord()));
+#endif
         if (What_Am_I() == RTTI_VESSEL) {
             // Speak(VOX_SHIP_LOST); // MBL 02.06.2020
             Speak(VOX_SHIP_LOST, House, Center_Coord());

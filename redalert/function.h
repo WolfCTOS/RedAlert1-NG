@@ -285,7 +285,6 @@ void CC_Draw_Pip(const ObjectClass* object,
                  void const* ghostdata = 0,
                  DirType rotation = DIR_N);
 
-void Go_Editor(bool flag);
 char* CC_Get_Shape_Filename(void const* shapeptr);
 void CC_Add_Shape_To_Global(void const* shapeptr, char* filename, char code);
 void Bubba_Print(char* format, ...);
@@ -355,7 +354,6 @@ int Optimize_Moves(PathType* path, int (*callback)(CELL, FacingType), int thresh
 /*
 **	INI.CPP
 */
-void Write_Scenario_INI(char* root);
 #define MAP_SNAPSHOT_FILE_NAME "MAPSNAP.MPR"
 bool Write_Map_Snapshot(void);
 bool Read_Scenario_INI(char* root, bool fresh = true);
@@ -486,7 +484,14 @@ bool Queue_Mission(TargetClass whom,
 void Exit_Session(void);
 bool Queue_Options(void);
 bool Queue_Exit(void);
+#ifdef NETWORKING
 char const* Lagging_Player(void);
+#else
+inline char const* Lagging_Player(void)
+{
+    return "";
+}
+#endif
 void Queue_AI(void);
 void Add_CRC(unsigned int* crc, unsigned int val);
 
@@ -520,6 +525,11 @@ bool Save_Misc_Values(Pipe& file);
 bool Load_MPlayer_Values(Straw& file);
 bool Save_MPlayer_Values(Pipe& file);
 bool Get_Savefile_Info(int id, char* buf, unsigned* scenp, HousesType* housep);
+/*
+**	A saved skirmish has this instead of the house of the player.
+*/
+static HousesType const HOUSE_SAVED_SKIRMISH = (HousesType)-35;
+
 bool Load_Game(int id);
 bool Load_Game(const char* file_name);
 // bool Read_Object (void * ptr, int base_size, int class_size, FileClass & file, void * vtable);  // Original
@@ -537,11 +547,6 @@ void Dump(void);
 /*
 ** SCENARIO.CPP
 */
-void Disect_Scenario_Name(char const* name,
-                          int& scenario,
-                          ScenarioPlayerType& player,
-                          ScenarioDirType& dir,
-                          ScenarioVarType& var);
 void Post_Load_Game(int load_net);
 bool End_Game(void);
 bool Read_Scenario(char* root);

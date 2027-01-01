@@ -613,7 +613,19 @@ public:
         , SpeakAttackDelay(x)
         , SpeakPowerDelay(x)
         , SpeakMoneyDelay(x)
-        , SpeakMaxedDelay(x){};
+        , SpeakMaxedDelay(x)
+        , AircraftTotals(x)
+        , InfantryTotals(x)
+        , UnitTotals(x)
+        , BuildingTotals(x)
+        , VesselTotals(x)
+        , DestroyedAircraft(x)
+        , DestroyedInfantry(x)
+        , DestroyedUnits(x)
+        , DestroyedBuildings(x)
+        , DestroyedVessels(x)
+        , CapturedBuildings(x)
+        , TotalCrates(x) {};
     ~HouseClass(void);
     operator HousesType(void) const;
 
@@ -850,8 +862,6 @@ public:
     ** When the game's over, this routine assigns everyone their score.
     */
     void Tally_Score(void);
-
-    friend class MapEditClass;
 
 private:
     void Silo_Redraw_Check(int oldtib, int oldcap);

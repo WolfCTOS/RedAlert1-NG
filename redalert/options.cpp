@@ -71,6 +71,8 @@ char const* const OptionsClass::HotkeyName = "WinHotkeys";
 
 KeyNumType OptionsClass::KeyZoomIn = KN_PGUP;
 KeyNumType OptionsClass::KeyZoomOut = KN_PGDN;
+KeyNumType OptionsClass::KeyShowCursor = KN_I;
+KeyNumType OptionsClass::HotkeyKeys[HOTKEY_COUNT];
 
 /***********************************************************************************************
  * OptionsClass::OptionsClass -- The default constructor for the options class.                *
@@ -645,9 +647,19 @@ void OptionsClass::Load_Settings(void)
     KeyTeam10 = (KeyNumType)ini.Get_Int(HotkeyName, "KeyTeam10", KeyTeam10);
     KeyZoomIn = (KeyNumType)ini.Get_Int(HotkeyName, "KeyZoomIn", KeyZoomIn);
     KeyZoomOut = (KeyNumType)ini.Get_Int(HotkeyName, "KeyZoomOut", KeyZoomOut);
+    KeyShowCursor = (KeyNumType)ini.Get_Int(HotkeyName, "KeyDebug", KeyShowCursor);
     KeyQuickSave = (KeyNumType)ini.Get_Int(HotkeyName, "KeyQuickSave", KeyQuickSave);
     KeyQuickLoad = (KeyNumType)ini.Get_Int(HotkeyName, "KeyQuickLoad", KeyQuickLoad);
     KeyMapSnapshot = (KeyNumType)ini.Get_Int(HotkeyName, "KeyMapSnapshot", KeyMapSnapshot);
+
+    /*
+    ** The new hotkeys are not in a static initialiser, because the Options object can be
+    ** constructed before the table in another file is.
+    */
+    for (int i = 0; i < HOTKEY_COUNT; i++) {
+        HotkeyKeys[i] = (KeyNumType)(ini.Get_Int(HotkeyName, HotkeyTable[i].IniName, HotkeyTable[i].Default)
+                                     & ~WWKEY_VK_BIT);
+    }
 
     KeyForceMove1 = (KeyNumType)(KeyForceMove1 & ~WWKEY_VK_BIT);
     KeyForceMove2 = (KeyNumType)(KeyForceMove2 & ~WWKEY_VK_BIT);
@@ -700,6 +712,7 @@ void OptionsClass::Load_Settings(void)
     KeyTeam10 = (KeyNumType)(KeyTeam10 & ~WWKEY_VK_BIT);
     KeyZoomIn = (KeyNumType)(KeyZoomIn & ~WWKEY_VK_BIT);
     KeyZoomOut = (KeyNumType)(KeyZoomOut & ~WWKEY_VK_BIT);
+    KeyShowCursor = (KeyNumType)(KeyShowCursor & ~WWKEY_VK_BIT);
     KeyQuickSave = (KeyNumType)(KeyQuickSave & ~WWKEY_VK_BIT);
     KeyQuickLoad = (KeyNumType)(KeyQuickLoad & ~WWKEY_VK_BIT);
     KeyMapSnapshot = (KeyNumType)(KeyMapSnapshot & ~WWKEY_VK_BIT);
@@ -711,8 +724,8 @@ void OptionsClass::Load_Settings(void)
  * OptionsClass::Remove_Duplicate_Hotkeys -- Clears hotkeys that another action already uses.  *
  *                                                                                             *
  *    A key that is assigned to several actions would trigger all of them at once. The first   *
- *    action in the list keeps the key. The quick save, quick load and map snapshot keys come  *
- *    last, so that their defaults don't replace a key that the player chose.                  *
+ *    action in the list keeps the key. The rows of HotkeyTable come after all of these, so    *
+ *    that their defaults don't replace a key that the player chose.                           *
  *                                                                                             *
  * INPUT:   none                                                                               *
  *                                                                                             *
@@ -775,12 +788,23 @@ void OptionsClass::Remove_Duplicate_Hotkeys(void)
         {&KeyQuickSave, NULL},
         {&KeyQuickLoad, NULL},
         {&KeyMapSnapshot, NULL},
+        {&KeyShowCursor, NULL},
     };
 
-    for (int i = 0; i < ARRAY_SIZE(keys); i++) {
-        for (int j = i + 1; j < ARRAY_SIZE(keys); j++) {
-            if (*keys[i].Key != KN_NONE && *keys[j].Key == *keys[i].Key && keys[i].Alternate != keys[j].Key) {
-                *keys[j].Key = KN_NONE;
+    /*
+    ** The new hotkeys come after the table above, so that a key that the player already uses
+    ** always wins.
+    */
+    int const fixed_count = ARRAY_SIZE(keys);
+    int const count = fixed_count + HOTKEY_COUNT;
+
+    for (int i = 0; i < count; i++) {
+        KeyNumType* key = i < fixed_count ? keys[i].Key : &HotkeyKeys[i - fixed_count];
+        KeyNumType* alternate = i < fixed_count ? keys[i].Alternate : NULL;
+        for (int j = i + 1; j < count; j++) {
+            KeyNumType* other = j < fixed_count ? keys[j].Key : &HotkeyKeys[j - fixed_count];
+            if (*key != KN_NONE && *other == *key && alternate != other) {
+                *other = KN_NONE;
             }
         }
     }
@@ -895,9 +919,13 @@ void OptionsClass::Save_Settings(void)
     ini.Put_Int(HotkeyName, "KeyTeam10", KeyTeam10);
     ini.Put_Int(HotkeyName, "KeyZoomIn", KeyZoomIn);
     ini.Put_Int(HotkeyName, "KeyZoomOut", KeyZoomOut);
+    ini.Put_Int(HotkeyName, "KeyDebug", KeyShowCursor);
     ini.Put_Int(HotkeyName, "KeyQuickSave", KeyQuickSave);
     ini.Put_Int(HotkeyName, "KeyQuickLoad", KeyQuickLoad);
     ini.Put_Int(HotkeyName, "KeyMapSnapshot", KeyMapSnapshot);
+    for (int i = 0; i < HOTKEY_COUNT; i++) {
+        ini.Put_Int(HotkeyName, HotkeyTable[i].IniName, HotkeyKeys[i]);
+    }
 
     /*
     **	Write the INI data out to a file.

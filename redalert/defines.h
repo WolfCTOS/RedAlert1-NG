@@ -48,9 +48,9 @@
 **	Controls the nature of the game and its abilities. Only define
 **	one of these values.
 **
-**	Internal version -- complete with scenario editor.
-**	Playtest version -- no editor but does have minimal cheat keys.
-**	Release version -- no editor or cheat keys -- all debugging info removed.
+**	Internal version -- full set of cheat keys.
+**	Playtest version -- minimal cheat keys.
+**	Release version -- no cheat keys -- all debugging info removed.
 */
 //#define	INTERNAL_VERSION
 //#define	PLAYTEST_VERSION
@@ -129,14 +129,6 @@
 #else
 #define PARTIAL
 //#define SORTDRAW
-#endif
-
-/**********************************************************************
-**	If the scenario editor to to be active in this build then uncomment
-**	the following #define line.
-*/
-#ifdef INTERNAL_VERSION
-#define SCENARIO_EDITOR
 #endif
 
 /**********************************************************************
@@ -2857,7 +2849,7 @@ typedef enum TextPrintType : unsigned short
     TPF_6PT_GRAD = 0x0006,     // Use 6 point gradient font.
     TPF_MAP = 0x0007,          // Font used for popup help text.
     TPF_METAL12 = 0x0008,      // Use 12 point tab font
-    TPF_EFNT = 0x0009,         // Use scenario editor font.
+    TPF_EFNT = 0x0009,         // Use the small EDITFNT font.
     TPF_TYPE = 0x000A,         // Use teletype font
     TPF_SCORE = 0x000B,        // Use score screen font.
     TPF_LASTSHADOW = 0x0000,   // Use previous font palette.
@@ -2893,9 +2885,8 @@ inline TextPrintType operator~(TextPrintType a)
 }
 
 // Standard button text print flags.
-#define TPF_BUTTON  (TPF_CENTER | TPF_6PT_GRAD | TPF_NOSHADOW)
-#define TPF_EBUTTON (TPF_CENTER | TPF_EFNT | TPF_NOSHADOW)
-#define TPF_TEXT    (TPF_6PT_GRAD | TPF_NOSHADOW)
+#define TPF_BUTTON (TPF_CENTER | TPF_6PT_GRAD | TPF_NOSHADOW)
+#define TPF_TEXT   (TPF_6PT_GRAD | TPF_NOSHADOW)
 
 /**********************************************************************
 **	These control the maximum number of objects in the game. Make sure that these
@@ -3024,7 +3015,7 @@ typedef enum WindowNumberType : unsigned char
     WINDOW_TACTICAL, // Tactical map window.
     WINDOW_MENU,     // Main selection menu.
     WINDOW_SIDEBAR,  // Sidebar (buildable list) window.
-    WINDOW_EDITOR,   // Scenario editor window.
+    WINDOW_EDITOR,   // Options dialog window.
     WINDOW_PARTIAL,  // Partial object draw sub-window.
     WINDOW_CUSTOM,   // Window that can be altered depending on circumstances
     WINDOW_VIRTUAL // Window that is used when we want to capture rendering information without actually rendering. ST -

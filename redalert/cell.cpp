@@ -48,7 +48,6 @@
  *   CellClass::Cell_Vessel -- Returns with pointer to a vessel located in the cell.           *
  *   CellClass::Clear_Icon -- Calculates what the clear icon number should be.                 *
  *   CellClass::Closest_Free_Spot -- returns free spot closest to given coord                  *
- *   CellClass::Concrete_Calc -- Calculates the concrete icon to use for the cell.             *
  *   CellClass::Draw_It -- Draws the cell imagery at the location specified.                   *
  *   CellClass::Flag_Place -- Places a house flag down on the cell.                            *
  *   CellClass::Flag_Remove -- Removes the house flag from the cell.                           *
@@ -490,10 +489,9 @@ bool CellClass::Is_Clear_To_Build(SpeedType loco, ObjectClass const* ignore) con
 
     /*
     **	Walls are always considered to block the terrain for general passability
-    **	purposes. In normal game mode, all overlays are not buildable.
+    **	purposes. All overlays are not buildable.
     */
-    if (Overlay != OVERLAY_NONE
-        && (Overlay == OVERLAY_FLAG_SPOT || !Debug_Map || OverlayTypeClass::As_Reference(Overlay).IsWall)) {
+    if (Overlay != OVERLAY_NONE) {
         return (false);
     }
 
@@ -1122,12 +1120,6 @@ void CellClass::Draw_It(int x, int y, bool objects) const
         int icon; // The icon number to use from the template set.
         CELL cell = Cell_Number();
         void* remap = NULL;
-#ifdef SCENARIO_EDITOR
-        TemplateTypeClass* tptr;
-        //		TriggerClass * trig;
-        int i;
-        char waypt[3];
-#endif
 
         CellCount++;
 
@@ -1172,24 +1164,6 @@ void CellClass::Draw_It(int x, int y, bool objects) const
         } else {
 #endif
 
-#ifdef SCENARIO_EDITOR
-            /*
-            **	Set up the remap table for this icon.
-            */
-            if (Debug_Map && Debug_Passable) {
-                if (::Ground[Land].Cost[0] == 0
-                    || (Cell_Occupier() != NULL && Cell_Occupier()->What_Am_I() != RTTI_INFANTRY)) { // impassable
-                    remap = DisplayClass::FadingRed;
-                } else {
-                    if (::Ground[Land].Cost[0] > fixed(1, 3)) { // pretty passable
-                        remap = DisplayClass::FadingGreen;
-                    } else {
-                        remap = DisplayClass::FadingYellow; // moderately passable
-                    }
-                }
-            }
-#endif
-
             /*
             **	This is the underlying terrain icon.
             */
@@ -1199,22 +1173,6 @@ void CellClass::Draw_It(int x, int y, bool objects) const
                     LogicPage->Remap(x + Map.TacPixelX, y + Map.TacPixelY, ICON_PIXEL_W, ICON_PIXEL_H, remap);
                 }
             }
-
-#ifdef SCENARIO_EDITOR
-            /*
-            **	Draw the map editor's "current" cell. This is the cell that can be
-            **	assigned attributes such as tag labels.
-            **	This must be draw before the placement cursor, but after drawing the
-            **	objects in the cell.
-            */
-            if (Debug_Map && CurrentCell == Cell_Number()) {
-                LogicPage->Draw_Rect(x + Map.TacPixelX,
-                                     y + Map.TacPixelY,
-                                     Map.TacPixelX + x + CELL_PIXEL_W - 1,
-                                     Map.TacPixelY + y + CELL_PIXEL_H - 1,
-                                     YELLOW);
-            }
-#endif
 
             /*
             **	Redraw any smudge.
@@ -1243,69 +1201,11 @@ void CellClass::Draw_It(int x, int y, bool objects) const
                 IsTheaterShape = false;
             }
 
-#ifdef SCENARIO_EDITOR
-            if (Debug_Map) {
-                /*
-                **	Draw the cell's Trigger mnemonic, if it has a trigger
-                */
-                if (Trigger.Is_Valid()) {
-                    Fancy_Text_Print(Trigger->Class->IniName,
-                                     x + Map.TacPixelX,
-                                     y + Map.TacPixelY,
-                                     &ColorRemaps[PCOLOR_RED],
-                                     TBLACK,
-                                     TPF_EFNT | TPF_FULLSHADOW);
-                }
-
-                /*
-                **	Draw the cell's Waypoint designation if there is one.
-                */
-                if (IsWaypoint) {
-                    for (i = 0; i < WAYPT_HOME; i++) {
-                        if (Scen.Waypoint[i] == Cell_Number()) {
-                            if (i < 26) {
-                                waypt[0] = 'A' + i;
-                                waypt[1] = 0;
-                            } else {
-                                waypt[0] = 'A' + (i / 26) - 1;
-                                waypt[1] = 'A' + (i % 26);
-                                waypt[2] = 0;
-                            }
-                            Fancy_Text_Print(waypt,
-                                             Map.TacPixelX + x + CELL_PIXEL_W / 2,
-                                             Map.TacPixelY + y + (CELL_PIXEL_H / 2) - 3,
-                                             &ColorRemaps[PCOLOR_RED],
-                                             TBLACK,
-                                             TPF_EFNT | TPF_CENTER | TPF_FULLSHADOW);
-                            break;
-                        }
-                    }
-                    if (Scen.Waypoint[WAYPT_HOME] == Cell_Number()) {
-                        Fancy_Text_Print("Home",
-                                         Map.TacPixelX + x,
-                                         Map.TacPixelY + y + (CELL_PIXEL_H)-7,
-                                         &ColorRemaps[PCOLOR_GREY],
-                                         TBLACK,
-                                         TPF_EFNT | TPF_FULLSHADOW);
-                    }
-                    if (Scen.Waypoint[WAYPT_REINF] == Cell_Number()) {
-                        Fancy_Text_Print("Reinf",
-                                         Map.TacPixelX + x,
-                                         Map.TacPixelY + y + (CELL_PIXEL_H)-7,
-                                         &ColorRemaps[PCOLOR_GREY],
-                                         TBLACK,
-                                         TPF_EFNT | TPF_FULLSHADOW);
-                    }
-                }
-            }
-#endif
-
             /*
             **	Draw the placement cursor:
             **	- First, draw the hash-mark cursor, so it will appear underneath
             **	  any cursor being drawn
-            **	- If the PendingObject is a template, overlay, or smudge, draw it
-            **	- Otherwise, it's up to the Display.Refresh_Map() routine to draw it
+            **	- It's up to the Display.Refresh_Map() routine to draw it
             */
             if (IsCursorHere) {
                 SpeedType loco = SPEED_NONE;
@@ -1326,49 +1226,6 @@ void CellClass::Draw_It(int x, int y, bool objects) const
                 } else {
                     LogicPage->Draw_Stamp(DisplayClass::TransIconset, 2, x, y, NULL, WINDOW_TACTICAL);
                 }
-
-#ifdef SCENARIO_EDITOR
-                if (Debug_Map && Map.PendingObject) {
-
-                    switch (Map.PendingObject->What_Am_I()) {
-
-                    /*
-                    **	Draw a template:
-                    **	- Compute the icon offset of this cell for this template, using
-                    **	  ZoneCell+ZoneOffset to get the upper-left corner of the placement
-                    **	  cursor
-                    **	- Draw the icon
-                    */
-                    case RTTI_TEMPLATETYPE:
-                        tptr = (TemplateTypeClass*)Map.PendingObject;
-                        if (tptr->Get_Image_Data()) {
-                            icon = (Cell_X(cell) - Cell_X(Map.ZoneCell + Map.ZoneOffset))
-                                   + (Cell_Y(cell) - Cell_Y(Map.ZoneCell + Map.ZoneOffset)) * tptr->Width;
-                            LogicPage->Draw_Stamp(tptr->Get_Image_Data(), icon, x, y, NULL, WINDOW_TACTICAL);
-                        }
-                        break;
-
-                    /*
-                    **	Draw an overlay; just use the existing 'OverlayData' even though
-                    **	it means nothing.
-                    */
-                    case RTTI_OVERLAYTYPE:
-                        OverlayTypeClass::As_Reference(((OverlayTypeClass*)Map.PendingObject)->Type)
-                            .Draw_It(x, y, OverlayData);
-                        break;
-
-                    /*
-                    **	Draw a smudge
-                    */
-                    case RTTI_SMUDGETYPE:
-                        SmudgeTypeClass::As_Reference(((SmudgeTypeClass*)Map.PendingObject)->Type).Draw_It(x, y, 0);
-                        break;
-
-                    default:
-                        break;
-                    }
-                }
-#endif
             }
 
 #ifdef CHEAT_KEYS
@@ -1466,234 +1323,11 @@ void CellClass::Draw_It(int x, int y, bool objects) const
                 && Map.Coord_To_Pixel(object->Render_Coord(), xx, yy)) {
                 if (_Calc_Partial_Window(x, y, xx, yy)) {
                     object->Draw_It(xx, yy, WINDOW_PARTIAL);
-                    if (Debug_Map) {
-                        object->IsToDisplay = true;
-                    } else {
-                        object->IsToDisplay = false;
-                    }
                 }
                 object->IsToDisplay = false;
             }
         }
         BEnd(BENCH_OBJECTS);
-    }
-#endif
-}
-
-/***********************************************************************************************
- * CellClass::Concrete_Calc -- Calculates the concrete icon to use for the cell.               *
- *                                                                                             *
- *    This routine examines the cells around the current one and from this, determines what    *
- *    concrete icon shape to use (if any). The cell data is adjusted and the cell is marked    *
- *    for redraw if the icon changed.                                                          *
- *                                                                                             *
- * INPUT:   none                                                                               *
- *                                                                                             *
- * OUTPUT:  none                                                                               *
- *                                                                                             *
- * WARNINGS:   none                                                                            *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   08/01/1994 JLB : Created.                                                                 *
- *=============================================================================================*/
-void CellClass::Concrete_Calc(void)
-{
-#ifdef OBSOLETE
-    assert((unsigned)Cell_Number() <= MAP_CELL_TOTAL);
-
-    static FacingType _even[5] = {FACING_N, FACING_S, FACING_SW, FACING_W, FACING_NW};
-    static FacingType _odd[5] = {FACING_N, FACING_NE, FACING_E, FACING_SE, FACING_S};
-    FacingType* ptr; // Working pointer into adjacent cell list.
-    int index;       // Constructed bit index.
-    int icon;        // Icon number.
-    bool isodd;      // Is this for the odd column?
-
-#define OF_N  0x01
-#define OF_NE 0x02
-#define OF_E  0x04
-#define OF_SE 0x08
-#define OF_S  0x10
-
-#define EF_N  0x01
-#define EF_NW 0x10
-#define EF_W  0x08
-#define EF_SW 0x04
-#define EF_S  0x02
-
-    /*
-    **	Determine if the even or odd row logic is necessary.
-    */
-    isodd = ((Cell_Number() & 0x01) != 0);
-
-    /*
-    **	Fetch correct pointer depending on whether this is for an
-    **	odd or even row.
-    */
-    ptr = (isodd) ? _odd : _even;
-
-    /*
-    **	Build an index according to the presence of concrete in the special
-    **	adjacent cells. This is a short list of adjacent cell flags since
-    **	only 5 adjacent cells need to be examined. The choice of which 5
-    **	depends on whether this is for an even or odd column.
-    */
-    index = 0;
-    for (int i = 0; i < (sizeof(_even) / sizeof(_even[0])); i++) {
-        CellClass& cellptr = Adjacent_Cell(*ptr++);
-
-        if (cellptr.Overlay == OVERLAY_CONCRETE) {
-            index |= (1 << i);
-        }
-    }
-
-    /*
-    **	Special logic occurs for cells that are concrete filled.
-    */
-    if (Overlay == OVERLAY_CONCRETE) {
-
-        /*
-        **	Process the index value and place the appropriate concrete icon
-        **	in the cell.
-        */
-        if (isodd) {
-            switch (index) {
-            case OF_NE:
-            case OF_N | OF_NE:
-            case OF_E | OF_N:
-            case OF_E | OF_NE:
-            case OF_N | OF_NE | OF_E:
-            case OF_S | OF_N | OF_NE:
-                icon = C_RIGHT_UP; // right - up
-                break;
-
-            case OF_SE:
-            case OF_E | OF_SE:
-            case OF_S | OF_SE:
-            case OF_S | OF_E:
-            case OF_S | OF_SE | OF_E:
-            case OF_S | OF_SE | OF_N:
-                icon = C_RIGHT_DOWN; // right - down
-                break;
-
-            case OF_SE | OF_NE:
-            case OF_SE | OF_NE | OF_N:
-            case OF_SE | OF_NE | OF_S:
-            case OF_SE | OF_NE | OF_S | OF_N:
-            case OF_SE | OF_E | OF_N:
-            case OF_SE | OF_E | OF_NE | OF_N:
-            case OF_S | OF_E | OF_N:
-            case OF_S | OF_E | OF_NE:
-            case OF_S | OF_E | OF_NE | OF_N:
-            case OF_S | OF_SE | OF_E | OF_N:
-            case OF_S | OF_SE | OF_E | OF_NE | OF_N:
-            case OF_S | OF_SE | OF_E | OF_NE:
-                icon = C_RIGHT_UPDOWN; // right - up - down
-                break;
-
-            default:
-                icon = C_RIGHT; // right
-                break;
-            }
-        } else {
-            switch (index) {
-            case EF_NW:
-            case EF_NW | EF_N:
-            case EF_W | EF_N:
-            case EF_NW | EF_W | EF_N:
-            case EF_NW | EF_W:
-            case EF_NW | EF_S | EF_N:
-                icon = C_LEFT_UP; // left - up
-                break;
-
-            case EF_SW:
-            case EF_SW | EF_S:
-            case EF_W | EF_S:
-            case EF_W | EF_SW | EF_S:
-            case EF_W | EF_SW:
-            case EF_SW | EF_S | EF_N:
-                icon = C_LEFT_DOWN; // left - down
-                break;
-
-            case EF_NW | EF_SW:
-            case EF_NW | EF_SW | EF_N:
-            case EF_NW | EF_SW | EF_S:
-            case EF_NW | EF_SW | EF_S | EF_N:
-            case EF_W | EF_S | EF_N:
-            case EF_W | EF_SW | EF_N:
-            case EF_W | EF_SW | EF_S | EF_N:
-            case EF_NW | EF_W | EF_S:
-            case EF_NW | EF_W | EF_S | EF_N:
-            case EF_NW | EF_W | EF_SW | EF_S | EF_N:
-            case EF_NW | EF_W | EF_SW | EF_N:
-            case EF_NW | EF_W | EF_SW | EF_S:
-                icon = C_LEFT_UPDOWN; // left - up - down
-                break;
-
-            default:
-                icon = C_LEFT; // left
-                break;
-            }
-        }
-
-    } else {
-
-        // Presume that no concrete piece is needed.
-        icon = C_NONE;
-        if (isodd) {
-            index &= ~(OF_NE | OF_SE); // Ignore diagonals.
-            switch (index) {
-            case OF_N | OF_E:
-                icon = C_UP_RIGHT; // up right
-                break;
-
-            case OF_E | OF_S:
-                icon = C_DOWN_RIGHT; // down right
-                break;
-
-            case OF_N | OF_E | OF_S:
-                icon = C_UPDOWN_RIGHT; // up/down right
-                break;
-
-            default:
-                break;
-            }
-        } else {
-            index &= ~(EF_NW | EF_SW); // Ignore diagonals.
-            switch (index) {
-            case EF_N | EF_W:
-                icon = C_UP_LEFT; // up left
-                break;
-
-            case EF_W | EF_S:
-                icon = C_DOWN_LEFT; // down left
-                break;
-
-            case EF_N | EF_W | EF_S:
-                icon = C_UPDOWN_LEFT; // up/down left
-                break;
-
-            default:
-                break;
-            }
-        }
-
-        /*
-        **	If any kind of fixup piece is needed, then add concrete
-        **	to this location RECURSIVELY!
-        */
-        if (icon != C_NONE) {
-            OverlayTypeClass::As_Reference(OVERLAY_CONCRETE).Create_And_Place(Cell_Number());
-            icon = C_NONE;
-        }
-    }
-
-    /*
-    **	Update the icon on the map.
-    */
-    if (icon != C_NONE && OverlayData != icon) {
-        OverlayData = icon;
-        // Array[cell].Base = 0;
-        Redraw_Objects();
     }
 #endif
 }

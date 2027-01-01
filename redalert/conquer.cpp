@@ -45,7 +45,6 @@
  *   List_Copy -- Makes a copy of a cell offset list.                                          *
  *   Main_Game -- Main game startup routine.                                                   *
  *   Main_Loop -- This is the main game loop (as a single loop).                               *
- *   Map_Edit_Loop -- a mini-main loop for map edit mode only                                  *
  *   Message_Input -- allows inter-player message input processing                             *
  *   MixFileHandler -- Handles VQ file access.                                                 *
  *   Name_From_Source -- retrieves the name for the given SourceType                           *
@@ -65,6 +64,10 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "hotkeys.h"
+#ifndef REMASTER_BUILD
+#include "planning.h"
+#endif
 #include "replay.h"
 #include "replaybar.h"
 #include "spawner.h"
@@ -125,7 +128,6 @@ static void Message_Input(KeyNumType& input);
 static void Quick_Save(void);
 static void Quick_Load(void);
 void Color_Cycle(void);
-bool Map_Edit_Loop(void);
 
 bool UseOldShapeDraw = false;
 
@@ -188,8 +190,7 @@ void Main_Game(int argc, char* argv[])
     **	Game processing loop:
     **	1) Select which game to play, or whether to exit (don't fade the palette
     **		on the first game selection, but fade it in on subsequent calls)
-    **	2) Invoke either the main-loop routine, or the editor-loop routine,
-    **		until they indicate that the user wants to exit the scenario.
+    **	2) Invoke the main-loop routine until it indicates that the user wants to exit the scenario.
     */
     while (Select_Game(fade)) {
 
@@ -238,78 +239,8 @@ void Main_Game(int argc, char* argv[])
         Start_Replay_Bar();
 #endif
 
-#ifdef SCENARIO_EDITOR
         /*
-        **	Scenario-editor version of main-loop processing
-        */
-        for (;;) {
-            /*
-            **	Non-scenario-editor-mode: call the game's main loop
-            */
-            if (!Debug_Map) {
-                if (Main_Loop()) {
-                    break;
-                }
-
-                if (SpecialDialog != SDLG_NONE) {
-                    Set_Video_Cursor_Clip(false);
-
-                    switch (SpecialDialog) {
-                    case SDLG_SPECIAL:
-                        Map.Help_Text(TXT_NONE);
-                        Map.Override_Mouse_Shape(MOUSE_NORMAL, false);
-                        Special_Dialog();
-                        Map.Revert_Mouse_Shape();
-                        SpecialDialog = SDLG_NONE;
-                        break;
-
-                    case SDLG_OPTIONS:
-                        Map.Help_Text(TXT_NONE);
-                        Map.Override_Mouse_Shape(MOUSE_NORMAL, false);
-                        Options.Process();
-                        Map.Revert_Mouse_Shape();
-                        SpecialDialog = SDLG_NONE;
-                        break;
-
-                    case SDLG_SURRENDER:
-                        Map.Help_Text(TXT_NONE);
-                        Map.Override_Mouse_Shape(MOUSE_NORMAL, false);
-                        if (Surrender_Dialog(TXT_SURRENDER)) {
-                            PlayerPtr->Flag_To_Lose();
-                        }
-                        SpecialDialog = SDLG_NONE;
-                        Map.Revert_Mouse_Shape();
-                        break;
-
-                    case SDLG_QUICK_SAVE:
-                        SpecialDialog = SDLG_NONE;
-                        Quick_Save();
-                        break;
-
-                    case SDLG_QUICK_LOAD:
-                        SpecialDialog = SDLG_NONE;
-                        Quick_Load();
-                        break;
-
-                    default:
-                        break;
-                    }
-
-                    Set_Video_Cursor_Clip(true);
-                }
-            } else {
-
-                /*
-                **	Scenario-editor-mode: call the editor's main loop
-                */
-                if (Map_Edit_Loop()) {
-                    break;
-                }
-            }
-        }
-#else
-        /*
-        **	Non-editor version of main-loop processing
+        **	Main-loop processing
         */
         for (;;) {
             /*
@@ -393,7 +324,6 @@ void Main_Game(int argc, char* argv[])
                 Set_Video_Cursor_Clip(true);
             }
         }
-#endif
 
         Set_Video_Cursor_Clip(false);
 
@@ -648,6 +578,11 @@ void Keyboard_Process(KeyNumType& input)
     **	All selected units will go into idle mode.
     */
     if (key != 0 && key == Options.KeyStop) {
+#ifndef REMASTER_BUILD
+        if (Plan_Is_Active()) {
+            Plan_Refuse();
+        } else
+#endif
         if (CurrentObject.Count()) {
             for (index = 0; index < CurrentObject.Count(); index++) {
                 ObjectClass const* tech = CurrentObject[index];
@@ -665,6 +600,11 @@ void Keyboard_Process(KeyNumType& input)
     **	All selected units will attempt to go into guard area mode.
     */
     if (key != 0 && key == Options.KeyGuard) {
+#ifndef REMASTER_BUILD
+        if (Plan_Is_Active()) {
+            Plan_Refuse();
+        } else
+#endif
         if (CurrentObject.Count()) {
             for (index = 0; index < CurrentObject.Count(); index++) {
                 ObjectClass const* tech = CurrentObject[index];
@@ -681,6 +621,11 @@ void Keyboard_Process(KeyNumType& input)
     **	All selected units will attempt to scatter.
     */
     if (key != 0 && key == Options.KeyScatter) {
+#ifndef REMASTER_BUILD
+        if (Plan_Is_Active()) {
+            Plan_Refuse();
+        } else
+#endif
         if (CurrentObject.Count()) {
             for (index = 0; index < CurrentObject.Count(); index++) {
                 ObjectClass const* tech = CurrentObject[index];
@@ -757,12 +702,21 @@ void Keyboard_Process(KeyNumType& input)
     }
 
     /*
-    **	Quick save and quick load work in missions only. The work is done outside of the main loop.
+    **	Quick save and quick load only work offline. The work is done outside of the main loop.
     */
     if (key != 0 && (key == Options.KeyQuickSave || key == Options.KeyQuickLoad)) {
-        if (Session.Type == GAME_NORMAL && !Session.Play && SpecialDialog == SDLG_NONE) {
+        if ((Session.Type == GAME_NORMAL || Session.Type == GAME_SKIRMISH) && !Session.Play
+            && SpecialDialog == SDLG_NONE) {
             SpecialDialog = (key == Options.KeyQuickSave) ? SDLG_QUICK_SAVE : SDLG_QUICK_LOAD;
         }
+        input = KN_NONE;
+    }
+
+    /*
+    **	Bring back the mouse cursor if a bug left it hidden.
+    */
+    if (key != 0 && key == OptionsClass::KeyShowCursor) {
+        Show_Mouse();
         input = KN_NONE;
     }
 
@@ -948,22 +902,29 @@ void Keyboard_Process(KeyNumType& input)
     /*
     **	Handle the bookmark hotkeys.
     */
-    if (input != 0 && plain == Options.KeyBookmark1 && !Debug_Map) {
+    if (input != 0 && plain == Options.KeyBookmark1) {
         Handle_View(0, action);
         input = KN_NONE;
     }
-    if (input != 0 && plain == Options.KeyBookmark2 && !Debug_Map) {
+    if (input != 0 && plain == Options.KeyBookmark2) {
         Handle_View(1, action);
         input = KN_NONE;
     }
-    if (input != 0 && plain == Options.KeyBookmark3 && !Debug_Map) {
+    if (input != 0 && plain == Options.KeyBookmark3) {
         Handle_View(2, action);
         input = KN_NONE;
     }
-    if (input != 0 && plain == Options.KeyBookmark4 && !Debug_Map) {
+    if (input != 0 && plain == Options.KeyBookmark4) {
         Handle_View(3, action);
         input = KN_NONE;
     }
+
+    /*
+    **	Handle the hotkeys of the newer commands.
+    */
+#ifndef REMASTER_BUILD
+    Hotkey_Process(input, key);
+#endif
 
 #ifdef CHEAT_KEYS
     if (input != 0 && Debug_Flag && input && (input & KN_RLSE_BIT) == 0) {
@@ -1718,7 +1679,7 @@ static void Check_Spectator_Command(char const* text, IPXAddressClass& address)
     static int _exit_frame = -1; // Prevents leaving twice.
     int const length = sizeof(_command) - 1;
 
-    if (!Spawner.IsActive || !PlayerPtr->IsDefeated || strnicmp(text, _command, length) != 0
+    if (!Spawner.IsClientGame || !PlayerPtr->IsDefeated || strnicmp(text, _command, length) != 0
         || (text[length] != ' ' && text[length] != '\0') || (_exit_frame != -1 && _exit_frame <= Frame)) {
         return;
     }
@@ -2409,126 +2370,6 @@ bool Main_Loop()
     return (!GameActive);
 }
 
-#ifdef SCENARIO_EDITOR
-/***************************************************************************
- * Map_Edit_Loop -- a mini-main loop for map edit mode only                *
- *                                                                         *
- * INPUT:                                                                  *
- *                                                                         *
- * OUTPUT:                                                                 *
- *                                                                         *
- * WARNINGS:                                                               *
- *                                                                         *
- * HISTORY:                                                                *
- *   10/19/1994 BR : Created.                                              *
- *=========================================================================*/
-bool Map_Edit_Loop(void)
-{
-    /*
-    **	Redraw the map.
-    */
-    Map.Render();
-
-    /*
-    **	Get user input (keys, mouse clicks).
-    */
-    KeyNumType input;
-
-    WWMouse->Erase_Mouse(&HidPage, true);
-
-    int x;
-    int y;
-    Map.Input(input, x, y);
-
-    /*
-    **	Process keypress.
-    */
-    if (input) {
-        Keyboard_Process(input);
-    }
-
-    Call_Back(); // maintains Theme.AI() for music
-    Color_Cycle();
-    Frame_Limiter();
-
-    return (!GameActive);
-}
-
-/***************************************************************************
- * Go_Editor -- Enables/disables the map editor										*
- *                                                                         *
- * INPUT:                                                                  *
- *		flag		true = go into editor mode; false = go into game mode			*
- *                                                                         *
- * OUTPUT:                                                                 *
- *		none.																						*
- *                                                                         *
- * WARNINGS:                                                               *
- *		none.																						*
- *                                                                         *
- * HISTORY:                                                                *
- *   10/19/1994 BR : Created.                                              *
- *=========================================================================*/
-void Go_Editor(bool flag)
-{
-    /*
-    **	Go into Scenario Editor mode
-    */
-    if (flag) {
-        Debug_Map = true;
-        Debug_Unshroud = true;
-
-        /*
-        ** Un-select any selected objects
-        */
-        Unselect_All();
-
-        /*
-        ** Turn off the sidebar if it's on
-        */
-        Map.Activate(0);
-
-        /*
-        ** Reset the map's Button list for the new mode
-        */
-        Map.Init_IO();
-
-        /*
-        ** Force a complete redraw of the screen
-        */
-        HiddenPage.Clear();
-        Map.Flag_To_Redraw(true);
-        Map.Render();
-
-    } else {
-
-        /*
-        **	Go into normal game mode
-        */
-        Debug_Map = false;
-        Debug_Unshroud = false;
-
-        /*
-        ** Un-select any selected objects
-        */
-        Unselect_All();
-
-        /*
-        ** Reset the map's Button list for the new mode
-        */
-        Map.Init_IO();
-
-        /*
-        ** Force a complete redraw of the screen
-        */
-        HidPage.Clear();
-        Map.Flag_To_Redraw(true);
-        Map.Render();
-    }
-}
-
-#endif
-
 #ifndef REMASTER_BUILD
 /***********************************************************************************************
  * MixFileHandler -- Handles VQ file access.                                                   *
@@ -2796,9 +2637,9 @@ void Play_Movie(char const* name, ThemeType theme, bool clrscrn, bool immediate)
 //	Mono_Printf("Movie: %s\n", name);
 #endif // CHEAT_KEYS
     /*
-    ** Don't play movies in editor mode
+    ** Don't play movies while a replay is seeking
     */
-    if (Debug_Map || Is_Replay_Seeking()) {
+    if (Is_Replay_Seeking()) {
         return;
     }
     Map.Hide_Zoom_Layer();

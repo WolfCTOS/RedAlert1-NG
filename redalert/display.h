@@ -84,8 +84,7 @@ public:
 
     /*
     **	This records the position and shape of a placement cursor to display
-    **	over the map. This cursor is used when placing buildings and also used
-    **	extensively by the scenario editor.
+    **	over the map. This cursor is used when placing buildings.
     */
     CELL ZoneCell;
     short ZoneOffset;

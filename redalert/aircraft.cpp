@@ -93,6 +93,9 @@
 
 #include "function.h"
 #include "spawnhouse.h"
+#ifndef REMASTER_BUILD
+#include "planning.h"
+#endif
 
 /***********************************************************************************************
  * _Counts_As_Civ_Evac -- Is the specified object a candidate for civilian evac logic?         *
@@ -2374,7 +2377,33 @@ void AircraftClass::Player_Assign_Mission(MissionType mission, TARGET target, TA
             Response_Move();
         }
     }
+#ifndef REMASTER_BUILD
+    if (Plan_Is_Active()) {
+        Plan_Refuse();
+        return;
+    }
+#endif
     Queue_Mission(TargetClass(this), mission, target, destination);
+}
+
+/***********************************************************************************************
+ * AircraftClass::Deploy_Action -- Determines if this aircraft can deploy at its location.      *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  Returns with the deploy action this aircraft can perform.                          *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *=============================================================================================*/
+ActionType AircraftClass::Deploy_Action(void) const
+{
+    assert(Aircraft.ID(this) == ID);
+    assert(IsActive);
+
+    if (!How_Many() || (Height > 0) || IsTethered) {
+        return (ACTION_NONE);
+    }
+    return (ACTION_SELF);
 }
 
 /***********************************************************************************************
@@ -2401,8 +2430,8 @@ ActionType AircraftClass::What_Action(ObjectClass const* target) const
 
     ActionType action = FootClass::What_Action(target);
 
-    if (action == ACTION_SELF && (!How_Many() || (Height > 0) || IsTethered)) {
-        action = ACTION_NONE;
+    if (action == ACTION_SELF) {
+        action = Deploy_Action();
     }
 
     if (action == ACTION_ATTACK && Class->PrimaryWeapon == NULL) {

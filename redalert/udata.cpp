@@ -34,12 +34,10 @@
  *   UnitTypeClass::Create_And_Place -- Creates and places a unit object onto the map.         *
  *   UnitTypeClass::Create_One_Of -- Creates a unit in limbo.                                  *
  *   UnitTypeClass::Dimensions -- Determines the unit's pixel dimensions.                      *
- *   UnitTypeClass::Display -- Displays a generic unit shape.                                  *
  *   UnitTypeClass::From_Name -- Fetch class pointer from specified name.                      *
  *   UnitTypeClass::Init_Heap -- Initialize the unit type class heap.                          *
  *   UnitTypeClass::Max_Pips -- Fetches the maximum pips allowed for this unit.                *
  *   UnitTypeClass::One_Time -- Performs one time processing for unit type class objects.      *
- *   UnitTypeClass::Prep_For_Add -- Prepares scenario editor to add unit.                      *
  *   UnitTypeClass::Read_INI -- Fetch the unit type data from the INI database.                *
  *   UnitTypeClass::Turret_Adjust -- Turret adjustment routine for MLRS and MSAM units.        *
  *   UnitTypeClass::UnitTypeClass -- Constructor for unit types.                               *
@@ -961,64 +959,6 @@ UnitType UnitTypeClass::From_Name(char const* name)
     return (UNIT_NONE);
 }
 
-#ifdef SCENARIO_EDITOR
-/***********************************************************************************************
- * UnitTypeClass::Display -- Displays a generic unit shape.                                    *
- *                                                                                             *
- *    This routine displays a generic representation of a unit of this                         *
- *    type. Typically, it is used when adding objects to the game map.                         *
- *                                                                                             *
- * INPUT:   x,y   -- Coordinate to render the unit shape.                                      *
- *                                                                                             *
- *          window-- Window to render within.                                                  *
- *                                                                                             *
- *          house -- House to render the unit colors.                                          *
- *                                                                                             *
- * OUTPUT:  none                                                                               *
- *                                                                                             *
- * WARNINGS:   none                                                                            *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   05/14/1994 JLB : Created.                                                                 *
- *   11/08/1994 JLB : Handles chunky type vehicles now.                                        *
- *=============================================================================================*/
-void UnitTypeClass::Display(int x, int y, WindowNumberType window, HousesType) const
-{
-    int shape = 0;
-    void const* ptr = Get_Cameo_Data();
-    if (ptr == NULL) {
-        ptr = Get_Image_Data();
-        shape = Rotation / 6;
-    }
-    CC_Draw_Shape(ptr, shape, x, y, window, SHAPE_CENTER | SHAPE_WIN_REL);
-}
-
-/***********************************************************************************************
- * UnitTypeClass::Prep_For_Add -- Prepares scenario editor to add unit.                        *
- *                                                                                             *
- *    This routine is used to prepare the generic object adder dialog                          *
- *    box so that it will be able to add a unit object.                                        *
- *                                                                                             *
- * INPUT:   none                                                                               *
- *                                                                                             *
- * OUTPUT:  none                                                                               *
- *                                                                                             *
- * WARNINGS:   none                                                                            *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   05/23/1994 JLB : Created.                                                                 *
- *   06/04/1994 JLB : Uses map editing interface functions.                                    *
- *=============================================================================================*/
-void UnitTypeClass::Prep_For_Add(void)
-{
-    for (UnitType index = UNIT_FIRST; index < UNIT_COUNT; index++) {
-        if (As_Reference(index).Get_Image_Data() != NULL) {
-            Map.Add_To_List(&As_Reference(index));
-        }
-    }
-}
-#endif
-
 /***********************************************************************************************
  * UnitTypeClass::One_Time -- Performs one time processing for unit type class objects.        *
  *                                                                                             *
@@ -1110,7 +1050,7 @@ void UnitTypeClass::One_Time(void)
 /***********************************************************************************************
  * UnitTypeClass::Create_And_Place -- Creates and places a unit object onto the map.           *
  *                                                                                             *
- *    This routine is used by the scenario editor to create and place a unit object of this    *
+ *    This routine is used to create and place a unit object of this                          *
  *    type onto the map.                                                                       *
  *                                                                                             *
  * INPUT:   cell     -- The cell that the unit is to be placed into.                           *

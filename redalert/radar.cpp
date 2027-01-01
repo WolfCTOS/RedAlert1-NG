@@ -67,6 +67,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "beacon.h"
 #include "spawner.h"
 
 // void const * RadarClass::CoverShape;
@@ -1083,6 +1084,17 @@ void RadarClass::Plot_Radar_Pixel(CELL cell)
                 Render_Infantry(cell, x, y, ZoomFactor);
             }
         }
+
+#ifndef REMASTER_BUILD
+        /*
+        ** A beacon shows on the radar in the color of its house, also in the shroud.
+        */
+        unsigned char beacon_color = BLACK;
+        if (Beacon_Radar_Color(cell, beacon_color)) {
+            LogicPage->Fill_Rect(x, y, x + ZoomFactor - 1, y + ZoomFactor - 1, beacon_color);
+        }
+#endif
+
         LogicPage->Unlock();
     }
 }
@@ -2430,7 +2442,11 @@ void RadarClass::Draw_Names(void)
     y = RadY + RadOffY + (2 * RESFACTOR);
 
     Fancy_Text_Print(TXT_NAME_COLON, RadX + RadOffX, y, &ColorRemaps[PCOLOR_GREY], TBLACK, TPF_6PT_GRAD | TPF_NOSHADOW);
-    Fancy_Text_Print(TXT_KILLS_COLON,
+    /*
+    **	Spectators see how much money the players have instead of their kills.
+    */
+    bool const is_spectator = Spawner.Is_Spectator(PlayerPtr->Class->House);
+    Fancy_Text_Print(is_spectator ? TXT_CREDITS_COLON : TXT_KILLS_COLON,
                      RadX + RadOffX + RadIWidth - 2,
                      y,
                      &ColorRemaps[PCOLOR_GREY],
@@ -2479,7 +2495,7 @@ void RadarClass::Draw_Names(void)
         }
 
         /*
-        **	Print the player name, and the # of kills
+        **	Print the player name, and the # of kills or the money
         */
         if (strlen(txt) > 9) {
             txt[9] = '.';
@@ -2492,7 +2508,7 @@ void RadarClass::Draw_Names(void)
             kills += ptr->UnitsKilled[h];
             kills += ptr->BuildingsKilled[h];
         }
-        sprintf(txt, "%2d", kills);
+        sprintf(txt, "%2d", is_spectator ? ptr->Available_Money() : kills);
         Fancy_Text_Print(txt, RadX + RadOffX + RadIWidth - 2, y, color, TBLACK, style | TPF_RIGHT);
 
         y += 6 * RESFACTOR + 1;
