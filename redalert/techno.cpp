@@ -131,6 +131,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "cfeconfig.h"
 #include "common/settings.h"
 #include "spawner.h"
 #include "utracker.h"
@@ -6808,8 +6809,12 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
 
             /*
             ** New feature - Turkey has a 10% build speed bonus even though it isn't specified in the rules
+            **
+            ** CFE Turkey Fix Mode: 0 = no bonus (buggy original RA / 11/18/2024 Remastered patch),
+            ** 1 = 90% build time (intended original RA, insanely overpowered),
+            ** 2 = 110% of extra factories (CFE rebalance, applied below).
             */
-            if (hptr->ActLike == HOUSE_TURKEY) {
+            if ((hptr->ActLike == HOUSE_TURKEY) && (ActiveCFEPatchConfig.TurkeyFixMode == 1)) {
                 if (hptr->BuildSpeedBias == fixed(1)) {
                     time *= 9;
                     time /= 10;
@@ -6856,13 +6861,23 @@ bool TechnoClass::Evaluate_Object(ThreatType method,
                 isfast = isfast || Settings.Options.FastAftermathBuild;
             }
             if (NewUnitsEnabled && !isfast) {
-                time /= min(divisor, 2);
+                divisor = min(divisor, 2);
+            }
+#endif
+            if ((divisor > 1) && (hptr->ActLike == HOUSE_TURKEY)
+                && (ActiveCFEPatchConfig.TurkeyFixMode == 2)) {
+                /*
+                ** CFE Turkey Fix Mode 2: Turkey gets the build speed bonus of 1.1x as many
+                ** factories beyond the first one (rounded to the nearest tick).
+                */
+                float fdivisor = (float)divisor;
+                fdivisor = fdivisor + ((fdivisor - 1.0f) / 10.0f);
+                float ftime = (float)time;
+                ftime = (ftime / fdivisor) + 0.5f;
+                time = (int)ftime;
             } else {
                 time /= divisor;
             }
-#else
-        time /= divisor;
-#endif
         }
 
         return (time);
