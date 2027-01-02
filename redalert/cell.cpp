@@ -2952,6 +2952,30 @@ bool CellClass::Spread_Tiberium(bool forced)
 }
 
 /***********************************************************************************************
+ * CellClass::DumpOreHere -- Dumps ore into this cell.                                         *
+ *                                                                                             *
+ *    Used by the CFE Gem Overload Fix: when a harvester scoops gems but has no room for all   *
+ *    four bails, it dumps ore back into the cell to make room for the gems.                   *
+ *                                                                                             *
+ * OUTPUT:  bool; Was any ore placed into the cell?                                           *
+ *=============================================================================================*/
+bool CellClass::DumpOreHere()
+{
+    if (Can_Tiberium_Germinate()) {
+        OverlayData = 0;
+        Overlay = Random_Pick(OVERLAY_GOLD1, OVERLAY_GOLD4);
+        Recalc_Attributes();
+        Redraw_Objects();
+        return (true);
+    } else if (Can_Tiberium_Grow()) {
+        Grow_Tiberium();
+        return (true);
+    }
+
+    return (false);
+}
+
+/***********************************************************************************************
  * CellClass::Can_Tiberium_Germinate -- Determines if Tiberium can begin growth in the cell.   *
  *                                                                                             *
  *    This routine will examine the cell and determine if Tiberium can start growth in it.     *

@@ -98,6 +98,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "cfeconfig.h"
 #include "spawnhouse.h"
 #include "keyframe.h"
 #include "common/miscasm.h"
@@ -2450,17 +2451,34 @@ bool UnitClass::Harvesting(void)
         case OVERLAY_GEMS3:
         case OVERLAY_GEMS4:
             Gems += reducer;
+            /*
+            ** CFE Gem Overload Fix: when there is no space for a gem bail, instead of
+            ** losing the gem, turn one ore bail into a gem and dump the ore back into the
+            ** cell.
+            */
             if (Rule.BailCount > Tiberium) {
                 Gems++;
                 Tiberium++;
+            } else if (ActiveCFEPatchConfig.GemOverloadFix && Gold) {
+                Gems++;
+                Gold--;
+                ptr->DumpOreHere();
             }
             if (Rule.BailCount > Tiberium) {
                 Gems++;
                 Tiberium++;
+            } else if (ActiveCFEPatchConfig.GemOverloadFix && Gold) {
+                Gems++;
+                Gold--;
+                ptr->DumpOreHere();
             }
             if (Rule.BailCount > Tiberium) {
                 Gems++;
                 Tiberium++;
+            } else if (ActiveCFEPatchConfig.GemOverloadFix && Gold) {
+                Gems++;
+                Gold--;
+                ptr->DumpOreHere();
             }
             break;
 

@@ -344,6 +344,7 @@ public:
     */
     bool Grow_Tiberium(void);
     bool Spread_Tiberium(bool forced = false);
+    bool DumpOreHere(); // CFE Gem Overload Fix: dump ore into this cell to make room for gems
     int Tiberium_Adjust(bool pregame = false);
     void Wall_Update(void);
     void Recalc_Attributes(void);
