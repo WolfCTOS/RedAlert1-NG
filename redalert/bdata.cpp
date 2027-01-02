@@ -56,6 +56,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "cfeconfig.h"
 #include "keyframe.h"
 
 #define FATSHIP
@@ -3582,6 +3583,16 @@ bool BuildingTypeClass::Read_INI(CCINIClass& ini)
     if (TechnoTypeClass::Read_INI(ini)) {
         Speed = ini.Get_Bool(Name(), "WaterBound", (Speed == SPEED_FLOAT)) ? SPEED_FLOAT : SPEED_NONE;
         Capacity = ini.Get_Int(Name(), "Storage", Capacity);
+        /*
+        ** CFE Configurable Silo/Refinery Capacity: apply the offset only if the building
+        ** actually has a Storage entry, so that the default does not stack.
+        */
+        if (ini.Is_Present(Name(), "Storage")) {
+            Capacity += ActiveCFEPatchConfig.OreCapacityOffset;
+        }
+        if (Capacity < 0) {
+            Capacity = 0;
+        }
         Adjacent = ini.Get_Int(Name(), "Adjacent", Adjacent);
         IsCaptureable = ini.Get_Bool(Name(), "Capturable", IsCaptureable);
         IsPowered = ini.Get_Bool(Name(), "Powered", IsPowered);
