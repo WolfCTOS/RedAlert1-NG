@@ -984,6 +984,18 @@ void HouseClass::AI(void)
     Logic_Switch_Player_Context(this);
 #endif
     /*
+    ** CFE Version Announce: tell the player which version of the mod is running. Only the
+    *local player gets the message, since Add_Message displays it locally.
+    */
+    if ((Frame == 75) && IsHuman && IsPlayerControl && ActiveCFEPatchConfig.EnableVersionAnnounce) {
+        Session.Messages.Add_Message(NULL,
+                                      -1,
+                                      "RedAlert1-NG with CFE Patch Redux features",
+                                      PCOLOR_GREEN,
+                                      TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW,
+                                      20 * TICKS_PER_SECOND);
+    }
+    /*
     **	If base building has been turned on by a trigger, then force the house to begin
     **	production and team creation as well. This is also true if the IQ is high enough to
     **	being base building.
