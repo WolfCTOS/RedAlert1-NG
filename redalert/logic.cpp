@@ -36,6 +36,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "cfeconfig.h"
 #include "factory.h"
 #include "logic.h"
 #include "vortex.h"
@@ -401,8 +402,13 @@ void LogicClass::AI(void)
 
     /*
     **	Map related logic is performed.
+    **
+    **	CFE Tiberium/Ore Growth Scale: call the map logic once per scale step. With the
+    **	default scale of 1 this is the original single call.
     */
-    Map.Logic();
+    for (int i = 0; i < ActiveCFEPatchConfig.OreGrowthScale; ++i) {
+        Map.Logic();
+    }
 
     /*
     **	Factory processing is performed.
