@@ -1605,6 +1605,7 @@ ResultType ObjectClass::Take_Damage(int& damage, int distance, WarheadType warhe
 
     if (oldstrength && damage != 0 && (forced || !Class_Of().IsImmune)) {
         int maxstrength = Class_Of().MaxStrength;
+        int rawdamage = damage;
 
         /*
         **	Modify damage based on the warhead type and the armor of the object. This results
@@ -1670,7 +1671,26 @@ ResultType ObjectClass::Take_Damage(int& damage, int distance, WarheadType warhe
             **	damage point. This will prolong the damage state as well as
             **	give greater satisfaction when it is finally destroyed.
             */
-            damage = oldstrength;
+            /*
+            ** CFE Death's Door: the original mechanic was removed from Red Alert, but there
+            ** are traces of it left. When the damage is lethal but survival is plausible and
+            ** does not break the balance, leave the object at 1 hp instead.
+            */
+            int overkill = damage - oldstrength;
+            if (ActiveCFEPatchConfig.EnableDeathsDoorFix
+                && Is_Techno() // not trees
+                && (rawdamage < 100) // big hits like airstrikes should still work as expected
+                && (damage < maxstrength / 2) // one-shot and two-shot kills stay kills
+                && (overkill < damage / 2) // don't negate half or more of the incoming damage
+                && (overkill < maxstrength / 10) // don't save an object from 110% dead
+                && (oldstrength > 4) // at least 3 seconds since the last save (healing is at most 1 hp/s)
+                && ((What_Am_I() != RTTI_BUILDING)
+                    || (oldstrength > (3 * ((BuildingClass*)this)->Class->Repair_Step()) + 1)))
+            {
+                damage = oldstrength - 1;
+            } else {
+                damage = oldstrength;
+            }
         }
 
         /*
