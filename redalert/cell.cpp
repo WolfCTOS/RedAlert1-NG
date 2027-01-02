@@ -76,6 +76,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "cfeconfig.h"
 #include "spawner.h"
 #include "vortex.h"
 
@@ -1469,6 +1470,15 @@ int CellClass::Reduce_Tiberium(int levels)
         } else {
             Overlay = OVERLAY_NONE;
             reducer = OverlayData;
+            /*
+            ** CFE Tiberium/Ore Index Bugfix: OverlayData is zero-indexed. The spread routine
+            ** creates ore at OverlayData == 0, and there is a graphic for level 0 ore, so
+            ** removing level 0 should count as removing one level. Otherwise the harvester gets
+            ** no value at all from harvesting level 0 cells.
+            */
+            if (ActiveCFEPatchConfig.OreIndexBugfix) {
+                reducer++;
+            }
             OverlayData = 0;
             Recalc_Attributes();
         }
@@ -1856,6 +1866,7 @@ int CellClass::Tiberium_Adjust(bool pregame)
         if (OverlayTypeClass::As_Reference(Overlay).Land == LAND_TIBERIUM) {
             static int _adj[9] = {0, 1, 3, 4, 6, 7, 8, 10, 11};
             static int _adjgem[9] = {0, 0, 0, 1, 1, 1, 2, 2, 2};
+            static int better_adj[24] = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11};
             int count = 0;
 
             /*
@@ -1907,6 +1918,16 @@ int CellClass::Tiberium_Adjust(bool pregame)
             if (gems) {
                 OverlayData = _adjgem[count];
                 OverlayData = min(OverlayData, 2);
+            } else if (ActiveCFEPatchConfig.OreIndexBugfix) {
+                /*
+                ** CFE Tiberium/Ore Index Bugfix: use the zero-indexed range for each number of
+                ** neighbouring ore cells, so that level 0 ore is also created.
+                */
+                if (count == 0) {
+                    OverlayData = better_adj[Random_Pick(0, 2)];
+                } else {
+                    OverlayData = better_adj[(3 * (count - 1)) + Random_Pick(0, 2)];
+                }
             } else {
                 OverlayData = _adj[count];
             }
@@ -2857,7 +2878,12 @@ bool CellClass::Can_Tiberium_Spread(void) const
     if (Land_Type() != LAND_TIBERIUM)
         return (false);
 
-    if (OverlayData <= 6)
+    /*
+    ** CFE Tiberium/Ore Index Bugfix: with the zero-indexing fix, level 6 is the lowest level
+    ** that can spread.
+    */
+    const int spreadthreshhold = ActiveCFEPatchConfig.OreIndexBugfix ? 5 : 6;
+    if (OverlayData <= spreadthreshhold)
         return (false);
 
     if (Overlay != OVERLAY_GOLD1 && Overlay != OVERLAY_GOLD2 && Overlay != OVERLAY_GOLD3 && Overlay != OVERLAY_GOLD4)
