@@ -993,7 +993,7 @@ void HouseClass::AI(void)
                                       "RedAlert1-NG with CFE Patch Redux features",
                                       PCOLOR_GREEN,
                                       TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_FULLSHADOW,
-                                      20 * TICKS_PER_SECOND);
+                                      20 * TIMER_SECOND);
     }
     /*
     **	If base building has been turned on by a trigger, then force the house to begin
