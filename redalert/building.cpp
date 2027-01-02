@@ -1772,6 +1772,17 @@ void BuildingClass::Drop_Debris(TARGET source)
         odds -= 1;
     if (IsCaptured)
         odds += 6;
+
+    /*
+    ** CFE Safe Sabotage: buildings destroyed with C4 (WhomToRepay is the saboteur) never
+    ** spawn surviving infantry. 1 = single player only, 2 = single player and multiplayer.
+    */
+    if (Target_Legal(WhomToRepay)
+        && (((ActiveCFEPatchConfig.SafeSabotage == 1) && (Session.Type == GAME_NORMAL))
+            || (ActiveCFEPatchConfig.SafeSabotage == 2))) {
+        IsSurvivorless = true;
+    }
+
     int count = How_Many_Survivors();
     while (*offset != REFRESH_EOL) {
         CELL newcell;
