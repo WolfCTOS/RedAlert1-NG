@@ -3258,6 +3258,18 @@ bool BuildingClass::Captured(HouseClass* newowner)
             break;
         }
 #endif
+        /*
+        ** CFE Building Capture Announcements: the original RA has a "building captured" voice
+        ** but it was never hooked up. Only the local player hears it, once, as the old or the
+        ** new owner of the building.
+        */
+        if (ActiveCFEPatchConfig.EnableBuildingCaptureAnnouncements) {
+            if (House->IsHuman && House->IsPlayerControl) {
+                Speak(VOX_BUILDING_CAPTURE);
+            } else if (newowner->IsHuman && newowner->IsPlayerControl) {
+                Speak(VOX_BUILDING_CAPTURE);
+            }
+        }
 #ifdef REMASTER_BUILD
         /*
         ** Maybe trigger an achivement. ST - 11/14/2019 1:53PM

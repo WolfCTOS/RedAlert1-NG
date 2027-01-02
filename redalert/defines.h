@@ -3523,6 +3523,12 @@ typedef enum VoxType : char
     VOX_SAVE1,
     VOX_LOAD1,
 
+    /*
+    ** CFE Building Capture Announcements: the generic "building captured" voice that has a
+    ** sound file but was never finished in original Red Alert.
+    */
+    VOX_BUILDING_CAPTURE,
+
     VOX_COUNT,
     VOX_FIRST = 0
 } VoxType;
