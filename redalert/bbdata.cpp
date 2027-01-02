@@ -41,6 +41,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "cfeconfig.h"
 
 /***********************************************************************************************
  * BulletTypeClass::BulletTypeClass -- Constructor for bullet type objects.                    *
@@ -271,7 +272,15 @@ bool BulletTypeClass::Read_INI(CCINIClass& ini)
         IsProximityArmed = ini.Get_Bool(Name(), "Proximity", IsProximityArmed);
         IsFlameEquipped = ini.Get_Bool(Name(), "Animates", IsFlameEquipped);
         IsFueled = ini.Get_Bool(Name(), "Ranged", IsFueled);
-        IsInaccurate = ini.Get_Bool(Name(), "Inaccuate", IsInaccurate);
+        /*
+        ** CFE Inaccuracy Bugfix: the original code reads the misspelled key "Inaccuate", so
+        ** the "Inaccurate" entry in the rules had no effect.
+        */
+        if (ActiveCFEPatchConfig.EnableInaccuracyBugfix) {
+            IsInaccurate = ini.Get_Bool(Name(), "Inaccurate", IsInaccurate);
+        } else {
+            IsInaccurate = ini.Get_Bool(Name(), "Inaccuate", IsInaccurate);
+        }
         IsAntiAircraft = ini.Get_Bool(Name(), "AA", IsAntiAircraft);
         IsAntiGround = ini.Get_Bool(Name(), "AG", IsAntiGround);
         IsAntiSub = ini.Get_Bool(Name(), "ASW", IsAntiSub);

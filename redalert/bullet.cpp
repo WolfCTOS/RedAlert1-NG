@@ -50,6 +50,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "cfeconfig.h"
 
 /***********************************************************************************************
  * BulletClass::BulletClass -- Bullet constructor.                                             *
@@ -766,7 +767,11 @@ bool BulletClass::Unlimbo(COORDINATE coord, DirType dir)
             **	Circular Error of Probability (CEP) algorithm. High speed projectiles usually
             **	just overshoot the target by extending the straight line flight.
             */
-            if (/*Class->ROT != 0 ||*/ Class->IsArcing) {
+            /*
+            ** CFE Inaccuracy Bugfix: homing projectiles should use the circular error of
+            ** probability scatter too.
+            */
+            if ((ActiveCFEPatchConfig.EnableInaccuracyBugfix && Class->ROT != 0) || Class->IsArcing) {
                 int scatterdist = (::Distance(coord, tcoord) / 16) - 0x0040;
                 scatterdist = min(scatterdist, Rule.HomingScatter);
                 scatterdist = max(scatterdist, 0);
