@@ -86,6 +86,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "cfeconfig.h"
 #include "beacon.h"
 #include "hotkeys.h"
 #include "planning.h"
@@ -690,6 +691,56 @@ void DisplayClass::Set_Cursor_Shape(short const* list)
  *   06/07/1994 JLB : Handles concrete check.                                                  *
  *   10/11/1994 BWG : Added IsProximate check for ore refineries                               *
  *=============================================================================================*/
+/*
+** CFE Long Building Gap Bugfix helpers.
+**
+** Is there a friendly wall, bib or building in this cell? Spawner.Can_Build_Off keeps
+** RedAlert1-NG's allied build-off support.
+*/
+static bool CFE_Is_Cell_Friendly_To_House(HousesType house, CELL cell, bool isawall)
+{
+    if ((Map[cell].Owner == house)
+        && (isawall
+            || (Map[cell].Smudge != SMUDGE_NONE && SmudgeTypeClass::As_Reference(Map[cell].Smudge).IsBib))) {
+        return (true);
+    }
+
+    if (BuildingClass const* base = Map[cell].Cell_Building()) {
+        if (base->IsActive && Spawner.Can_Build_Off(house, base->House) && base->Class->IsBase) {
+            return (true);
+        }
+    }
+    return (false);
+}
+
+/*
+** Is there a friendly wall, bib or building within the given cell radius (a square)?
+** Bounds are checked before XY_Cell() so that the map does not wrap and a negative number
+** is never shifted.
+*/
+static bool CFE_Is_Cell_In_Radius_To_Friendly_House(HousesType house, CELL cell, int radius, bool isawall)
+{
+    if (Map.In_Radar(cell)) {
+        int const cellX = Cell_X(cell);
+        int const cellY = Cell_Y(cell);
+        for (int y = cellY - radius, yEnd = cellY + radius; y <= yEnd; ++y) {
+            if ((y < 0) || (y >= MAP_CELL_H)) {
+                continue;
+            }
+            for (int x = cellX - radius, xEnd = cellX + radius; x <= xEnd; ++x) {
+                if ((x < 0) || (x >= MAP_CELL_W)) {
+                    continue;
+                }
+                CELL const nextCell = XY_Cell(x, y);
+                if (Map.In_Radar(nextCell) && CFE_Is_Cell_Friendly_To_House(house, nextCell, isawall)) {
+                    return (true);
+                }
+            }
+        }
+    }
+    return (false);
+}
+
 bool DisplayClass::Passes_Proximity_Check(ObjectTypeClass const* object,
                                           HousesType house,
                                           short const* list,
@@ -724,10 +775,15 @@ bool DisplayClass::Passes_Proximity_Check(ObjectTypeClass const* object,
     //	ptr = CursorSize;
     CELL cell = trycell;
     //	CELL cell = ZoneCell;
-    if (building->Adjacent == 1) {
+    /*
+    ** CFE Long Building Gap Bugfix: use the same square proximity logic for every gap size.
+    ** With the fix the old "circle" algorithm below (which has several bugs, including
+    ** measuring from the top-left corner) is never used.
+    */
+    if (ActiveCFEPatchConfig.EnableLongGapFix || (building->Adjacent == 1)) {
+        bool proximityPass = false;
         while (*ptr != REFRESH_EOL && (retval == -1)) {
             cell = trycell + *ptr++;
-            //			cell = ZoneCell + ZoneOffset + *ptr++;
 
             if (!In_Radar(cell)) {
                 retval = false;
@@ -735,78 +791,12 @@ bool DisplayClass::Passes_Proximity_Check(ObjectTypeClass const* object,
                 break;
             }
 
-            for (FacingType facing = FACING_FIRST; facing < FACING_COUNT; facing++) {
-                CELL newcell = Adjacent_Cell(cell, facing);
-
-                if (!In_Radar(newcell))
-                    continue;
-
-                // Code has no effect. ST - 8/6/2019 10:51AM
-                // if (!(*this)[newcell].IsMapped) {
-                //	nomapped = true;
-                //}
-                BuildingClass* base = (*this)[newcell].Cell_Building();
-
-                /*
-                **	The special cell ownership flag allows building adjacent
-                **	to friendly walls and bibs even though there is no official
-                **	building located there.
-                */
-                // BG: Modified so only walls can be placed next to walls - buildings can't.
-                // JLB: Except for bibs, in which case buildings can be placed next to these.
-                if (building->IsWall
-                    || ((*this)[newcell].Smudge != SMUDGE_NONE
-                        && SmudgeTypeClass::As_Reference((*this)[newcell].Smudge).IsBib)) {
-
-                    if ((*this)[newcell].Owner == house) {
-                        retval = true;
-                        break;
-                    }
-                }
-
-                // we've found a building...
-                if (base != NULL && Spawner.Can_Build_Off(house, base->House) && base->Class->IsBase) {
-                    retval = true;
-                    break;
-                }
-
-                /* BG: modifications to allow buildings one cell away from other buildings.
-                ** This is done by scanning each cell that fails the check (hence getting
-                ** to this point) and looking at the n/s/e/w adjacent cells to see if they
-                ** have buildings in them.  If they do, and they match us, then succeed.
-                */
-                if (retval != -1)
-                    break;
-
-                for (FacingType newface = FACING_N; newface < FACING_COUNT; newface++) {
-                    CELL newercell = Adjacent_Cell(newcell, newface);
-
-                    if (building->IsWall
-                        || ((*this)[newercell].Smudge != SMUDGE_NONE
-                            && SmudgeTypeClass::As_Reference((*this)[newercell].Smudge).IsBib)) {
-
-                        if ((*this)[newercell].Owner == house) {
-                            retval = true;
-                            break;
-                        }
-                    }
-
-                    TechnoClass* newbase = (*this)[newercell].Cell_Techno();
-
-                    // we've found a building...
-                    if (newbase != NULL && newbase->What_Am_I() == RTTI_BUILDING
-                        && Spawner.Can_Build_Off(house, newbase->House)
-                        && ((BuildingClass const*)newbase)->Class->IsBase) {
-                        retval = true;
-                        break;
-                    }
-                }
-                if (retval != -1)
-                    break;
-            }
+            proximityPass =
+                proximityPass || CFE_Is_Cell_In_Radius_To_Friendly_House(house, cell, building->Adjacent, building->IsWall);
         }
+        if (retval == -1)
+            retval = proximityPass;
     }
-
     if (retval == -1)
         retval = false;
 
@@ -822,7 +812,7 @@ bool DisplayClass::Passes_Proximity_Check(ObjectTypeClass const* object,
     if (!retval && !noradar && object->What_Am_I() == RTTI_BUILDINGTYPE) {
 
         // For land mines, let's make it check proximity within 10 squares
-        if (building->Adjacent > 1) {
+        if (!ActiveCFEPatchConfig.EnableLongGapFix && building->Adjacent > 1) {
             for (int index = 0; index < Buildings.Count(); index++) {
                 BuildingClass* obj = Buildings.Ptr(index);
                 if (obj != NULL && !obj->IsInLimbo && Spawner.Can_Build_Off(house, obj->House) && obj->Class->IsBase) {
