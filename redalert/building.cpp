@@ -105,6 +105,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "cfeconfig.h"
 #include "spawnhouse.h"
 #include "spawner.h"
 #include "utracker.h"
@@ -5900,7 +5901,11 @@ void BuildingClass::Repair_AI(void)
                 Strength = Class->MaxStrength;
                 IsRepairing = false;
             }
-        } else {
+        } else if (!ActiveCFEPatchConfig.EnableOOMRepair) {
+            /*
+            ** CFE Suspend Building Repairs: without the fix, running out of money turns the
+            ** repair off. With it, the repair is only paused until there is money again.
+            */
             IsRepairing = false;
         }
     }
