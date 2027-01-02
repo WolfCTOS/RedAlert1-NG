@@ -662,35 +662,6 @@ void DisplayClass::Set_Cursor_Shape(short const* list)
     }
 }
 
-/***********************************************************************************************
- * DisplayClass::Passes_Proximity_Check -- Determines if building placement is near friendly sq*
- *                                                                                             *
- *    This routine is used by the building placement cursor logic to determine whether the     *
- *    at the current cursor position if the building would be adjacent to another friendly     *
- *    building. In cases where this is not true, then the building cannot be placed at all.    *
- *    This determination is returned by the function.                                          *
- *                                                                                             *
- * INPUT:   object   -- The building object that the current placement system is examining.    *
- *                                                                                             *
- *          house    -- The house to base the proximity check upon. Typically this is the      *
- *                      player's house, but in multiplay, the computer needs to check for      *
- *                      proximity as well.                                                     *
- *                                                                                             *
- *          list     -- Pointer to the building's offset list.                                 *
- *                                                                                             *
- *          trycell  -- The cell to base the offset list on.                                   *
- *                                                                                             *
- * OUTPUT:  bool; Can the pending building object be placed at the present cursor location     *
- *                checking only for proximity to friendly buildings?  If this isn't for a      *
- *                building type object, then this routine always returns true.                 *
- *                                                                                             *
- * WARNINGS:   none                                                                            *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   06/06/1994 JLB : Created.                                                                 *
- *   06/07/1994 JLB : Handles concrete check.                                                  *
- *   10/11/1994 BWG : Added IsProximate check for ore refineries                               *
- *=============================================================================================*/
 /*
 ** CFE Long Building Gap Bugfix helpers.
 **
@@ -741,6 +712,35 @@ static bool CFE_Is_Cell_In_Radius_To_Friendly_House(HousesType house, CELL cell,
     return (false);
 }
 
+/***********************************************************************************************
+ * DisplayClass::Passes_Proximity_Check -- Determines if building placement is near friendly sq*
+ *                                                                                             *
+ *    This routine is used by the building placement cursor logic to determine whether the     *
+ *    at the current cursor position if the building would be adjacent to another friendly     *
+ *    building. In cases where this is not true, then the building cannot be placed at all.    *
+ *    This determination is returned by the function.                                          *
+ *                                                                                             *
+ * INPUT:   object   -- The building object that the current placement system is examining.    *
+ *                                                                                             *
+ *          house    -- The house to base the proximity check upon. Typically this is the      *
+ *                      player's house, but in multiplay, the computer needs to check for      *
+ *                      proximity as well.                                                     *
+ *                                                                                             *
+ *          list     -- Pointer to the building's offset list.                                 *
+ *                                                                                             *
+ *          trycell  -- The cell to base the offset list on.                                   *
+ *                                                                                             *
+ * OUTPUT:  bool; Can the pending building object be placed at the present cursor location     *
+ *                checking only for proximity to friendly buildings?  If this isn't for a      *
+ *                building type object, then this routine always returns true.                 *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   06/06/1994 JLB : Created.                                                                 *
+ *   06/07/1994 JLB : Handles concrete check.                                                  *
+ *   10/11/1994 BWG : Added IsProximate check for ore refineries                               *
+ *=============================================================================================*/
 bool DisplayClass::Passes_Proximity_Check(ObjectTypeClass const* object,
                                           HousesType house,
                                           short const* list,

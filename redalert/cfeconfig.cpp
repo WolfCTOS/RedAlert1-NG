@@ -74,7 +74,7 @@ static void Populate_CFE_Patch_Config(INIClass const& ini)
 /***********************************************************************************************
  * Initialise_CFE_Patch_Config -- Loads the CFE settings from REDALERT.INI.                    *
  *                                                                                             *
- *    Called before the rules are read, because some settings (for example the silo       *
+ *    Called before the rules are read, because some settings (for example the silo        *
  *    capacity offset) are applied while the rules are parsed.                                 *
  *=============================================================================================*/
 void Initialise_CFE_Patch_Config(void)

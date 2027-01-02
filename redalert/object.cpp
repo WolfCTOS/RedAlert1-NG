@@ -1705,7 +1705,7 @@ ResultType ObjectClass::Take_Damage(int& damage, int distance, WarheadType warhe
         case 0:
             /*
             ** CFE Burning Tree Fix: a burning tree is kept at 1 hp until the fire goes out, so
-            *that it can burn down properly instead of turning into an indestructible zombie.
+            ** that it can burn down properly instead of turning into an indestructible zombie.
             */
             if ((What_Am_I() == RTTI_TERRAIN) && ((TerrainClass*)this)->IsOnFire
                 && ActiveCFEPatchConfig.EnableBurningTreeFix) {

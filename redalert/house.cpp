@@ -985,7 +985,7 @@ void HouseClass::AI(void)
 #endif
     /*
     ** CFE Version Announce: tell the player which version of the mod is running. Only the
-    *local player gets the message, since Add_Message displays it locally.
+    ** local player gets the message, since Add_Message displays it locally.
     */
     if ((Frame == 75) && IsHuman && IsPlayerControl && ActiveCFEPatchConfig.EnableVersionAnnounce) {
         Session.Messages.Add_Message(NULL,
