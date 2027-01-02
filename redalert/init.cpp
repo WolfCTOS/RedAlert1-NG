@@ -55,6 +55,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "cfeconfig.h"
 #include "spawner.h"
 #include "settings.h"
 #include "language.h"
@@ -272,6 +273,12 @@ bool Init_Game(int, char*[])
     CCPtr<TerrainTypeClass>::Set_Heap(&TerrainTypes);
     CCPtr<OverlayTypeClass>::Set_Heap(&OverlayTypes);
     CCPtr<SmudgeTypeClass>::Set_Heap(&SmudgeTypes);
+
+    /*
+    **	Read the CFE Patch Redux settings before the rules are processed, because some of them
+    **	(for example the silo capacity offset) are applied while the rules are read.
+    */
+    Initialise_CFE_Patch_Config();
 
     /*
     **	Find and process any rules for this game.

@@ -19,6 +19,7 @@ set(REDALERT_SRC
     ccini.cpp
     ccptr.cpp
     cdata.cpp
+    cfeconfig.cpp
     cell.cpp
     checkbox.cpp
     cheklist.cpp
