@@ -2494,6 +2494,15 @@ TARGET InfantryClass::Greatest_Threat(ThreatType threat) const
     **	human player.
     */
     if (*this == INFANTRY_TANYA && House->IsHuman) {
+        /*
+        ** CFE Commando/Tanya Guard: 1 = multiplayer only, 2 = single player and multiplayer.
+        ** Only infantry is targeted, because the pistols are useless against anything else and
+        ** Tanya doesn't switch to bombs for buildings.
+        */
+        if ((ActiveCFEPatchConfig.EnableTanyaGuard == 2)
+            || ((ActiveCFEPatchConfig.EnableTanyaGuard == 1) && (Session.Type != GAME_NORMAL))) {
+            return (TechnoClass::Greatest_Threat((threat & (THREAT_RANGE | THREAT_AREA)) | THREAT_INFANTRY));
+        }
         return (TARGET_NONE);
     }
 
