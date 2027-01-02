@@ -55,6 +55,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "cfeconfig.h"
 #include "keyframe.h"
 #include "terrain.h"
 
@@ -111,7 +112,14 @@ ResultType TerrainClass::Take_Damage(int& damage, int distance, WarheadType warh
     /*
     **	Small arms can never destroy a terrain element.
     */
-    if ((!IsOnFire || warhead == WARHEAD_FIRE) && warhead != WARHEAD_SA && !Class->IsImmune) {
+    /*
+    ** CFE Burning Tree Fix: burning trees can take damage from non-fire sources too, since
+    ** ObjectClass::Take_Damage keeps them at 1 hp while they are on fire. Crumbling trees are
+    ** already dead and must not be damaged.
+    */
+    if (!IsCrumbling
+        && (!IsOnFire || (warhead == WARHEAD_FIRE) || ActiveCFEPatchConfig.EnableBurningTreeFix)
+        && warhead != WARHEAD_SA && !Class->IsImmune) {
 
         res = ObjectClass::Take_Damage(damage, distance, warhead, source, forced);
 
@@ -455,6 +463,13 @@ void TerrainClass::Fire_Out(void)
 
     if (IsOnFire) {
         IsOnFire = false;
+        /*
+        ** CFE Burning Tree Fix: ObjectClass::Take_Damage keeps a burning tree at 1 hp until
+        ** the fire has gone out.
+        */
+        if (Strength == 1 && ActiveCFEPatchConfig.EnableBurningTreeFix) {
+            Strength = 0;
+        }
         if (!IsCrumbling && !Strength) {
             Detach_All();
             Mark();
@@ -587,7 +602,10 @@ void TerrainClass::Start_To_Crumble(void)
 
     if (!IsCrumbling) {
         IsCrumbling = true;
-        Set_Rate(2);
+        /*
+        ** CFE Burning Tree Fix: a rate of 2 looks a little too abbreviated, use 3 instead.
+        */
+        Set_Rate(ActiveCFEPatchConfig.EnableBurningTreeFix ? 3 : 2);
         Set_Stage(0);
     }
 }

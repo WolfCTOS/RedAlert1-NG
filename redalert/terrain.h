@@ -157,12 +157,14 @@ public:
     bool Load(Straw& file);
     bool Save(Pipe& file) const;
 
-private:
+public:
     /*
     **	If this terrain object is on fire, then this flag will be true.
+    ** Public for the CFE Burning Tree Fix in ObjectClass::Take_Damage.
     */
     unsigned IsOnFire : 1;
 
+private:
     /*
     **	Is this a terrain object that undergoes crumbling animation and it is
     **	in fact crumbling at this time?
