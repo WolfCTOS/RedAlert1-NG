@@ -834,7 +834,12 @@ int AircraftClass::Mission_Hunt(void)
                     }
                 }
                 Fire_At(targ, 0);
-                if (Class->Is_Two_Shooter()) {
+                /*
+                ** CFE bugfix (required by MIG Ammo Fudge): check that there is ammo left before
+                ** the second shot, otherwise a two-shooter with an odd maximum ammo gets a free
+                ** extra shot.
+                */
+                if (Ammo && Class->Is_Two_Shooter()) {
                     Fire_At(targ, 0);
                 }
                 return (Arm);

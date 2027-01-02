@@ -59,6 +59,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "function.h"
+#include "cfeconfig.h"
 #include "hotkeys.h"
 #include <time.h>
 #include "replay.h"
@@ -2791,6 +2792,22 @@ bool Read_Scenario_INI(char* fname, bool)
     */
     SpawnHouses.Resolve_Scripts();
 #endif
+
+    /*
+    ** CFE MIG Ammo Fudge: fixed-wing two-shooters with an odd maximum ammo no longer get a
+    ** free extra shot, so MIG and Yak get one more ammo to keep their original number of
+    ** shots.
+    */
+    if (ActiveCFEPatchConfig.EnableMIGAmmoFudge) {
+        AircraftTypeClass& miggy = AircraftTypeClass::As_Reference(AIRCRAFT_MIG);
+        if ((miggy.MaxAmmo % 2 != 0) && miggy.Is_Two_Shooter()) {
+            miggy.MaxAmmo++;
+        }
+        AircraftTypeClass& yakky = AircraftTypeClass::As_Reference(AIRCRAFT_YAK);
+        if ((yakky.MaxAmmo % 2 != 0) && yakky.Is_Two_Shooter()) {
+            yakky.MaxAmmo++;
+        }
+    }
 
     Call_Back();
 
